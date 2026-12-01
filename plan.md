@@ -127,13 +127,16 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
 - [x] 6.2 Đọc + làm sạch Excel (`infra/excel_luong.py`), kiểm tra dòng BR-01/02/03/09/10/11, tách người cột B (`domain/luong.py`)
 - [x] 6.3 Bộ chạy từng bước `core/luong_runner.py`: mốc trạng thái mỗi bước, lỗi ghi dòng + bước, dòng sau chạy tiếp (test `tests/test_luong.py` với `FakeLuong`)
 - [x] 6.4 Các bước theo video: `mplis/pages/luong.py` (chung, phiếu chuyển), `chung_cu.py`, `dat_nong_nghiep.py`
-- [x] 6.5 Màn "Luồng chuyển nhượng" 3 tab (`app/man_luong.py`); tab Liền kề chỉ có khung, ghi "Chờ video"
+- [x] 6.5 Màn "Luồng chuyển nhượng" 3 tab (`app/man_luong.py`); tab Liền kề dẫn sang luồng cũ Lô mới → Kết quả (người dùng xác nhận 01/12/2026 đó là luồng nhà ở liền kề)
 - [x] 6.6 Locator `[luong]` lấy từ DOM thật 27/11/2026 (tài khoản ndanh.tnmt, `dieu_khien.js` chặn mọi lệnh ghi, chỉ mở hộp rồi Đóng) trên hồ sơ đất nông nghiệp 1204912026002268 và chung cư 1210312026003374; kiểm lại mỗi locator ra đúng 1 phần tử. Phát hiện: Bước 1 phải bấm **Tìm** → Tổ chức (Thêm → Tổ chức mở hộp tạo tổ chức mới); mở tác vụ theo `data-actioncode`; GCN trong hộp Lập phiếu phải được chọn trước khi Lập; phiếu đã lập mở bằng chuột phải → Sửa.
 - [x] 6.7 Chạy thử phần tiếp nhận bằng code tool trên MPLIS (không Lưu, 27/11/2026): Chung cư dòng 18 qua; Đất nông nghiệp dòng 6 qua (thửa 1014/62). Dòng 3 dừng vì thửa đang được thụ lý (hồ sơ video); dòng 4 lệch diện tích (MPLIS 368, Excel 366); dòng 5 tên người nộp MPLIS tự điền khác tên ở cột B (lệch tên đệm). Các bước sau Lưu chưa chạy được khi chưa Lưu.
 - [x] 6.8 🔒 Chạy thật 1 dòng mỗi luồng tới "Cập nhật phiếu chuyển" (danh sách kiểm tra trong tài liệu) — XONG 30/11/2026, cả hai luồng không phải sửa tay
     - [x] Chung cư dòng 18 (căn CT3C-08.09), hồ sơ thật **1210312026003477**, người dùng cho phép 27/11/2026: chạy bằng code tool tới "Cập nhật phiếu chuyển thành công" (30/11/2026), đọc lại phiếu chuyển 29 khớp Excel mọi trường; phiếu ở trạng thái "Chưa trình ký". Lần đầu dừng ở bước Căn hộ (lỗi đọc lại ô "Thuộc chung cư", đã sửa `da_chon` + test), lần hai dừng ở Lập phiếu vì hết phiên MPLIS (đã sửa: tool ghi nguyên văn hộp thông báo); làm tiếp từ mốc, không tạo hồ sơ mới.
     - [x] Đất nông nghiệp dòng 6 (thửa 1014/62), file người dùng sửa "Copy of ds test dat nong nghiep.xlsx" (V/W = "Xã Mễ Sở"/"Thuộc địa bàn xã Bình Minh" cả 38 dòng), hồ sơ thật **1204912026002341**: chạy một lượt 16 bước bằng `LuongRunner` tới "Cập nhật phiếu chuyển" (30/11/2026). Đọc lại khớp Excel: người nộp/người bán, GCN cũ, tổ chức nhận chuyển nhượng, kiểu chuyển quyền, In xác nhận, phiếu 53, Đường/Đoạn đường, giá 125.000; phiếu "Chưa trình ký".
-- [ ] 6.9 👤 Video Liền kề → điền `lien_ke.toml`, viết `pages/lien_ke.py`
+- [x] 6.10 Chạy thật lần 2 (01/12/2026, bản sau 0.4.0): chung cư dòng 5 (vợ chồng, hồ sơ 1210312026003497) và đất NN dòng 3 (1204912026002363)
+  lộ 3 lỗi thời điểm/dữ liệu: hộp người thứ hai bị dựng lại, nội dung Bước 2 hiện trễ, số phiếu chuyển trùng. Đã sửa, tái hiện trong e2e, chạy tiếp
+  hai hồ sơ tới "Cập nhật phiếu chuyển" (số phiếu MPLIS cấp 1029, 1030).
+- [x] 6.9 Liền kề: người dùng xác nhận 01/12/2026 là luồng cũ (Lô mới → Kết quả); tab Liền kề dẫn sang đó, không có bước riêng
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

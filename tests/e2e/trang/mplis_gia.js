@@ -340,12 +340,20 @@ LAM.themNguoi = b => {
   const f = mau('tpl-ca-nhan');
   f._vc = b.closest('.modal');
   f._vai = Number(b.dataset.vai);
+  // MPLIS thật (01/12/2026): hộp người thứ hai, khi người kia đã lưu, tự dựng lại nội dung ngay sau khi mở, không lớp phủ,
+  // không gọi lệnh: ô vừa gõ bị thay bằng ô trống. Giả lập: dựng lại một lần, ngay sau lần gõ đầu tiên.
+  if (f._vc._nguoi.some(Boolean)) {
+    f.addEventListener('input', () => setTimeout(() => {
+      $$('input:not([type=checkbox])', f).forEach(i => { i.value = ''; });
+      $$('input[type=checkbox]', f).forEach(i => { i.checked = i.defaultChecked; });
+    }, 30), { once: true });
+  }
   moHop(f);
   xuLy();
 };
 LAM.luuCaNhan = b => {
   const f = b.closest('.modal'), n = doc(f);
-  if (!n.hoTen) return hop('Thông báo', 'Vui lòng nhập Họ tên');
+  if (!n.hoTen) return;  // MPLIS thật: thiếu họ tên thì không gửi lệnh nào, không hộp thông báo
   const xong = () => { f._vc._nguoi[f._vai] = n; $('.ten-' + f._vai, f._vc).textContent = n.hoTen; f.remove(); };
   xuLy(async () => {
     const kq = await goi('/dc/ChuSoHuuAjax/CheckCaNhanIsExist', { soGiayTo: n.soGiayTo, hanh_dong: 'kiem_ca_nhan' });
@@ -405,7 +413,9 @@ let CQ = null;
 KHOI.ChuyenQuyenTronGiay = f => { CQ = { f, buoc: 1, toChuc: null, ketQua: [] }; veBuoc(); };
 function veBuoc() {
   $$('.wizard-steps li', CQ.f).forEach((li, i) => li.classList.toggle('active', i + 1 === CQ.buoc));
-  $$('.buoc', CQ.f).forEach(d => { d.hidden = Number(d.dataset.buoc) !== CQ.buoc; });
+  $$('.buoc', CQ.f).forEach(d => { d.hidden = true; });
+  const b = CQ.buoc;  // MPLIS thật: nút bước đổi ngay, nội dung bước hiện sau một nhịp
+  setTimeout(() => $$('.buoc', CQ.f).forEach(d => { d.hidden = Number(d.dataset.buoc) !== b; }), 300);
   $('[data-lam=buocSau]', CQ.f).hidden = CQ.buoc === 4;
 }
 LAM.timChu = ten => {
@@ -479,6 +489,10 @@ LAM.capNhatPc = b => {
   if (t.length) return hop('Thông báo', 'Vui lòng nhập ' + t.join(', '));
   ghi(GHI, { hanh_dong: 'phieu_chuyen', ...doc(pane) }, 'Cập nhật phiếu chuyển thành công!');
 };
+LAM.laySoPc = b => xuLy(async () => {  // MPLIS cấp số phiếu chuyển kế tiếp chưa dùng
+  const kq = await goi('/dc/PhieuChuyenAjax/LaySoPhieuChuyen', {});
+  if (kq.success) $('[name=soPhieuChuyen]', b.closest('.tab-pane')).value = kq.value;
+});
 LAM.trinhKy = () => ghi(GHI, { hanh_dong: 'trinh_ky' }, 'Trình ký phiếu chuyển thành công!');
 function dongChon(b) {
   const tr = $('tbody tr.selected', b.closest('form'));

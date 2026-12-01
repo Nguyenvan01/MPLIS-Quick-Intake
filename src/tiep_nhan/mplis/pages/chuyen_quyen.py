@@ -146,26 +146,33 @@ class ChuyenQuyenPage(TiepNhanPage):
         self._cho()
 
     def _dien_nguoi(self, n: Nguoi) -> None:
-        f = self._hien("modal_ca_nhan")
-        expect(f).to_be_visible()
-        self._cho()
-        ten = self._o("o_ho_ten", f)
-        ten.fill(n.ho_ten)
-        self._dat(self._o("o_nam_sinh", f), str(n.nam_sinh or ""))  # fill() chỉ giữ chữ số cuối
-        if n.loai_giay_to == "Căn cước":
-            self._chon_loai_giay_to(f, self.L.data[self.P]["loai_can_cuoc"])
-        self._o("o_so_giay_to", f).fill(n.cccd or "")
-        self._o("o_dia_chi", f).fill(n.dia_chi or "")
-        nam = self._o("o_gioi_tinh", f)
-        if nam.is_checked() != (n.gioi_tinh == "Nam"):
-            nam.click()
-        # MPLIS kiểm CCCD ngay khi Lưu; chỉ khi đã có trong danh bạ mới hiện hộp "Giấy tờ tùy thân đã tồn tại" nên chỉ chờ hộp khi đó
-        try:
-            with self.page.expect_response(lambda r: "CheckCaNhanIsExist" in r.url, timeout=15_000) as tl:
-                self._o("nut_luu", f).click()
-            ton_tai = (tl.value.json().get("Value") or {}).get("IsExist")
-        except PwTimeout:
-            ton_tai = True  # không thấy lệnh kiểm (vd không có CCCD): chờ hộp như cũ
+        for _lan in range(3):
+            f = self._hien("modal_ca_nhan")
+            expect(f).to_be_visible()
+            self._cho()
+            self._o("o_ho_ten", f).fill(n.ho_ten)
+            self._dat(self._o("o_nam_sinh", f), str(n.nam_sinh or ""))  # fill() chỉ giữ chữ số cuối
+            if n.loai_giay_to == "Căn cước":
+                self._chon_loai_giay_to(f, self.L.data[self.P]["loai_can_cuoc"])
+            self._o("o_so_giay_to", f).fill(n.cccd or "")
+            self._o("o_dia_chi", f).fill(n.dia_chi or "")
+            nam = self._o("o_gioi_tinh", f)
+            if nam.is_checked() != (n.gioi_tinh == "Nam"):
+                nam.click()
+            # MPLIS kiểm CCCD ngay khi Lưu; chỉ khi đã có trong danh bạ mới hiện hộp "Giấy tờ tùy thân đã tồn tại" nên chỉ chờ hộp khi đó
+            try:
+                with self.page.expect_response(lambda r: "CheckCaNhanIsExist" in r.url, timeout=15_000) as tl:
+                    self._o("nut_luu", f).click()
+                ton_tai = (tl.value.json().get("Value") or {}).get("IsExist")
+            except PwTimeout:
+                # Hộp người thứ hai (vợ chồng) có lúc tự dựng lại nội dung ngay sau khi mở, xoá ô vừa điền, nên Lưu không gửi gì
+                # (MPLIS thật 01/12/2026, hồ sơ chung cư dòng 5): còn hộp với họ tên trống thì điền lại
+                if n.cccd and f.count() and not self._o("o_ho_ten", f).input_value():
+                    continue
+                ton_tai = True  # không thấy lệnh kiểm (vd không có CCCD): chờ hộp như cũ
+            break
+        else:
+            raise RuntimeError("MPLIS xoá trắng hộp Thông tin cá nhân 3 lần liền, không lưu được người nhận")
         if ton_tai:
             self._dong_y_neu_trung_giay_to()
         expect(self._hien("modal_ca_nhan")).to_have_count(0)

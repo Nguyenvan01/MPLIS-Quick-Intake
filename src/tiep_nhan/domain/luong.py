@@ -35,7 +35,7 @@ TEN_BUOC = {
 class CauHinhLuong:
     ma: str
     ten: str
-    trang_thai: str                      # "san_sang" | "cho_video"
+    trang_thai: str                      # "san_sang" | "luong_cu" (Liền kề: chạy ở màn Lô mới) | "cho_video"
     sheet: str
     so_dong_tieu_de: int
     khoa: tuple[str, ...]

@@ -159,6 +159,7 @@ class LuongPage(ChuyenQuyenPage):
 
     def _tick(self, ten: str, scope: Locator, co: bool) -> None:
         o = self._l(ten, scope).first  # ô tích MPLIS có lúc bị giao diện che: bấm thẳng vào ô như người dùng
+        expect(o).to_be_visible()  # force=True không chờ ô hiện; nội dung bước wizard hiện sau nút bước (MPLIS thật 01/12/2026)
         if o.is_checked() != co:
             o.check(force=True) if co else o.uncheck(force=True)
         expect(o).to_be_checked(checked=co)
@@ -281,6 +282,32 @@ class LuongPage(ChuyenQuyenPage):
         self._cap_nhat(m, "tb_vi_tri")
 
     def cap_nhat_phieu_chuyen(self, d: DongLuong, ctx: dict[str, str]) -> None:
-        """Bước cuối của video: tab Phiếu chuyển → "Cập nhật phiếu chuyển". Không trình ký, không chuyển."""
+        """Bước cuối của video: tab Phiếu chuyển → "Cập nhật phiếu chuyển". Không trình ký, không chuyển.
+        Số phiếu ở Excel đã có trên MPLIS thì Đồng ý thông báo, bấm "Lấy số phiếu chuyển" cho MPLIS cấp số rồi Cập nhật lại
+        (người dùng chọn 01/12/2026)."""
         self._tab("tab_pc_chung")
-        self._bam(self._lh("nut_cap_nhat_pc", self._pc()), "tb_phieu_chuyen")  # không bấm "Trình ký phiếu chuyển"/"Hủy PC"
+        nut = self._lh("nut_cap_nhat_pc", self._pc())  # không bấm "Trình ký phiếu chuyển"/"Hủy PC"
+        trung = self.L.data["luong"]["chu_so_phieu_trung"]
+        try:
+            self._bam(nut, "tb_phieu_chuyen")
+            return
+        except RuntimeError as e:
+            if trung.lower() not in str(e).lower():
+                raise
+        hop = self._hien("hop").filter(has_text=re.compile(re.escape(trung), re.IGNORECASE))
+        self._el("hop_dong_y", hop).click()
+        expect(hop).to_have_count(0)
+        self._cho()
+        o = self._lh("pc_so_phieu", self._pc())
+        cu = o.input_value()
+        # MPLIS thật có lúc 45 giây mới trả lời lệnh lấy số (01/12/2026): chờ đúng phản hồi, MPLIS báo lỗi thì ghi nguyên văn
+        with self.page.expect_response(lambda r: "LaySoPhieuChuyen" in r.url, timeout=120_000) as ri:
+            self._lh("pc_nut_lay_so", self._pc()).click()
+        kq = ri.value.json()
+        if not (isinstance(kq, dict) and kq.get("success")):
+            loi = " ".join(re.sub(r"<[^>]+>", " ", str((kq or {}).get("Error") or (kq or {}).get("message") or "")).split())
+            raise RuntimeError(f"MPLIS không cấp được số phiếu chuyển: {loi or 'không rõ lý do'}")
+        expect(o).not_to_have_value(re.compile(rf"^\s*(?:{re.escape(cu)})?\s*$"))  # MPLIS điền số mới, khác số trùng
+        self._cho()
+        self._khong_co_hop("lấy số phiếu chuyển")
+        self._bam(nut, "tb_phieu_chuyen")
