@@ -10,7 +10,8 @@ tr.selected, tr.selectUser { background: #cfe0f5; }
 td.select-checkbox { width: 18px; }
 .fa-plus::before { content: "+"; }
 
-#gia-phu { display: none; position: fixed; inset: 0; z-index: 200000; background: rgba(0, 0, 0, .15); }
+/* MPLIS thật: lớp phủ không chặn bấm (nhật ký 01/12/2026: tool bấm "+" khi "Đang xử lý..." còn hiện) */
+#gia-phu { display: none; position: fixed; inset: 0; z-index: 200000; background: rgba(0, 0, 0, .15); pointer-events: none; }
 #gia-phu .blockMsg { margin: 200px auto; width: 200px; background: #fff; padding: 10px; text-align: center; }
 #toast-container { position: fixed; right: 8px; bottom: 8px; z-index: 160000; pointer-events: none; }
 .toast { background: #51a351; color: #fff; padding: 8px 12px; margin-top: 4px; }

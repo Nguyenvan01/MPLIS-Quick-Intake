@@ -51,6 +51,8 @@ class MplisGia:
         self.nhan: list[tuple[str, dict]] = []
         self.ho_so: list[dict] = []
         self.hop_ngoai_y: dict[tuple[int, str], str] = {}  # (thứ tự hồ sơ từ 1, hanh_dong) -> lời MPLIS hiện trong hộp jconfirm
+        self.so_phieu_da_dung: set[str] = set()             # số phiếu chuyển đã có trên MPLIS: Cập nhật phiếu bị từ chối
+        self.loi_lay_so: str | None = None                  # MPLIS từ chối "Lấy số phiếu chuyển" với lời này
         self.ca_nhan_co_san: set[str] = {VO}                # số giấy tờ đã có trong danh bạ: hỏi "Giấy tờ tùy thân đã tồn tại"
         self.bi_chan: list[str] = []                        # URL ngoài MPLIS giả đã bị chặn
         self.loi_js: list[str] = []
@@ -157,6 +159,12 @@ class MplisGia:
         loi = self.hop_ngoai_y.get((hs["stt"], hd))
         if loi:
             return {"success": False, "message": loi}
+        if ten == "LaySoPhieuChuyen":
+            if self.loi_lay_so:
+                return {"success": False, "Error": self.loi_lay_so}
+            return {"success": True, "value": next(str(i) for i in range(900, 10_000) if str(i) not in self.so_phieu_da_dung)}
+        if hd == "phieu_chuyen" and str(than.get("soPhieuChuyen")) in self.so_phieu_da_dung:  # lời nguyên văn MPLIS 01/12/2026
+            return {"success": False, "message": "Số phiếu chuyển ĐÃ TỒN TẠI trong hệ thống! Vui lòng thực hiện lấy số phiếu chuyển"}
         if ten == "CheckCaNhanIsExist":
             return {"success": True, "Value": {"IsExist": than.get("soGiayTo") in self.ca_nhan_co_san}}
         if ten == "executeCommand":

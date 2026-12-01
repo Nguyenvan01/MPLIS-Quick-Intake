@@ -177,3 +177,23 @@ def test_chung_cu_ma_ho_so_da_co_tren_phieu_chuyen_thi_khong_tao_lai(mplis, gia,
     ev = chay(mplis, cfg, dong, StateStore(tmp_path / "moi.sqlite3"))
     assert len(gia.ho_so) == 1 and [e[1] for e in ev] == ["Lỗi"], ev
     assert f"Mã hồ sơ {DONG_CC['ma_ho_so']} đã có trên phiếu chuyển của hồ sơ {gia.ho_so[0]['soBienNhan']}" in ev[0][2]
+
+
+def test_so_phieu_chuyen_da_dung_thi_lay_so_mplis_va_khong_lap_phieu_lan_hai(mplis, gia, store, tmp_path):
+    """Số phiếu ở Excel đã có trên MPLIS: Đồng ý thông báo → "Lấy số phiếu chuyển" → Cập nhật lại. Hồ sơ đã có phiếu: không lập thêm."""
+    gia.so_phieu_da_dung = {str(DONG_CC["so_phieu_chuyen"])}
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    assert chay(mplis, cfg, dong, store)[-1][1] == "Thành công"
+    hs = gia.ho_so[0]
+    assert [x["soPhieuChuyen"] for x in hs["ghi"]["phieu_chuyen"]] == ["900"]  # lần với số trùng bị từ chối, không ghi
+    with pytest.raises(RuntimeError, match="đã có phiếu chuyển"):
+        mplis.buoc("chung_cu", "lap_phieu_chuyen", dong[0], {"ma_ho_so": hs["soBienNhan"]})
+
+
+def test_mplis_khong_cap_so_phieu_thi_can_kiem_tra_ghi_nguyen_van(mplis, gia, store, tmp_path):
+    gia.so_phieu_da_dung = {str(DONG_CC["so_phieu_chuyen"])}
+    gia.loi_lay_so = "Chưa cấu hình kho số phiếu chuyển"
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Cần kiểm tra" and "MPLIS không cấp được số phiếu chuyển: Chưa cấu hình kho số phiếu chuyển" in ev[-1][2]
+    assert "phieu_chuyen" not in gia.ho_so[0]["ghi"]  # không lưu phiếu với số trùng

@@ -1,9 +1,8 @@
-# Luồng 2 — Chuyển nhượng liền kề. CHỜ VIDEO: người dùng chưa quay xong, chưa có bước nào.
-# Khi có video: điền [cot], [hang_so], danh sách buoc theo video rồi viết các bước trong mplis/pages/lien_ke.py.
-# Cách khai báo: xem chung_cu.toml.
+# Luồng 2 — Nhà ở liền kề: dùng luồng cũ (các màn Lô mới → Kiểm tra dữ liệu → Ánh xạ danh mục → Chạy → Kết quả),
+# có từ trước khi tạo hai luồng Chung cư và Đất nông nghiệp. Tab này chỉ dẫn sang đó, không có bước riêng.
 
 ten = "Liền kề"
-trang_thai = "cho_video"
+trang_thai = "luong_cu"
 sheet = ""
 so_dong_tieu_de = 0
 khoa = []

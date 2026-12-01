@@ -6,7 +6,7 @@ import re
 import sys
 from collections.abc import Callable
 from datetime import datetime, timezone
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from loguru import logger
 from playwright.sync_api import expect, sync_playwright
@@ -76,7 +76,7 @@ JS_GOI_FORM = """async ([url, ts]) => {
 }"""
 
 
-TRANG_LUONG: dict[str, type[LuongPage]] = {"chung_cu": ChungCuPage, "dat_nong_nghiep": DatNongNghiepPage}  # Liền kề: chờ video
+TRANG_LUONG: dict[str, type[LuongPage]] = {"chung_cu": ChungCuPage, "dat_nong_nghiep": DatNongNghiepPage}  # Liền kề: luồng cũ (Lô mới → Kết quả)
 
 
 def _safe(s: str) -> str:
@@ -153,14 +153,16 @@ class PlaywrightMplis:
         return kiem_phien(self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, duong_dan), [than]])[0])
 
     def _doc_cho(self, goi: Callable[[], dict], lan: int = 5) -> dict:
-        """Chỉ cho lệnh đọc (lệnh ghi không gọi lại): MPLIS trả 429 khi gọi dồn (khoảng 3 lệnh liền) thì đợi 5, 10, 20, 40 giây rồi gọi lại."""
+        """Chỉ cho lệnh đọc (lệnh ghi không gọi lại): MPLIS trả 429 khi gọi dồn (khoảng 3 lệnh liền), hoặc lỗi nhất thời
+        "Faulted|One or more errors occurred." (01/12/2026: lỗi 1 lần rồi đọc lại được) thì đợi 5, 10, 20, 40 giây rồi gọi lại."""
         for i in range(lan):
             kq = goi()
-            if kq.get("status") != 429:
-                return kq
-            if i < lan - 1:
-                self.page.wait_for_timeout(5000 * 2 ** i)
-        raise RuntimeError("MPLIS báo gọi quá nhiều lệnh (429), thử lại sau ít phút")
+            if (kq.get("status") != 429 and "Faulted" not in str(kq.get("Error") or "")) or i == lan - 1:
+                break
+            self.page.wait_for_timeout(5000 * 2 ** i)
+        if kq.get("status") == 429:
+            raise RuntimeError("MPLIS báo gọi quá nhiều lệnh (429), thử lại sau ít phút")
+        return kq  # vẫn Faulted sau 5 lần: trả nguyên để nơi gọi báo lỗi
 
     def _dung_api_ghi(self) -> bool:
         return self.ghi_api and not self.settings.chay_giao_dien
@@ -394,6 +396,13 @@ class PlaywrightMplis:
         ham = getattr(trang, ten, None) if cua_luong else None
         if not callable(ham):
             raise RuntimeError(f"Luồng {luong} chưa có bước '{ten}' trong code")
+        if ten == "lap_phieu_chuyen":  # hồ sơ đã có phiếu chuyển thì thôi, không lập thêm (người dùng dặn 01/12/2026)
+            id_ = parse_qs(urlsplit(trang.url_ho_so or self.form.url_ho_so or "").query).get("id", [""])[0]
+            if not id_:
+                raise RuntimeError("Không biết mã hồ sơ để kiểm phiếu chuyển đã lập, không lập phiếu")
+            da = doc_ds_phieu(self._doc_cho(lambda: self._goi_json(API_DS_PHIEU, {"hoSoTiepNhanId": id_, "getTraCuuBienDong": True})))
+            if da:
+                raise RuntimeError(f"Hồ sơ đã có phiếu chuyển (Mã hồ sơ trên phiếu: {', '.join(da)}), không lập thêm")
         return ham(d, ctx)
 
     def ve_trang_dau(self) -> None:

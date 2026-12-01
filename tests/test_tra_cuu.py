@@ -294,3 +294,16 @@ def test_doc_ds_phieu_bo_phieu_huy_va_bao_loi_khi_mplis_khong_tra():
     assert doc_ds_phieu({"success": True, "value": {"JsonSettings": {"DanhSachPhieuChuyen": None}}}) == []
     with pytest.raises(RuntimeError, match="429"):
         doc_ds_phieu({"success": False, "status": 429})
+
+
+def test_doc_cho_goi_lai_khi_429_hoac_faulted():
+    m, _goi = _adapter(False)
+    cho = []
+    m.page = type("P", (), {"wait_for_timeout": lambda _s, ms: cho.append(ms)})()
+    kq = iter([{"status": 429}, {"success": False, "Error": "Faulted|One or more errors occurred."}, {"success": True, "value": 1}])
+    assert m._doc_cho(lambda: next(kq)) == {"success": True, "value": 1} and cho == [5000, 10000]
+    cho.clear()
+    assert m._doc_cho(lambda: {"success": False, "Error": "Faulted|x"}, lan=2)["Error"] == "Faulted|x" and cho == [5000]
+    assert m._doc_cho(lambda: {"success": False, "Error": "Không có quyền"}) == {"success": False, "Error": "Không có quyền"}
+    with pytest.raises(RuntimeError, match="429"):
+        m._doc_cho(lambda: {"status": 429}, lan=2)

@@ -15,6 +15,12 @@ báo bước nào khai báo mà chưa có hàm.
 - Mỗi lần bấm nút ghi: chờ hết "Đang xử lý…" và chờ đúng thông báo thành công như video (vd "Cập nhật vị trí thành công!"). Hộp thông báo khác thì dừng và ghi nguyên văn.
 - Lỗi: dừng dòng đó, ghi `Dòng <n>, bước '<bước>': <lý do>` vào cột Ghi chú, chạy tiếp dòng sau. Lỗi trước Lưu → **Lỗi** (sửa rồi chạy lại được). Lỗi từ lúc bấm Lưu trở đi → **Cần kiểm tra** kèm mã hồ sơ; tool không làm lại (các bước đã ghi lên MPLIS), người xử lý tiếp tay.
 - Chọn trong danh sách: khớp chữ không phân biệt hoa thường và khoảng trắng; không có hoặc khớp nhiều mục khác nhau thì dừng.
+- **Số phiếu chuyển** lấy từ Excel như video. MPLIS báo "Số phiếu chuyển ĐÃ TỒN TẠI" thì bấm Đồng ý → nút "..." **Lấy số phiếu chuyển**
+  (`#btnLaySoPC`) cho MPLIS cấp số → Cập nhật lại (người dùng chọn 01/12/2026). MPLIS không cấp được số thì dừng, ghi nguyên văn lý do.
+  Vì vậy số trên phiếu có thể khác số ở Excel.
+- **Đã lập phiếu thì thôi**: trước "Lập phiếu chuyển thuế", hồ sơ đã có phiếu chuyển chưa hủy thì dừng, không lập thêm.
+- **Vợ chồng**: MPLIS có lúc dựng lại hộp người thứ hai ngay sau khi mở (ô vừa điền thành trống, Lưu không gửi gì); tool điền lại, tối đa 3 lần.
+- Lệnh đọc của MPLIS trả 429 hoặc `Faulted|One or more errors occurred.` thì tool đợi rồi gọi lại (tối đa 5 lần).
 
 ## Tab 1 — Chung cư (`config/luong/chung_cu.toml`)
 File mẫu `ds chung cu test.xlsx`, sheet "Sheet1 (2)", tiêu đề 3 dòng, dữ liệu từ dòng 4 (dòng trống bỏ qua).
@@ -58,8 +64,9 @@ Không dùng: A, J, K, L, Q (thửa đã có sẵn ở phiếu chuyển; video k
 Làm sạch: bỏ xuống dòng, ngoặc kép, khoảng trắng thừa; CCCD bỏ tiền tố "CC"/"CC:" (là thẻ Căn cước).
 
 ## Tab 2 — Liền kề (`config/luong/lien_ke.toml`)
-**Chờ video.** Tab có ô chọn file và nút mở file cấu hình; nút chạy bị khóa. Chưa có bước nào, không đoán.
-Luồng cũ (mẫu Vinhomes, nhà riêng lẻ, wizard chuyển quyền + dự thảo QR) vẫn chạy ở các màn Lô mới → Kết quả; chưa xác nhận đó có phải luồng liền kề không.
+**Dùng luồng cũ** (người dùng xác nhận 01/12/2026): nhà ở liền kề chạy ở các màn Lô mới → Kiểm tra dữ liệu → Ánh xạ danh mục →
+Chạy → Kết quả (mẫu Vinhomes, wizard chuyển quyền + dự thảo QR), có từ trước hai luồng mới. Tab Liền kề chỉ có thẻ giải thích và nút
+"Mở Lô mới →"; `lien_ke.toml` để `trang_thai = "luong_cu"`, không có bước.
 
 ## Tab 3 — Đất nông nghiệp (`config/luong/dat_nong_nghiep.toml`)
 File mẫu `ds test dat nong nghiep.xlsx`, Sheet1, tiêu đề 2 dòng, dữ liệu từ dòng 3.

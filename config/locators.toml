@@ -237,6 +237,8 @@ pc_loai_de_nghi = { by = "css", value = "select[name=loaiHoSo] ~ .select2 .selec
 pc_ho_so_phap_ly = { by = "css", value = "textarea[name=hoSoPhapLy]" }
 pc_so_gcn      = { by = "css", value = "[name=soVaoSoGCN]" }   # nhãn "Số giấy chứng nhận"
 nut_cap_nhat_pc = { by = "css", value = "#btnCapNhatPhieuChuyen" }
+pc_nut_lay_so  = { by = "css", value = "#btnLaySoPC" }   # nút "..." cạnh Số phiếu chuyển, tiêu đề "Lấy số phiếu chuyển" (DOM thật 01/12/2026)
+chu_so_phieu_trung = "Số phiếu chuyển ĐÃ TỒN TẠI"         # hộp khi Cập nhật phiếu với số đã dùng; chỉ có nút Đồng ý
 tb_phieu_chuyen = { by = "text", text = "Cập nhật phiếu chuyển thành công", exact = false }
 khung_nguoi_mua = { by = "css", value = "#frmNguoiMua" }
 khung_nguoi_ban = { by = "css", value = "#frmNguoiBan" }

@@ -581,6 +581,9 @@ def test_man_luong_ba_tab_va_chay_thu(qtbot, tmp_path, monkeypatch):
     m = w.man[S.LUONG]
     assert [b.text() for b in m.nut_tab] == ["Chung cư", "Liền kề", "Đất nông nghiệp"]
     assert not m.tabs["lien_ke"].chay.isEnabled()
+    m.tabs["lien_ke"].nut_sang.click()  # Liền kề là luồng cũ: dẫn sang màn Lô mới
+    assert w.stack.currentIndex() == S.LO_MOI
+    w.di_toi(S.LUONG)
     cc = m.tabs["chung_cu"]
     f = tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC, dict(DONG_CC, ma_can_ho="T1-02", ma_phat_hanh=None)])
     cc.mo_file(f)

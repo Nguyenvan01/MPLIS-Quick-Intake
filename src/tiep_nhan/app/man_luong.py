@@ -22,7 +22,7 @@ from ..infra.excel_out import KetQuaDong, ghi_ket_qua
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (CHU, CHU_LOI, NEN_KEO, NHAN, VIEN_KEO, ChipLoc, DelegateTrangThai, NhanTrangThai, NutChinh, NutChu, NutPhu,
                         O_TimKiem, The, bo_dau, dat_thuoc_tinh, dat_tien_do, hang_nut, hop_nhap, hop_thong_bao, hop_xac_nhan, mau_nhan, nhan_icon, ve_icon)
-from .screens import (KHOA, TRANG_THAI_THEO_ENUM, ManHinh, Phien, _bang, _chu_phu, _ghi_chu_the, _mo, _nhom_phan, _o_ma, _o_ghi_chu, _o_nhan,
+from .screens import (KHOA, LO_MOI, TRANG_THAI_THEO_ENUM, ManHinh, Phien, _bang, _chu_phu, _ghi_chu_the, _mo, _nhom_phan, _o_ma, _o_ghi_chu, _o_nhan,
                       _tieu_de_the, _trang_thai_trong, _xoa_hang)
 from .worker import LuongWorker
 
@@ -31,7 +31,7 @@ THU_TU_CHIP = ("Lỗi", "Cần kiểm tra", "Chờ", "Đang chạy", "Chạy th�
 
 
 class TabLuong(QWidget):
-    def __init__(self, p: Phien, ma: str, doi: Callable[[], None]):
+    def __init__(self, p: Phien, ma: str, doi: Callable[[], None], di_toi: Callable[[int], None] = lambda _i: None):
         super().__init__()
         self.p, self.ma, self.doi = p, ma, doi
         self.lo: LoLuong | None = None
@@ -52,10 +52,14 @@ class TabLuong(QWidget):
         nut_cfg = NutChu("Mở file cấu hình", ve_icon("thu_muc", NHAN))
         nut_cfg.setToolTip(str(config_file(f"luong/{ma}.toml")))
         nut_cfg.clicked.connect(lambda: _mo(config_file(f"luong/{ma}.toml")))
-        if not self.cfg.san_sang:  # Liền kề: chỉ một thẻ giải thích; các nút vẫn tạo (ẩn) để mọi tab cùng một kiểu
-            cho = _trang_thai_trong("dong_ho", f"Luồng {self.cfg.ten} đang chờ video thao tác mẫu nên chưa chạy được.\n"
-                                               "Khi có video: khai báo cột Excel và các bước trong file cấu hình.", nut_cfg)
-            lay.addWidget(The(cho), 1)
+        if self.cfg.trang_thai == "luong_cu":  # Liền kề: chỉ thẻ dẫn sang luồng cũ; các nút vẫn tạo (ẩn) để mọi tab cùng một kiểu
+            self.nut_sang = sang = NutChinh("Mở Lô mới →")
+            sang.clicked.connect(lambda: di_toi(LO_MOI))
+            lay.addWidget(The(_trang_thai_trong(
+                "excel", "Nhà ở liền kề dùng luồng có sẵn ở thanh bên trái:\n"
+                         "Lô mới → Kiểm tra dữ liệu → Ánh xạ danh mục → Chạy → Kết quả.", sang)), 1)
+        elif not self.cfg.san_sang:
+            lay.addWidget(The(_trang_thai_trong("dong_ho", f"Luồng {self.cfg.ten} chưa có các bước nên chưa chạy được.", nut_cfg)), 1)
         ten = self.cfg.ten.lower()
 
         # 1. Khung file: kéo thả hoặc chọn, giống màn Lô mới
@@ -302,7 +306,7 @@ class TabLuong(QWidget):
         self.nut_khac.setEnabled(not self.p.dang_chay)
         self.chay.setEnabled(ok)
         self.chay.dat_chay_that(self.r_that.isChecked())
-        self.chay.setToolTip("" if ok else "Chờ video" if not self.cfg.san_sang else "Chọn file có dòng chạy được trước")
+        self.chay.setToolTip("" if ok else "Luồng này chạy ở màn Lô mới" if not self.cfg.san_sang else "Chọn file có dòng chạy được trước")
         self.chay.setText("Bắt đầu chạy thật" if self.r_that.isChecked() else "Bắt đầu chạy thử")
 
     def bat_dau(self) -> None:
@@ -414,14 +418,14 @@ class ManLuong(ManHinh):
 
     def __init__(self, p: Phien, di_toi: Callable[[int], None]):
         super().__init__(p, di_toi)
-        self.tabs = {ma: TabLuong(p, ma, self._doi) for ma in THU_TU}
+        self.tabs = {ma: TabLuong(p, ma, self._doi, di_toi) for ma in THU_TU}
         khung, self.nut_tab = _nhom_phan(*(t.cfg.ten if t.cfg else ma for ma, t in self.tabs.items()))
         self.trang = QStackedWidget()
         for (ma, t), b in zip(self.tabs.items(), self.nut_tab):
             self.trang.addWidget(t)
             b.clicked.connect(lambda _c=False, t=t: self.trang.setCurrentWidget(t))
-            if t.cfg and not t.cfg.san_sang:
-                b.setToolTip("Chờ video thao tác mẫu")
+            if t.cfg and t.cfg.trang_thai == "luong_cu":
+                b.setToolTip("Chạy ở màn Lô mới (luồng cũ)")
         hang = QHBoxLayout()
         hang.setContentsMargins(0, 4, 0, 0)
         hang.addWidget(khung)

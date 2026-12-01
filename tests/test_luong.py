@@ -220,10 +220,10 @@ def test_nong_nghiep_duong_mang_gia_tri_loai_dat(tmp_path):
     assert [n.ten for n in tach_nguoi(lo.dong[0].gia_tri["ben_chuyen"])] == ["Lê Văn Bán", "Phạm Thị Bán"]
 
 
-def test_lien_ke_cho_video():
+def test_lien_ke_dung_luong_cu():
     cfg = cau_hinh("lien_ke")
-    assert not cfg.san_sang and cfg.buoc == ()
-    with pytest.raises(ValueError, match="chờ video"):
+    assert cfg.trang_thai == "luong_cu" and not cfg.san_sang and cfg.buoc == ()
+    with pytest.raises(ValueError, match="không chạy ở màn Luồng"):
         LuongRunner(cfg, [], FakeLuong(), None)
 
 

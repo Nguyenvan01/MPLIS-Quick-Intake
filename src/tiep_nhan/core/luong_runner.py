@@ -35,7 +35,7 @@ class LuongRunner:
     def __init__(self, cfg: CauHinhLuong, dong: list[DongLuong], port: LuongPort, store: StateStore, *, dry_run: bool = True,
                  can_bo: str = "", on_event: EventFn | None = None, should_stop: Callable[[], bool] = lambda: False):
         if not cfg.san_sang:
-            raise ValueError(f"Luồng {cfg.ten} chưa có các bước (chờ video)")
+            raise ValueError(f"Luồng {cfg.ten} không chạy ở màn Luồng (trạng thái {cfg.trang_thai})")
         self.cfg, self.dong, self.port, self.store = cfg, list(dong), port, store
         self.dry_run, self.can_bo = dry_run, can_bo or str(cfg.hang_so.get("can_bo", ""))
         self.emit = on_event or (lambda *a: None)
