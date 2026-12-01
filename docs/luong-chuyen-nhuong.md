@@ -22,6 +22,15 @@ báo bước nào khai báo mà chưa có hàm.
 - **Vợ chồng**: MPLIS có lúc dựng lại hộp người thứ hai ngay sau khi mở (ô vừa điền thành trống, Lưu không gửi gì); tool điền lại, tối đa 3 lần.
 - Lệnh đọc của MPLIS trả 429 hoặc `Faulted|One or more errors occurred.` thì tool đợi rồi gọi lại (tối đa 5 lần).
 
+## Kiểm trên MPLIS (trước khi chạy)
+Nút **Kiểm trên MPLIS** trong tab Chung cư / Đất nông nghiệp (sau khi nạp file). **Chỉ đọc MPLIS**, không tạo hồ sơ, không sửa file gốc;
+ghi `<tên file>_da_kiem.xlsx` cạnh file gốc rồi hỏi "Nạp file đã kiểm". Thiết kế: `docs/superpowers/specs/2026-12-01-kiem-tren-mplis-design.md`.
+- Đất nông nghiệp: diện tích chênh ≤ 2% → sửa theo MPLIS; tên người chuyển chỉ khác tên đệm → sửa theo MPLIS; lệch lớn hơn,
+  thửa không có, không/nhiều GCN hiện hành, cột L khác GCN hiện hành, đã có hồ sơ chưa trả → **CẦN XEM**.
+- Chung cư: số phát hành cột Z đã cấp, Mã hồ sơ đã nằm trên phiếu chuyển → **CẦN XEM**.
+- Dòng có lệch lớn thì không sửa gì. Dòng tool đã chạy → "Đã chạy xong / Đang dở trên MPLIS (hồ sơ …)", không tra.
+- Ô sửa tô vàng kèm ghi chú "Cũ: … · theo MPLIS"; cột cuối "Kiểm trên MPLIS"; dòng CẦN XEM / bị chặn tô đỏ.
+
 ## Tab 1 — Chung cư (`config/luong/chung_cu.toml`)
 File mẫu `ds chung cu test.xlsx`, sheet "Sheet1 (2)", tiêu đề 3 dòng, dữ liệu từ dòng 4 (dòng trống bỏ qua).
 

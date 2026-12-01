@@ -197,3 +197,19 @@ def test_mplis_khong_cap_so_phieu_thi_can_kiem_tra_ghi_nguyen_van(mplis, gia, st
     ev = chay(mplis, cfg, dong, store)
     assert ev[-1][1] == "Cần kiểm tra" and "MPLIS không cấp được số phiếu chuyển: Chưa cấu hình kho số phiếu chuyển" in ev[-1][2]
     assert "phieu_chuyen" not in gia.ho_so[0]["ghi"]  # không lưu phiếu với số trùng
+
+
+def test_kiem_tren_mplis_dat_nong_nghiep(mplis, gia, store, tmp_path):
+    """Chỉ đọc: thửa 1075/57 (MPLIS 696, GCN hiện hành BC 000009) Excel 690 → sửa; thửa 1076/57 Excel 500 → CẦN XEM."""
+    from openpyxl import load_workbook
+
+    from tiep_nhan.core.kiem_mplis import kiem_lo
+    gcn_hien_hanh = "Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000009 được UBND huyện X cấp"
+    cfg, _dong = nap(tmp_path, "dat_nong_nghiep", [dict(DONG_NN, dien_tich=690, gcn_cu=gcn_hien_hanh), dict(NN_2, dien_tich=500)])
+    lo = nap_lo_luong(tmp_path / "dat_nong_nghiep.xlsx", cfg)
+    f2, dem = kiem_lo(lo, mplis, store)
+    assert dem == {"đã sửa": 1, "cần xem": 1}, dem
+    ws = load_workbook(f2)[cfg.sheet]
+    r = cfg.so_dong_tieu_de + 1
+    assert ws[f"F{r}"].value == 696 and ws.cell(r + 1, ws.max_column).value.startswith("CẦN XEM: diện tích MPLIS 696 khác Excel 500")
+    assert not [p for p, _ in gia.nhan if p.endswith("/__gia__/ghi") or p.endswith("/TiepNhanHoSo")]  # không lệnh ghi nào

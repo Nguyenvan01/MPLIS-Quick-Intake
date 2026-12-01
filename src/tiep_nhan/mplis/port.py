@@ -10,12 +10,17 @@ from collections.abc import Callable
 from typing import Protocol
 
 from ..domain.chuan_hoa import to_decimal
-from ..domain.luong import DongLuong
+from ..domain.kiem_mplis import TrenMplis
+from ..domain.luong import CauHinhLuong, DongLuong
 from ..domain.models import HoSo
 
 
 class SoPhatHanhTrung(Exception):
     """MPLIS báo số phát hành đã được cấp cho giấy chứng nhận khác. str(e) là số đó."""
+
+
+class HetPhien(RuntimeError):
+    """MPLIS chuyển về trang đăng nhập (phiên đã hết): dừng cả lượt, không đi tiếp dòng sau."""
 
 
 class KhongDungApi(RuntimeError):
@@ -57,6 +62,7 @@ class LuongPort(Protocol):
     def so_da_cap(self, ds: list[str]) -> set[str]: ...        # các số phát hành MPLIS báo đã cấp (chỉ đọc)
     def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]: ...  # hồ sơ trên thửa chưa trả kết quả (chỉ đọc)
     def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]: ...  # Mã hồ sơ trên phiếu chuyển -> số biên nhận (chỉ đọc)
+    def tra_mplis(self, cfg: CauHinhLuong, d: DongLuong) -> TrenMplis: ...  # dữ liệu MPLIS để "Kiểm trên MPLIS" một dòng (chỉ đọc)
     def buoc(self, luong: str, ten: str, d: DongLuong, ctx: dict[str, str]) -> str | None: ...  # "luu_ho_so" trả số biên nhận
     def dia_chi_ho_so(self) -> str: ...
     def chup(self, key: str) -> str: ...

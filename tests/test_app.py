@@ -767,3 +767,84 @@ def test_tab_luong_loc_theo_trang_thai_va_tim(qtbot, tmp_path, monkeypatch):
     assert [t.bang.isRowHidden(i) for i in range(2)] == [False, True]
     t.tim.setText("không có")
     assert t.trang_bang.currentWidget() is t.rong_loc
+
+
+def test_tab_luong_kiem_tren_mplis_nap_file_da_kiem(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.domain.kiem_mplis import TrenMplis
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file(tmp_path, cfg, [DONG_NN])
+    r = cfg.so_dong_tieu_de + 1
+    fake = FakeLuong(tren_mplis_san={r: TrenMplis(thua_co=True, dien_tich=700, so_gcn_hien_hanh=1, chu="Lê Văn Bán và Phạm Thị Bán",
+                                                  so_phat_hanh_gcn="BC 000001")})
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(fake))
+    hoi = []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, nd, *a, **k: hoi.append((td, nd)) or True)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    assert not t.nut_kiem.isEnabled()
+    t.mo_file(f)
+    assert t.nut_kiem.isEnabled()
+    t.kiem_mplis()
+    assert p.dang_chay and not t.nut_kiem.isEnabled()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert hoi == [("Đã kiểm trên MPLIS", "0 khớp · 1 đã sửa · 0 cần xem")]
+    assert t.ten_file.text() == f"{f.stem}_da_kiem.xlsx" and t.lo.dong[0].gia_tri["dien_tich"] == 700  # đã nạp file đã kiểm
+
+
+def test_tab_luong_kiem_tren_mplis_file_dang_mo_bao_dong_file(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append((td, nd)))
+
+    def mo(*_a, **_k):
+        raise PermissionError("đang mở")
+    monkeypatch.setattr("tiep_nhan.app.worker.kiem_lo", mo)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN]))
+    t.kiem_mplis()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert bao and "đóng file" in bao[-1][1] and t.nut_kiem.isEnabled()
+
+
+def test_tab_luong_kiem_lai_hoi_truoc_khi_ghi_de_file_da_kiem(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    hoi = []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, *a, **k: hoi.append(td) or False)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    f = tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN])
+    da_kiem = f.with_name(f"{f.stem}_da_kiem.xlsx")
+    da_kiem.write_bytes(b"ban nguoi dung da sua tay")
+    t.mo_file(f)
+    t.kiem_mplis()
+    assert hoi and hoi[0].startswith("Ghi đè") and not p.dang_chay and da_kiem.read_bytes() == b"ban nguoi dung da sua tay"
+
+
+def test_tab_luong_kiem_tren_mplis_het_phien_bao_de_hieu(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from tiep_nhan.mplis.port import HetPhien
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append(nd))
+
+    def het(*_a, **_k):
+        raise HetPhien("Phiên làm việc MPLIS đã hết, đăng nhập lại rồi chạy tiếp")
+    monkeypatch.setattr("tiep_nhan.app.worker.kiem_lo", het)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN]))
+    t.kiem_mplis()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert bao and "HetPhien" not in bao[-1] and "bấm Kiểm trên MPLIS lại" in bao[-1]

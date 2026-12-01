@@ -24,7 +24,7 @@ from .giao_dien import (CHU, CHU_LOI, NEN_KEO, NHAN, VIEN_KEO, ChipLoc, Delegate
                         O_TimKiem, The, bo_dau, dat_thuoc_tinh, dat_tien_do, hang_nut, hop_nhap, hop_thong_bao, hop_xac_nhan, mau_nhan, nhan_icon, ve_icon)
 from .screens import (KHOA, LO_MOI, TRANG_THAI_THEO_ENUM, ManHinh, Phien, _bang, _chu_phu, _ghi_chu_the, _mo, _nhom_phan, _o_ma, _o_ghi_chu, _o_nhan,
                       _tieu_de_the, _trang_thai_trong, _xoa_hang)
-from .worker import LuongWorker
+from .worker import KiemWorker, LuongWorker
 
 COT_TRANG_THAI, COT_MA, COT_GHI_CHU = 2, 3, 4
 THU_TU_CHIP = ("Lỗi", "Cần kiểm tra", "Chờ", "Đang chạy", "Chạy thử", "Thành công", "Bỏ qua")  # chip lọc: việc cần làm lên trước
@@ -65,6 +65,9 @@ class TabLuong(QWidget):
         # 1. Khung file: kéo thả hoặc chọn, giống màn Lô mới
         self.nut_file = NutChinh("Chọn file Excel…")
         self.nut_khac = NutPhu("Chọn file khác…")
+        self.nut_kiem = NutPhu("Kiểm trên MPLIS")
+        self.nut_kiem.setToolTip("Chỉ đọc MPLIS: sửa lệch nhỏ theo MPLIS, đánh dấu lệch lớn, ghi file <tên>_da_kiem.xlsx cạnh file gốc")
+        self.nut_kiem.clicked.connect(self.kiem_mplis)
         for b in (self.nut_file, self.nut_khac):
             b.clicked.connect(self._chon)
         chua = QWidget()
@@ -98,6 +101,7 @@ class TabLuong(QWidget):
         cot.addLayout(hang)
         cot.addWidget(self.phu_file)
         h.addLayout(cot, 1)
+        h.addWidget(self.nut_kiem)
         h.addWidget(self.nut_khac)
         self.trang_file = QStackedWidget()
         self.trang_file.addWidget(chua)
@@ -304,6 +308,7 @@ class TabLuong(QWidget):
         ok = bool(self.cfg and self.cfg.san_sang and self.lo and self.lo.dong) and not self.p.dang_chay
         self.nut_file.setEnabled(not self.p.dang_chay)
         self.nut_khac.setEnabled(not self.p.dang_chay)
+        self.nut_kiem.setEnabled(ok)
         self.chay.setEnabled(ok)
         self.chay.dat_chay_that(self.r_that.isChecked())
         self.chay.setToolTip("" if ok else "Luồng này chạy ở màn Lô mới" if not self.cfg.san_sang else "Chọn file có dòng chạy được trước")
@@ -382,6 +387,43 @@ class TabLuong(QWidget):
         dat_tien_do(self.tien_do, min(xong, self.tien_do.maximum()))
         if st != "Đang chạy":
             self._lam_chip()
+
+    # ----- Kiểm trên MPLIS (chỉ đọc) -----
+    def kiem_mplis(self) -> None:
+        if self.p.dang_chay or not (self.lo and self.lo.dong):
+            return
+        dich = self.lo.file.with_name(f"{self.lo.file.stem.removesuffix('_da_kiem')}_da_kiem.xlsx")
+        if dich.exists() and dich != self.lo.file and not hop_xac_nhan(
+                self, f"Ghi đè {dich.name}?", "File đã kiểm lần trước sẽ bị thay; chỗ bạn sửa tay trong file đó sẽ mất.",
+                [("File", str(dich))], "Ghi đè", kieu="canh_bao", nut_huy="Thôi"):
+            return
+        self.kiem = KiemWorker(self.lo, self.p.store, self.p.tao_port)
+        self.kiem.tien_do.connect(lambda i, n: (self.tien_do.setMaximum(n), dat_tien_do(self.tien_do, i)))
+        self.kiem.xong.connect(self._kiem_xong)
+        self.kiem.loi.connect(lambda chu: hop_thong_bao(self, "Không kiểm được trên MPLIS", chu, "loi"))
+        self.kiem.finished.connect(self._kiem_het)
+        self.p.dang_chay = True  # khoá chạy/chọn file ở mọi tab và màn khác trong lúc kiểm
+        dat_thuoc_tinh(self.tien_do, "cheDo", "thu")
+        self.tien_do.setRange(0, len(self.lo.dong))
+        self.tien_do.setValue(0)
+        self.tien_do.show()
+        self.doi()
+        self.kiem.start()
+
+    def _kiem_xong(self, duong_dan: str, dem: dict) -> None:
+        f = Path(duong_dan)
+        tom = f"{dem.get('khớp', 0)} khớp · {dem.get('đã sửa', 0)} đã sửa · {dem.get('cần xem', 0)} cần xem"
+        if dem.get("đã chạy"):
+            tom += f" · {dem['đã chạy']} đã chạy"
+        if hop_xac_nhan(self, "Đã kiểm trên MPLIS", tom, [("File", f.name)], "Nạp file đã kiểm", nut_huy="Mở thư mục"):
+            self.mo_file(f)
+        else:
+            _mo(f.parent)
+
+    def _kiem_het(self) -> None:
+        self.p.dang_chay = False
+        self.tien_do.hide()
+        self.doi()
 
     def _xong(self) -> None:
         self.p.dang_chay, self.p.che_do_chay, self.p.tien_do = False, None, None
