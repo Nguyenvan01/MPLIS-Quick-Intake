@@ -1,6 +1,6 @@
 [project]
 name = "tiep-nhan-mplis"
-version = "0.3.7"
+version = "0.4.0"
 description = "Thêm mới nhanh hồ sơ tiếp nhận MPLIS từ file Excel phiếu chuyển"
 requires-python = ">=3.13,<3.14"
 dependencies = [
@@ -31,3 +31,5 @@ packages = ["src/tiep_nhan"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["e2e: test end-to-end Playwright trên MPLIS giả (mở Chromium headless)"]
+addopts = "-m 'not e2e'"

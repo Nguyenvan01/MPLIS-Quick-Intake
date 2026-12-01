@@ -1,0 +1,69 @@
+# Luồng 1 — Chuyển nhượng chung cư. Viết theo video "thủ tục làm Chung cư.mp4" (người dùng làm dòng 19).
+# Người dùng sửa được: bản trong %APPDATA%\NhapPhieuMPLIS\luong\chung_cu.toml được ưu tiên.
+# [cot]: trường = { cot = "chữ cột", tieu_de = "chữ tiêu đề cột" }: ô tiêu đề phải đúng chữ đó, hoặc bắt đầu bằng chữ đó
+# (vd "Địa chỉ" khớp "Địa chỉ thường trú", không khớp "Ghi chú địa chỉ"). Tool đọc theo chữ cột và
+# kiểm tiêu đề, lệch thì báo lỗi BR-10 (chèn/bớt cột trong Excel thì sửa chữ cột ở đây).
+
+ten = "Chung cư"
+trang_thai = "san_sang"
+sheet = "Sheet1 (2)"
+so_dong_tieu_de = 3          # dữ liệu bắt đầu từ dòng 4; dòng trống bị bỏ qua
+khoa = ["ma_ho_so", "ma_can_ho"]   # mỗi dòng Excel là một hồ sơ; khóa chống chạy lặp
+bat_buoc = ["ma_ho_so", "ma_can_ho", "toa", "ten_can_ho", "ma_phat_hanh", "so_phieu_chuyen", "loai_de_nghi",
+            "ben_ban_ten", "ben_ban_so_giay_to", "ben_ban_dia_chi", "duong", "doan_duong", "gia_dat",
+            "cap_nha", "loai_nha", "dt_xay_dung", "dt_san", "nam_hoan_cong"]
+
+# Thứ tự thao tác trên MPLIS (tên hàm trong mplis/pages/chung_cu.py). Chạy thử dừng trước "luu_ho_so".
+buoc = ["tiep_nhan", "luu_ho_so", "chuyen_phan_cong", "nhap_chu_su_dung", "nhap_can_ho", "luu_dang_ky",
+        "them_gcn", "hoan_tat_dang_ky", "lap_phieu_chuyen", "phieu_chuyen_chung", "nguoi_ban", "thua_dat",
+        "nha", "cap_nhat_phieu_chuyen"]
+
+[hang_so]
+xa = "Mỹ Hào"                         # chọn "Phường Mỹ Hào (phường Bần Yên Nhân - thị xã Mỹ Hào cũ)"
+quy_trinh_tim = "1.012787"
+quy_trinh_khop = "dưới 30 hồ sơ"
+ma_quy_trinh = "QD_1_012787_1"         # MaQuyTrinh trên MPLIS: tra phiếu chuyển của hồ sơ chưa trả để chống trùng      # video chọn "..._Áp dụng trường hợp cấp đơn lẻ dưới 30 hồ sơ"
+nguoi_nop = "lhp"                     # video gõ thẳng vào ô Người nộp hồ sơ
+can_bo = "ndanh.tnmt"                 # người nhận "3. Thụ lý hồ sơ" khi Chuyển phân công (ô trên tab đổi được)
+tac_vu_dang_ky = "Nhập đăng ký"          # tool mở theo mã tác vụ (locators.toml [luong] lk_*); chữ để đối chiếu
+tac_vu_phieu_chuyen = "Lập phiếu chuyển thuế điện tử"
+loai_tai_san = "Căn hộ"
+vi_tri = "vitri_1"                    # Vị trí hiện tại trong hộp Thông tin vị trí
+ma_vach = "0"
+xoa_so_gcn = true                     # video xóa ô Số giấy chứng nhận của phiếu chuyển
+
+[cot]
+ong_ho_ten = { cot = "B", tieu_de = "Họ và tên" }
+ong_nam_sinh = { cot = "C", tieu_de = "Năm sinh" }
+ong_cccd = { cot = "D", tieu_de = "CMND" }
+ong_dia_chi = { cot = "E", tieu_de = "Địa chỉ thường trú" }
+ba_ho_ten = { cot = "F", tieu_de = "Họ và tên" }
+ba_nam_sinh = { cot = "G", tieu_de = "Năm sinh" }
+ba_cccd = { cot = "H", tieu_de = "CMND" }
+ba_dia_chi = { cot = "I", tieu_de = "Địa chỉ thường trú" }
+so_thua = { cot = "J", tieu_de = "Thửa đất" }          # chỉ để hiển thị; video không nhập thửa lúc tiếp nhận
+so_to = { cot = "K", tieu_de = "Tờ bản đồ" }
+duong = { cot = "M", tieu_de = "Đường, Vị trí thửa đất" }           # Mục đích sử dụng → Đường
+doan_duong = { cot = "N", tieu_de = "Đường, Vị trí thửa đất" }          # Mục đích sử dụng → Đoạn đường
+gia_dat = { cot = "O", tieu_de = "Giá đất theo bảng giá" }           # Vị trí → Giá đất theo bảng giá
+he_so = { cot = "P", tieu_de = "hệ số" }               # Vị trí → Hệ số điều chỉnh
+toa = { cot = "R", tieu_de = "Tòa" }                   # Căn hộ → Thuộc chung cư
+ten_can_ho = { cot = "S", tieu_de = "Loại nhà ở" }     # Căn hộ → Tên căn hộ
+dt_san_can_ho = { cot = "V", tieu_de = "Xây dựng" }    # Căn hộ → Diện tích sàn
+dt_su_dung_can_ho = { cot = "W", tieu_de = "Sử dụng" } # Căn hộ → Diện tích sử dụng
+ma_can_ho = { cot = "Y", tieu_de = "Mã căn hộ" }       # Căn hộ → Số hiệu căn hộ
+ma_phat_hanh = { cot = "Z", tieu_de = "Mã phát hành" } # Giấy chứng nhận → Số phát hành
+loai_ho_so = { cot = "AA", tieu_de = "Loại hồ sơ" }
+loai_de_nghi = { cot = "AB", tieu_de = "Loại đề nghị" }
+ben_ban_ten = { cot = "AC", tieu_de = "Thông tin về bên chuyển nhượng" }
+ben_ban_loai_giay_to = { cot = "AD" }                  # cột không có tiêu đề riêng
+ben_ban_so_giay_to = { cot = "AE" }                    # Số giấy tờ và Mã số thuế của người bán
+ben_ban_dia_chi = { cot = "AF" }
+cap_nha = { cot = "AG", tieu_de = "Cấp nhà ở" }
+loai_nha = { cot = "AH" }
+dt_xay_dung = { cot = "AI", tieu_de = "Diện tích xây dựng" }
+dt_san = { cot = "AJ", tieu_de = "Diện tích sàn" }     # Nhà → Diện tích sàn và Diện tích sở hữu riêng
+nam_hoan_cong = { cot = "AK", tieu_de = "Năm hoàn thành xây dựng" }
+ma_ho_so = { cot = "AL", tieu_de = "Mã hồ sơ" }
+so_phieu_chuyen = { cot = "AM", tieu_de = "Số phiếu chuyển" }
+ho_so_phap_ly = { cot = "AN", tieu_de = "Hồ sơ pháp lý" }

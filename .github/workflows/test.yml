@@ -14,5 +14,19 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
       - run: uv sync --all-groups
+      - name: Lint (chỉ lỗi thật, nhóm F)
+        run: uvx ruff check src tests --select F
       - run: uv run pytest -q
+      - name: Cài Chromium cho test e2e
+        run: uv run playwright install chromium
+      - name: Test e2e (Playwright, trang giả lập)
+        run: uv run pytest -q -m e2e
+      - run: npm ci
+      - name: Cài Chromium cho test Node
+        run: npx playwright install chromium
+      - run: npm run test:harvest

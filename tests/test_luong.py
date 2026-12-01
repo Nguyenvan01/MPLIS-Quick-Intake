@@ -1,0 +1,519 @@
+"""Các luồng mới (config/luong): đọc Excel, kiểm tra, tách người, chạy từng bước với MPLIS giả. Dữ liệu đều là giả."""
+import re
+import tomllib
+
+import pytest
+from openpyxl import Workbook
+from openpyxl.utils import column_index_from_string
+
+from tiep_nhan.core.batch import nap_lo_luong
+from tiep_nhan.core.luong_runner import LuongRunner
+from tiep_nhan.core.state import StateStore, TrangThai
+from tiep_nhan.domain.luong import BUOC_LUU, CauHinhLuong, chu_so, so_chu, so_phat_hanh_trong, tach_nguoi
+from tiep_nhan.infra.excel_luong import khop_tieu_de, lam_sach
+from tiep_nhan.mplis.fake import FakeLuong
+from tiep_nhan.mplis.port import SoPhatHanhTrung
+
+from .conftest import CONFIG
+
+
+def cau_hinh(ma: str) -> CauHinhLuong:
+    return CauHinhLuong.tu_dict(ma, tomllib.loads((CONFIG / "luong" / f"{ma}.toml").read_text(encoding="utf-8")))
+
+
+CHONG = "001090012345"  # chữ số thứ 4 chẵn: Nam
+VO = "001191012346"     # lẻ: Nữ
+
+DONG_CC = {
+    "ong_ho_ten": "Nguyễn Văn Thử \n", "ong_nam_sinh": 1990, "ong_cccd": CHONG, "ong_dia_chi": "Xã A, tỉnh B",
+    "ba_ho_ten": "Trần Thị Mẫu", "ba_nam_sinh": 1991, "ba_cccd": f"CC\n{VO}", "ba_dia_chi": "Xã A, tỉnh B",
+    "so_thua": 999, "so_to": 99, "duong": "Khu đô thị Thử", "doan_duong": "đường Thử", "gia_dat": 25000000, "he_so": 1.15,
+    "toa": "T1", "ten_can_ho": "Căn hộ chung cư số T1-01.01\n", "dt_san_can_ho": 46.41, "dt_su_dung_can_ho": 42.58,
+    "ma_can_ho": "T1-01.01", "ma_phat_hanh": "TT 00000001", "loai_ho_so": "Cấp giấy chứng nhận lần đầu",
+    "loai_de_nghi": "Cấp GCN quyền sử dụng đất", "ben_ban_ten": "CÔNG TY THỬ", "ben_ban_loai_giay_to": "Giấy chứng nhận kinh doanh",
+    "ben_ban_so_giay_to": "0000000001", "ben_ban_dia_chi": "Xã A, tỉnh B", "cap_nha": "Nhà chung cư - Cấp II",
+    "loai_nha": "Nhà chung cư 10<số tầng<=15 không có tầng hầm", "dt_xay_dung": 46.41, "dt_san": 42.58, "nam_hoan_cong": 2025,
+    "ma_ho_so": "H00.00-000000-0001", "so_phieu_chuyen": 16, "ho_so_phap_ly": "Hợp đồng mua bán căn hộ",
+}
+
+DONG_NN = {
+    "ben_chuyen": f"Hộ ông Lê Văn Bán, CCCD số: {CHONG} và Bà Phạm Thị Bán, CCCD số: {VO}", "dia_chi_ben_chuyen": "Xã A, tỉnh B",
+    "so_thua": 1075, "so_to": 57, "dien_tich": 696, "loai_dat": "Đất trồng cây ăn quả lâu năm", "gia_dat": "125.000 đồng",
+    "gcn_cu": "Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000001 được UBND huyện X cấp", "so_phieu_chuyen": 50,
+    "ma_ho_so": "H00.00-000000-0006", "ho_so_phap_ly": "Hợp đồng chuyển nhượng", "loai_ho_so": "Chuyển nhượng quyền sử dụng đất",
+    "loai_de_nghi": "Chuyển nhượng", "ben_mua_ten": "CÔNG TY THỬ", "ben_mua_loai_giay_to": "Giấy chứng nhận kinh doanh",
+    "ben_mua_so_giay_to": "0000000002", "ben_mua_dia_chi": "Xã A, tỉnh B", "duong": "Xã A", "doan_duong": "Thuộc địa bàn xã A",
+}
+
+
+def tao_file(tmp_path, cfg: CauHinhLuong, dong: list[dict], sua_tieu_de: dict[str, str] | None = None):
+    """File Excel đúng bố cục cấu hình: tiêu đề ở dòng tiêu đề cuối, dữ liệu ngay sau."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = cfg.sheet or "Sheet1"
+    for t, c in cfg.cot.items():
+        ws.cell(cfg.so_dong_tieu_de, column_index_from_string(c["cot"]), (sua_tieu_de or {}).get(t, c.get("tieu_de", "")))
+    for i, v in enumerate(dong):
+        for t, x in v.items():
+            ws.cell(cfg.so_dong_tieu_de + 1 + i, column_index_from_string(cfg.cot[t]["cot"]), x)
+    f = tmp_path / f"{cfg.ma}.xlsx"
+    wb.save(f)
+    return f
+
+
+@pytest.fixture
+def store(tmp_path):
+    return StateStore(tmp_path / "s.sqlite3")
+
+
+# ----- dữ liệu -----
+def test_tach_nguoi_mot_va_hai_nguoi():
+    assert tach_nguoi(f"Hộ ông Lê Văn A, CCCD số: {CHONG}") == [tach_nguoi(f"ông Lê Văn A, CCCD số:{CHONG}")[0]]
+    ds = tach_nguoi(f"Hộ ông Lê Văn A, CCCD số: {CHONG} và Bà Phạm Thị B, CCCD số: {VO}")
+    assert [(n.ten, n.so_giay_to) for n in ds] == [("Lê Văn A", CHONG), ("Phạm Thị B", VO)]
+
+
+def test_tach_nguoi_thieu_chu_cccd_va_ten_bat_dau_bang_ba():
+    ds = tach_nguoi(f"Hộ ông Lê Văn A, CCCD số: {CHONG} và bà Bàng Thị B, {VO}")
+    assert [(n.ten, n.so_giay_to) for n in ds] == [("Lê Văn A", CHONG), ("Bàng Thị B", VO)]
+
+
+def test_tach_nguoi_khong_dau_phay_truoc_so():
+    for o in (f"Hộ ông Lê A, CCCD số: {CHONG} và bà Bùi B CCCD {VO}", f"ông Lê A CCCD số: {CHONG} và bà Bùi B {VO}",
+              f"Hộ ông Lê A, CCCD số:{CHONG} và Bà Bùi B, CCCD số: {VO[:3]} {VO[3:]}"):
+        assert [(n.ten, n.so_giay_to) for n in tach_nguoi(o)] == [("Lê A", CHONG), ("Bùi B", VO)], o
+
+
+def test_so_phat_hanh_va_so_tien():
+    assert so_phat_hanh_trong("mang số phát hành: BC 482530 được UBND") == "BC 482530"
+    assert so_phat_hanh_trong("không có số") is None
+    assert chu_so("125.000 đồng") == "125000" and chu_so(25000000) == "25000000"
+    assert so_chu(25000000.0) == "25000000" and so_chu(46.41) == "46.41" and so_chu(None) == ""
+
+
+def test_lam_sach_o_excel():
+    assert lam_sach('"Nguyễn Văn A \n"') == "Nguyễn Văn A"
+    assert lam_sach(" Căn hộ số 1\n") == "Căn hộ số 1"
+    assert lam_sach(2025) == 2025 and lam_sach("  ") is None
+
+
+def test_chung_cu_doc_va_lam_sach(tmp_path):
+    cfg = cau_hinh("chung_cu")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, [DONG_CC, dict(DONG_CC, ma_can_ho="T1-01.02", ma_phat_hanh="TT 00000002",
+                                                                 ba_cccd=f"CC '{VO}")]), cfg)
+    assert not [v for v in lo.van_de if v.muc == "loi"]
+    d = lo.dong[0]
+    assert d.key == "chung_cu|H00.00-000000-0001|T1-01.01"
+    assert d.chu("ten_can_ho") == "Căn hộ chung cư số T1-01.01"
+    chong, vo = d.nguoi_nhan.chong_vo
+    assert (chong.ho_ten, vo.cccd, vo.loai_giay_to) == ("Nguyễn Văn Thử", VO, "Căn cước")  # "CC\n" là thẻ Căn cước
+    assert lo.dong[1].nguoi_nhan.chong_vo[1].cccd == VO
+
+
+def test_chung_cu_chan_dong_sai(tmp_path):
+    cfg = cau_hinh("chung_cu")
+    dong = [DONG_CC,
+            dict(DONG_CC, ma_can_ho="T1-02", ma_phat_hanh=None),                          # thiếu số phát hành
+            dict(DONG_CC, ma_can_ho="T1-03", ma_phat_hanh="TT 3", ong_cccd=VO),          # hai người cùng là Nữ
+            dict(DONG_CC, ma_phat_hanh="TT 4"),                                          # trùng khóa dòng 4
+            dict(DONG_CC, ma_can_ho="T1-05", ong_ho_ten=None, ong_cccd=None, ong_nam_sinh=None, ong_dia_chi=None,
+                 ba_ho_ten=None, ba_cccd=None, ba_nam_sinh=None, ba_dia_chi=None, ma_phat_hanh="TT 5")]  # không có người nhận
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg)
+    assert [d.excel_row for d in lo.dong] == [4]
+    ma = {(v.excel_row, v.ma) for v in lo.van_de if v.muc == "loi"}
+    assert {(5, "BR-10"), (6, "BR-09"), (7, "BR-03"), (8, "BR-01")} <= ma
+
+
+def test_nong_nghiep_chan_dong_sai(tmp_path):
+    cfg = cau_hinh("dat_nong_nghiep")
+    dong = [DONG_NN,
+            dict(DONG_NN, so_thua=2, ben_mua_so_giay_to=100000002),                                # ô kiểu số: mất số 0 đầu
+            dict(DONG_NN, so_thua="3 + 4"),                                                         # nhiều thửa một dòng
+            dict(DONG_NN, so_thua=5, ben_chuyen=f"Hộ ông Lê A, CCCD số: {CHONG}, {VO}"),           # 2 số, 1 người
+            dict(DONG_NN, ma_ho_so="H00.00-000000-0007"),                                          # trùng tờ/thửa dòng 3
+            dict(DONG_NN, so_thua=6, gcn_cu="GCN mang số phát hành: bc000001 được cấp")]          # trùng GCN cũ dòng 3
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg)
+    assert [d.excel_row for d in lo.dong] == [3]
+    ma = {(v.excel_row, v.ma) for v in lo.van_de if v.muc == "loi"}
+    assert {(4, "BR-02"), (5, "BR-03"), (6, "BR-01"), (7, "BR-03"), (8, "BR-03")} <= ma
+    assert any("kiểu số" in v.noi_dung for v in lo.van_de if v.excel_row == 4)
+    assert CHONG not in " ".join(v.noi_dung for v in lo.van_de)
+
+
+def test_chung_cu_nhieu_can_chung_thua_khong_bao_trung(tmp_path):
+    cfg = cau_hinh("chung_cu")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, [DONG_CC, dict(DONG_CC, ma_can_ho="T1-02", ma_phat_hanh="TT 2")]), cfg)
+    assert len(lo.dong) == 2 and not [v for v in lo.van_de if v.muc == "loi"]
+
+
+def test_file_hong_bao_loi_file(tmp_path):
+    cfg = cau_hinh("chung_cu")
+    for ten in ("hong.xlsx", "cu.xls"):
+        f = tmp_path / ten
+        f.write_bytes(b"khong phai file excel")
+        lo = nap_lo_luong(f, cfg)
+        assert lo.dong == [] and [v.ma for v in lo.van_de] == ["FILE"]
+
+
+def test_tieu_de_khop_tron_hoac_dau_o():
+    assert khop_tieu_de("CMND/ ", "CMND") and khop_tieu_de("Địa chỉ thường trú", "Địa chỉ")
+    assert khop_tieu_de("Mã căn hộ ", "Mã căn hộ") and khop_tieu_de("Đường, Vị trí thửa đất", "Đường")
+    assert not khop_tieu_de("Ghi chú Mã phát hành", "Mã phát hành") and not khop_tieu_de("Đường đi", "Đường đ")
+    assert not khop_tieu_de("Thông tin về bên chuyển nhượng quyền", "bên chuyển nhượng")
+
+
+@pytest.mark.parametrize("ma, cot", [("chung_cu", "Y"), ("dat_nong_nghiep", "S")])
+def test_chen_cot_lam_lech_thi_bao_br10(tmp_path, ma, cot):
+    from openpyxl import load_workbook
+    cfg = cau_hinh(ma)
+    f = tao_file(tmp_path, cfg, [DONG_CC if ma == "chung_cu" else DONG_NN])
+    assert not nap_lo_luong(f, cfg).van_de
+    wb = load_workbook(f)
+    wb.active.insert_cols(column_index_from_string(cot))
+    wb.save(f)
+    lo = nap_lo_luong(f, cfg)
+    assert lo.dong == [] and lo.van_de and {v.ma for v in lo.van_de} == {"BR-10"}
+
+
+def test_tieu_de_that_qua_kiem_tra(tmp_path):
+    """Tiêu đề như file thật (3 dòng, ô gộp) phải qua với cấu hình chung_cu."""
+    cfg = cau_hinh("chung_cu")
+    wb = Workbook()
+    ws = wb.active
+    ws.title = cfg.sheet
+    dong3 = {"B": "Họ và tên", "C": "Năm sinh", "D": "CMND/ ", "E": "Địa chỉ thường trú", "F": "Họ và tên", "G": "Năm sinh",
+             "H": "CMND/\n", "I": "Địa chỉ thường trú", "V": "Xây dựng (m²)", "W": "Sử dụng (m²)", "U": "Tầng hầm"}
+    dong2 = {"B": "Ông", "F": "Bà", "J": "Thửa đất", "K": "Tờ bản đồ", "L": "Địa chỉ", "M": "Đường, Vị trí thửa đất",
+             "N": "Đường, Vị trí thửa đất", "O": "Giá đất theo bảng giá (đồng/m", "P": "hệ số", "Q": "Diện \ntích (m²)\n",
+             "R": "Tòa", "S": "Loại nhà ở", "T": "Số tầng", "V": "Diện tích", "X": "Năm hoàn thành xây dựng", "Y": "Mã căn hộ ",
+             "Z": "Mã phát hành", "AA": "Loại hồ sơ", "AB": "Loại đề nghị",
+             "AC": "Thông tin về bên chuyển nhượng quyền sử dụng đất , tài sản gắn liền với đất", "AG": "Cấp nhà ở",
+             "AI": "Diện tích xây dựng", "AJ": "Diện tích sàn", "AK": "Năm hoàn thành xây dựng", "AL": "Mã hồ sơ",
+             "AM": "Số phiếu chuyển", "AN": "Hồ sơ pháp lý"}
+    for c, x in dong2.items():
+        ws[f"{c}2"] = x
+    for c, x in dong3.items():
+        ws[f"{c}3"] = x
+    for a, b in (("B2", "E2"), ("F2", "I2"), ("J2", "J3"), ("Y2", "Y3"), ("Z2", "Z3")):
+        ws.merge_cells(f"{a}:{b}")
+    ws["A1"] = "Thông tin về đất"
+    f = tmp_path / "that.xlsx"
+    wb.save(f)
+    from tiep_nhan.infra.excel_luong import doc_file
+    assert doc_file(f, cfg.sheet, cfg.so_dong_tieu_de, cfg.cot)[1] == []
+
+
+def test_tieu_de_lech_thi_dung_ca_file(tmp_path):
+    cfg = cau_hinh("chung_cu")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, [DONG_CC], sua_tieu_de={"ma_phat_hanh": "Ghi chú"}), cfg)
+    assert lo.dong == [] and lo.van_de[0].ma == "BR-10" and "Mã phát hành" in lo.van_de[0].noi_dung
+
+
+def test_nong_nghiep_duong_mang_gia_tri_loai_dat(tmp_path):
+    cfg = cau_hinh("dat_nong_nghiep")
+    dong = [DONG_NN,
+            dict(DONG_NN, so_thua=1076, duong="Đất trồng cây ăn quả lâu năm", doan_duong="Xã A"),
+            dict(DONG_NN, so_thua=1077, loai_dat="Đất bằng trồng cây hàng năm khác", duong="Đất trồng cây ăn quả lâu năm")]
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg)
+    assert [d.excel_row for d in lo.dong] == [3]
+    assert {v.excel_row for v in lo.van_de if v.ma == "BR-11"} == {4, 5}  # dòng 5: giá trị của cột Loại đất ở dòng khác
+    assert [n.ten for n in tach_nguoi(lo.dong[0].gia_tri["ben_chuyen"])] == ["Lê Văn Bán", "Phạm Thị Bán"]
+
+
+def test_lien_ke_cho_video():
+    cfg = cau_hinh("lien_ke")
+    assert not cfg.san_sang and cfg.buoc == ()
+    with pytest.raises(ValueError, match="chờ video"):
+        LuongRunner(cfg, [], FakeLuong(), None)
+
+
+@pytest.mark.parametrize("buoc, chu", [
+    (["tiep_nhan", "chuyen_phan_cong"], "đúng một bước 'luu_ho_so'"),                  # thiếu Lưu: chạy thử sẽ làm hết
+    (["tiep_nhan", "luu_ho_so", "luu_ho_so"], "đúng một bước 'luu_ho_so'"),
+    (["tiep_nhan", "chuyen_phan_cong", "luu_ho_so"], "chuyen_phan_cong đứng trước"),  # bước ghi trước Lưu
+    (["tiep_nhan", "luu", "luu_ho_so"], "bước luu không có"),                          # tên lạ (hàm kế thừa)
+])
+def test_cau_hinh_buoc_sai_bao_ngay(buoc, chu):
+    d = tomllib.loads((CONFIG / "luong" / "chung_cu.toml").read_text(encoding="utf-8"))
+    d["buoc"] = buoc
+    with pytest.raises(ValueError, match=re.escape(chu)):
+        CauHinhLuong.tu_dict("chung_cu", d)
+
+
+def test_cau_hinh_thieu_cot_bao_ngay():
+    d = tomllib.loads((CONFIG / "luong" / "chung_cu.toml").read_text(encoding="utf-8"))
+    del d["cot"]["ma_phat_hanh"]
+    with pytest.raises(ValueError, match="ma_phat_hanh"):
+        CauHinhLuong.tu_dict("chung_cu", d)
+
+
+# ----- chạy từng bước -----
+def _lo(tmp_path, n=2):
+    cfg = cau_hinh("chung_cu")
+    dong = [dict(DONG_CC, ma_can_ho=f"T1-{i}", ma_phat_hanh=f"TT {i}") for i in range(n)]
+    return cfg, nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg).dong
+
+
+def chay(cfg, dong, port, store, dry=False, can_bo=""):
+    ev = []
+    LuongRunner(cfg, dong, port, store, dry_run=dry, can_bo=can_bo, on_event=lambda *e: ev.append(e)).run()
+    return ev
+
+
+def test_chay_thu_dung_truoc_luu(tmp_path, store):
+    cfg, dong = _lo(tmp_path)
+    port = FakeLuong()
+    ev = chay(cfg, dong, port, store, dry=True)
+    assert port.so_lan_luu == 0
+    assert {b for _, b in port.goi} == set(cfg.buoc[:cfg.buoc.index(BUOC_LUU)])
+    assert [e[1] for e in ev if e[1] != "Đang chạy"] == ["Chạy thử"] * 2
+    assert all(store.get(d.key).trang_thai is TrangThai.CHO for d in dong)
+
+
+def test_chay_that_di_het_cac_buoc(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 1)
+    port = FakeLuong()
+    chay(cfg, dong, port, store)
+    assert [b for _, b in port.goi] == list(cfg.buoc)
+    bg = store.get(dong[0].key)
+    assert (bg.trang_thai, bg.ma_ho_so, bg.duong_dan) == (TrangThai.THANH_CONG, "BN-0001", "fake://BN-0001")
+    assert port.ctx_nhan[-1] == {"can_bo": "ndanh.tnmt", "ma_ho_so": "BN-0001"}  # cán bộ mặc định của luồng
+
+
+def test_loi_truoc_luu_la_loi_va_chay_dong_sau(tmp_path, store):
+    cfg, dong = _lo(tmp_path)
+    port = FakeLuong(loi={(dong[0].excel_row, "tiep_nhan"): RuntimeError("Không chọn được quy trình")})
+    ev = chay(cfg, dong, port, store, can_bo="abc")
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.LOI and bg.ghi_chu == f"Dòng {dong[0].excel_row}, bước 'Tiếp nhận hồ sơ': Không chọn được quy trình"
+    assert store.get(dong[1].key).trang_thai is TrangThai.THANH_CONG and port.so_lan_luu == 1
+    assert port.ctx_nhan[-1]["can_bo"] == "abc"
+    assert ("Lỗi" in [e[1] for e in ev if e[0] == dong[0].key])
+
+
+def test_loi_sau_luu_can_kiem_tra_va_khong_lam_lai(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 1)
+    r = dong[0].excel_row
+    port = FakeLuong(loi={(r, "them_gcn"): SoPhatHanhTrung("TT 0")})
+    chay(cfg, dong, port, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.CAN_KIEM_TRA and bg.ma_ho_so == "BN-0001"
+    assert bg.ghi_chu == f"Dòng {r}, bước 'Thêm giấy chứng nhận': MPLIS báo số phát hành \"TT 0\" đã cấp cho GCN khác"
+    port.loi.clear()
+    chay(cfg, dong, port, store)  # chạy lại: bỏ qua, không Lưu lần hai
+    assert port.so_lan_luu == 1 and port.goi.count((r, "luu_ho_so")) == 1
+
+
+def test_bi_ngat_sau_luu_thi_chuyen_nguoi_kiem_tra(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 1)
+    store.mark(dong[0].key, TrangThai.DA_LUU, "Xong bước: Lưu hồ sơ", "BN-0009")
+    port = FakeLuong()
+    assert chay(cfg, dong, port, store, dry=True)[0][1] == "Bỏ qua"
+    chay(cfg, dong, port, store)
+    bg = store.get(dong[0].key)
+    assert port.goi == [] and bg.trang_thai is TrangThai.CAN_KIEM_TRA and "dừng giữa chừng" in bg.ghi_chu
+
+
+def test_so_phat_hanh_da_cap_thi_dung_truoc_khi_tao(tmp_path, store):
+    cfg, dong = _lo(tmp_path)
+    port = FakeLuong(so_da_cap_san={"TT 0"})
+    ev = chay(cfg, dong, port, store, dry=True)
+    assert [r for r, _ in port.goi] == [dong[1].excel_row] and store.get(dong[0].key).trang_thai is TrangThai.CHO
+    assert ev[0][1] == "Lỗi" and 'Số phát hành "TT 0" đã cấp trên MPLIS' in ev[0][2]
+    port.goi.clear()
+    chay(cfg, dong, port, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.LOI and "có thể căn đã có hồ sơ" in bg.ghi_chu
+    assert port.so_lan_luu == 1 and dong[0].excel_row not in [r for r, _ in port.goi]
+
+
+def test_khong_tra_duoc_so_phat_hanh_van_chay(tmp_path, store):
+    from tiep_nhan.mplis.port import KhongDungApi
+    cfg, dong = _lo(tmp_path, 1)
+    port = FakeLuong(so_da_cap_san={"TT 0"}, loi_kiem_so=KhongDungApi("tắt API"))
+    chay(cfg, dong, port, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def _lo_nn(tmp_path, n=2):
+    cfg = cau_hinh("dat_nong_nghiep")
+    dong = [dict(DONG_NN, so_thua=1075 + i, gcn_cu=f"GCN mang số phát hành: BC 00000{i} được cấp") for i in range(n)]
+    return cfg, nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg).dong
+
+
+def test_thua_dang_co_ho_so_chua_tra_thi_dung_truoc_khi_tao(tmp_path, store):
+    cfg, dong = _lo_nn(tmp_path)
+    port = FakeLuong(chua_tra_san={("57", "1075"): ["1204912026002341 (ThuLyHoSo)"]})
+    ev = chay(cfg, dong, port, store, dry=True)
+    assert [r for r, _ in port.goi][:1] == [dong[1].excel_row] and ev[0][1] == "Lỗi"
+    assert "tờ 57 thửa 1075 đang có hồ sơ chưa trả kết quả trên MPLIS: 1204912026002341 (ThuLyHoSo)" in ev[0][2]
+    chay(cfg, dong, port, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.LOI and store.get(dong[1].key).trang_thai is TrangThai.THANH_CONG
+    assert port.so_lan_luu == 1
+
+
+def test_khong_tra_duoc_ho_so_theo_thua_thi_dung(tmp_path, store):
+    from tiep_nhan.mplis.port import KhongDungApi
+    cfg, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(loi_tra_thua=KhongDungApi("hết phiên"))
+    ev = chay(cfg, dong, port, store)
+    assert port.goi == [] and ev[0][1] == "Lỗi" and "không tra được hồ sơ của tờ 57 thửa 1075" in ev[0][2]
+    assert store.get(dong[0].key).trang_thai is TrangThai.LOI
+
+
+def test_can_ho_da_luu_duoi_ma_ho_so_khac_thi_khong_tao_lai(tmp_path, store):
+    """Sửa Mã hồ sơ trong Excel sau khi đã chạy: khóa đổi nhưng căn hộ vẫn là căn đã có hồ sơ."""
+    cfg, dong = _lo(tmp_path, 1)
+    port = FakeLuong(loi={(dong[0].excel_row, "nhap_chu_su_dung"): RuntimeError("hết phiên")})
+    chay(cfg, dong, port, store)  # dừng sau Lưu, trước Thêm GCN: MPLIS chưa có số phát hành để chặn
+    assert store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA
+    moi = nap_lo_luong(tao_file(tmp_path, cfg, [dict(DONG_CC, ma_can_ho="T1-0", ma_phat_hanh="TT 0", ma_ho_so="H00.00-000000-0099")]),
+                       cfg).dong
+    assert moi[0].key != dong[0].key
+    port.loi.clear()
+    ev = chay(cfg, moi, port, store)
+    assert port.so_lan_luu == 1 and ev[0][1] == "Lỗi"
+    assert "căn T1-0 đã có hồ sơ BN-0001 từ lần chạy trước với Mã hồ sơ khác (H00.00-000000-0001)" in ev[0][2]
+    assert store.get(moi[0].key).trang_thai is TrangThai.LOI
+
+
+def test_can_ho_chi_loi_truoc_luu_thi_van_chay_voi_ma_ho_so_moi(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 1)
+    store.mark(dong[0].key, TrangThai.LOI, "lỗi trước Lưu")
+    moi = nap_lo_luong(tao_file(tmp_path, cfg, [dict(DONG_CC, ma_can_ho="T1-0", ma_phat_hanh="TT 0", ma_ho_so="H00.00-000000-0099")]),
+                       cfg).dong
+    chay(cfg, moi, FakeLuong(), store)
+    assert store.get(moi[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_ma_ho_so_da_co_tren_phieu_chuyen_thi_dung_va_chi_tra_mot_lan(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 3)
+    ma = dong[0].gia_tri["ma_ho_so"]
+    assert [d.gia_tri["ma_ho_so"] for d in dong] == [ma] * 3  # _lo: cùng Mã hồ sơ, khác căn: dòng nào cũng trùng
+    port = FakeLuong(phieu_san={ma: "1210312026003477"})
+    ev = chay(cfg, dong, port, store)
+    assert port.so_lan_tra_phieu == 1 and port.goi == [] and port.so_lan_luu == 0
+    assert [e[1] for e in ev] == ["Lỗi"] * 3
+    assert f"Mã hồ sơ {ma} đã có trên phiếu chuyển của hồ sơ 1210312026003477 (chưa trả kết quả)" in ev[0][2]
+    assert store.get(dong[0].key).trang_thai is TrangThai.LOI
+
+
+def test_khong_tra_duoc_phieu_chuyen_thi_dung_tat_api_thi_chay(tmp_path, store):
+    from tiep_nhan.mplis.port import KhongDungApi
+    cfg, dong = _lo(tmp_path, 1)
+    ev = chay(cfg, dong, FakeLuong(loi_tra_phieu=RuntimeError("MPLIS báo gọi quá nhiều lệnh (429)")), store, dry=True)
+    assert ev[0][1] == "Lỗi" and "không tra được phiếu chuyển trên MPLIS (RuntimeError: MPLIS báo gọi quá nhiều lệnh (429))" in ev[0][2]
+    chay(cfg, dong, FakeLuong(loi_tra_phieu=KhongDungApi("tắt API")), store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_chung_cu_khong_tra_ho_so_theo_thua(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 1)  # nhiều căn hộ chung một thửa: không chặn theo thửa
+    port = FakeLuong(chua_tra_san={("99", "999"): ["x (ThuLyHoSo)"]})
+    chay(cfg, dong, port, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_trace_hong_van_ghi_trang_thai(tmp_path, store):
+    cfg, dong = _lo(tmp_path, 1)
+    port = FakeLuong(loi={(dong[0].excel_row, "tiep_nhan"): RuntimeError("lỗi")})
+
+    def hong(key, keep):
+        raise RuntimeError("Target closed")
+    port.trace_stop = hong
+    ev = chay(cfg, dong, port, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.LOI and ev[-1][1] == "Lỗi"
+
+
+def test_loi_luc_luu_khong_ve_loi(tmp_path, store):
+    """Bấm Lưu rồi mới lỗi: hồ sơ có thể đã tạo nên phải Cần kiểm tra, không cho chạy lại tạo trùng."""
+    cfg, dong = _lo(tmp_path, 1)
+    chay(cfg, dong, FakeLuong(loi={(dong[0].excel_row, "luu_ho_so"): TimeoutError("hết giờ")}), store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA
+
+
+# ----- thao tác MPLIS: hàm thuần và đối chiếu cấu hình với code -----
+from pathlib import Path  # noqa: E402
+
+from tiep_nhan.mplis.locators import Locators  # noqa: E402
+from tiep_nhan.mplis.pages.luong import chon_mot, chon_to_chuc, co_tu, da_chon, khop_chu  # noqa: E402
+from tiep_nhan.mplis.ui_adapter import TRANG_LUONG  # noqa: E402
+
+
+def test_khop_chu_nhu_nguoi_dung_chon():
+    assert khop_chu("Xã Mễ Sở:", "Xã Mễ Sở") and khop_chu("Đường Trịnh Văn Bô", "đường Trịnh Văn Bô")
+    assert khop_chu("Nhà chung cư 10< số tầng <=15 không có tầng hầm", "Nhà chung cư 10<số tầng<=15 không có tầng hầm")
+    assert not khop_chu("Khu đấu giá cho nhân dân làm nhà ở xã Mễ Sở (cũ):", "Xã Mễ Sở")
+
+
+def test_chon_mot_dung_mot_muc():
+    ds = ["Khu đấu giá cho nhân dân làm nhà ở xã Mễ Sở (cũ):", "Xã Mễ Sở:"]
+    assert chon_mot(ds, "Xã Mễ Sở") == 1
+    assert chon_mot(["Cấp 3", "Cấp 3"], "Cấp 3") == 0  # mục trùng hệt chữ: lấy mục đầu
+    with pytest.raises(RuntimeError, match="không có lựa chọn"):
+        chon_mot(ds, "Xã Khác")
+    with pytest.raises(RuntimeError, match="khớp 2 lựa chọn khác nhau"):
+        chon_mot(["Toà nhà T1 / dự án A", "Toà nhà T1 / dự án B"], "T1", khop=co_tu)
+
+
+def test_co_tu_ma_toa():
+    assert co_tu("Toà nhà CT3C / thuộc Dự án Lạc Hồng Phúc", "CT3C")
+    assert not co_tu("Toà nhà CT3C1 / thuộc Dự án", "CT3C")
+
+
+def test_chon_to_chuc_nhieu_dong_giong_het():
+    dong = [["", "Công ty cổ phần Thử", "", "0900000001", "", "Xã A"]] * 3
+    assert chon_to_chuc(dong, "CÔNG TY CỔ PHẦN THỬ", "0900000001", 1, 3) == 0
+    with pytest.raises(RuntimeError, match="Tra cứu tổ chức không có"):
+        chon_to_chuc(dong, "CÔNG TY CỔ PHẦN THỬ", "0900000002", 1, 3)
+    khac = dong[:1] + [["", "Công ty cổ phần Thử", "", "0900000001", "", "Xã B"]]
+    with pytest.raises(RuntimeError, match="cần người chọn"):
+        chon_to_chuc(khac, "Công ty cổ phần Thử", "0900000001", 1, 3)
+
+
+def test_buoc_chi_goi_ham_cua_luong():
+    from tiep_nhan.mplis.pages.chung_cu import ChungCuPage
+    from tiep_nhan.mplis.ui_adapter import PlaywrightMplis
+
+    class Trang(ChungCuPage):
+        def __init__(self): ...
+        def tiep_nhan(self, d, ctx):
+            return "đã điền"
+    ad = PlaywrightMplis.__new__(PlaywrightMplis)
+    ad._luong, ad.hoi_so_moi = {"chung_cu": Trang()}, None
+    assert ad.buoc("chung_cu", "tiep_nhan", None, {}) == "đã điền"
+    for ten in ("luu", "hoan_tat", "chon_gcn", "_l", "__init__"):  # kế thừa từ TiepNhanPage/ChuyenQuyenPage, hoặc hàm nội bộ
+        with pytest.raises(RuntimeError, match="chưa có bước"):
+            ad.buoc("chung_cu", ten, None, {})
+
+
+@pytest.mark.parametrize("ma", ["chung_cu", "dat_nong_nghiep"])
+def test_moi_buoc_trong_cau_hinh_co_ham(ma):
+    cfg, lop = cau_hinh(ma), TRANG_LUONG[ma]
+    assert cfg.san_sang and not [b for b in cfg.buoc if not callable(getattr(lop, b, None))]
+
+
+def test_moi_locator_code_goi_deu_co_trong_toml():
+    L = Locators.doc(CONFIG / "locators.toml")
+    nguon = "".join((Path(__file__).parents[1] / "src/tiep_nhan/mplis/pages" / f).read_text(encoding="utf-8")
+                    for f in ("luong.py", "chung_cu.py", "dat_nong_nghiep.py"))
+    ten = set(re.findall(r'_(?:l|lh|thay|tab|chon|dien|go|tick)\("(\w+)"', nguon))
+    ten |= set(re.findall(r'_(?:bam|cap_nhat)\([^"\n]*"(tb_\w+)"', nguon))
+    ten |= {x for m in re.findall(r'_sua\("(\w+)", "(\w+)", "(\w+)"', nguon) for x in m}
+    assert len(ten) > 40
+    assert not sorted(t for t in ten if t not in L.data["luong"])
+
+
+def test_da_chon_doc_lai_o_select2():
+    mua = "Toà nhà CT3C\n thuộc Dự án đầu tư xây dựng nhà ở, phường Mỹ Hào"
+    assert da_chon("Toà nhà CT3C", mua)            # MPLIS chỉ hiện phần đầu (lượt chạy thật 27/11/2026)
+    assert da_chon("Xã Mễ Sở:", "Xã Mễ Sở:")
+    assert not da_chon("Tìm nhà chung cư", mua) and not da_chon("", mua)
+
+
+def test_mot_nguoi_khong_ghi_so_giay_to_van_chay(tmp_path):
+    """Người bán lấy từ GCN cũ: ô cột B thiếu số giấy tờ chỉ cảnh báo; nhiều số hơn số người (tách sót) mới chặn."""
+    cfg = cau_hinh("dat_nong_nghiep")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, [dict(DONG_NN, ben_chuyen="Hộ bà Phạm Thị Thử")]), cfg)
+    assert [d.excel_row for d in lo.dong] == [3]
+    assert {v.ma for v in lo.van_de} == {"BR-02"} and all(v.muc == "canh_bao" for v in lo.van_de)

@@ -1,0 +1,15 @@
+# Luồng 2 — Chuyển nhượng liền kề. CHỜ VIDEO: người dùng chưa quay xong, chưa có bước nào.
+# Khi có video: điền [cot], [hang_so], danh sách buoc theo video rồi viết các bước trong mplis/pages/lien_ke.py.
+# Cách khai báo: xem chung_cu.toml.
+
+ten = "Liền kề"
+trang_thai = "cho_video"
+sheet = ""
+so_dong_tieu_de = 0
+khoa = []
+bat_buoc = []
+buoc = []
+
+[hang_so]
+
+[cot]

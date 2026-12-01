@@ -1,0 +1,52 @@
+# Luồng 3 — Chuyển nhượng đất nông nghiệp trọn thửa. Viết theo video
+# "thủ tục chuyển nhượng đất nông nghiệp trọn thửa.mp4" (người dùng làm dòng 3). Cách khai báo: xem chung_cu.toml.
+
+ten = "Đất nông nghiệp"
+trang_thai = "san_sang"
+sheet = "Sheet1"
+so_dong_tieu_de = 2
+khoa = ["ma_ho_so", "so_to", "so_thua"]   # nhiều dòng chung một Mã hồ sơ
+bat_buoc = ["ben_chuyen", "so_thua", "so_to", "dien_tich", "gcn_cu", "so_phieu_chuyen", "ma_ho_so", "loai_de_nghi",
+            "ben_mua_ten", "ben_mua_loai_giay_to", "ben_mua_so_giay_to", "ben_mua_dia_chi", "duong", "doan_duong", "gia_dat"]
+# Cột trái mang một giá trị có trong cột phải (ở bất kỳ dòng nào) thì chặn dòng (BR-11): 37/38 dòng của file mẫu
+# có cột Đường là một loại đất, chưa rõ cột nào đúng nên không đoán.
+khac_nhau = [["duong", "loai_dat"]]
+
+buoc = ["tiep_nhan", "luu_ho_so", "chon_gcn", "chuyen_phan_cong", "cap_nhat_thanh_phan", "chuyen_quyen_buoc_1",
+        "chuyen_quyen_buoc_2", "chuyen_quyen_buoc_3", "hoan_tat_chuyen_quyen", "lap_phieu_chuyen", "phieu_chuyen_chung",
+        "nguoi_mua", "nguoi_ban", "thua_dat", "cap_nhat_phieu_chuyen"]
+
+[hang_so]
+xa = "Mễ Sở"                          # "xã Mễ Sở (huyện Văn Giang cũ)"
+quy_trinh_tim = "1.012765"
+quy_trinh_khop = "_đối với thủ tục chuyển đổi"   # biến thể còn lại là "..._đối với thủ tục cho thuê, cho thuê lại..."
+can_bo = "ndanh.tnmt"
+tac_vu_thanh_phan = "Cập nhật thành phần hồ sơ"
+tac_vu_chuyen_quyen = "Chuyển quyền trọn giấy"
+tac_vu_phieu_chuyen = "Lập phiếu chuyển thuế điện tử"
+loai_chu_moi = "Tổ chức"
+kieu_chuyen_quyen = "Chuyển nhượng quyền sử dụng đất"
+ma_vach = "0"
+xoa_so_gcn = false
+
+[cot]
+ben_chuyen = { cot = "B", tieu_de = "Tên người chuyển quyền sử dụng đất" }   # "Hộ ông A, CCCD số: … và bà B, CCCD số: …"
+dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ" }
+so_thua = { cot = "D", tieu_de = "Thửa đất" }
+so_to = { cot = "E", tieu_de = "Tờ bản đồ" }
+dien_tich = { cot = "F", tieu_de = "Diện tích" }          # đối chiếu với thửa trên MPLIS lúc tìm thửa
+loai_dat = { cot = "H", tieu_de = "Loại đất" }
+gia_dat = { cot = "I", tieu_de = "Giá đất" }              # "125.000 đồng" → gõ 125000 như video (cột X = 125)
+thoi_han = { cot = "J", tieu_de = "Thời hạn sử dụng đất" }            # video KHÔNG sửa thời hạn trên MPLIS
+gcn_cu = { cot = "L", tieu_de = "Giấy tờ về quyền sử dụng đất" }      # lấy số phát hành để chọn đúng GCN
+so_phieu_chuyen = { cot = "M", tieu_de = "Số phiếu chuyển" }
+ma_ho_so = { cot = "N", tieu_de = "Mã hồ sơ" }
+ho_so_phap_ly = { cot = "O", tieu_de = "Hồ sơ pháp lý" }
+loai_ho_so = { cot = "P", tieu_de = "Loại hồ sơ" }
+loai_de_nghi = { cot = "Q", tieu_de = "Loại đề nghị" }
+ben_mua_ten = { cot = "R", tieu_de = "Thông tin về bên chuyển nhượng" }
+ben_mua_loai_giay_to = { cot = "S" }
+ben_mua_so_giay_to = { cot = "T", tieu_de = "Giấy tờ" }   # Số giấy tờ và Mã số thuế của bên mua
+ben_mua_dia_chi = { cot = "U", tieu_de = "Địa chỉ" }
+duong = { cot = "V", tieu_de = "Đường" }
+doan_duong = { cot = "W", tieu_de = "Đoạn đường" }

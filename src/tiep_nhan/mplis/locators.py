@@ -23,8 +23,15 @@ class Locators:
         self.data = data
 
     @classmethod
-    def doc(cls, path: Path) -> "Locators":
-        return cls(tomllib.loads(path.read_text(encoding="utf-8")))
+    def doc(cls, path: Path, *ghi_de: Path) -> "Locators":
+        """Đọc `path`; mỗi file `ghi_de` (vd bản người dùng sửa trong %APPDATA%) ghi đè từng khoá trong từng mục,
+        nên bản người dùng cũ thiếu khoá mới vẫn dùng khoá của bản mặc định."""
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        for p in ghi_de:
+            if p != path and p.exists():
+                for muc, v in tomllib.loads(p.read_text(encoding="utf-8")).items():
+                    data[muc] = {**data[muc], **v} if isinstance(v, dict) and isinstance(data.get(muc), dict) else v
+        return cls(data)
 
     def spec(self, path: str) -> dict[str, Any]:
         node: Any = self.data
@@ -32,6 +39,8 @@ class Locators:
             if not isinstance(node, dict) or part not in node:
                 raise ChuaCoLocator(f"Không có locator '{path}' trong locators.toml")
             node = node[part]
+        if node == "TODO":
+            raise ChuaCoLocator(f"Locator '{path}' chưa lấy (TODO) — xem docs/locators/README.md")
         if not isinstance(node, dict) or "by" not in node:
             raise ChuaCoLocator(f"'{path}' không phải một locator")
         if any(v == "TODO" for v in node.values()):

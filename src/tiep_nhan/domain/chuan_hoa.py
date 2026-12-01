@@ -49,7 +49,7 @@ def to_cccd(value: Any, nam_sinh: Any = None) -> tuple[str | None, list[str]]:
     if isinstance(value, (int, float)):
         value = str(int(value)).zfill(12)
         notes.append("CCCD đang lưu dạng số trong Excel (dễ mất số 0 đầu) — đã tự bù cho đủ 12 số")
-    s = re.sub(r"^cc:", "", re.sub(r"[\s.\-]", "", str(value)), flags=re.IGNORECASE)  # vài file ghi "CC: 0123…"
+    s = re.sub(r"^cc:?", "", re.sub(r"[\s.\-']", "", str(value)), flags=re.IGNORECASE)  # vài file ghi "CC: 0123…" hoặc "CC\n0123…"
     # ô Văn bản đã mất số 0 đầu từ trước: chỉ bù khi mã tỉnh hợp lệ và số 5–6 khớp năm sinh, không đoán khi thiếu năm sinh
     if re.fullmatch(r"\d{11}", s) and nam_sinh and 1 <= int(s[:2]) <= 96 and s[3:5] == str(nam_sinh)[-2:]:
         s = "0" + s

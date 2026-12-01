@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hồ sơ tiếp nhận — MPLIS giả</title>
+<link rel="stylesheet" href="/dc/__gia__/mplis_gia.css">
+</head>
+<body data-trang="ho_so">
+<div id="gia-phu" style="display:block"><div class="blockMsg">Đang xử lý dữ liệu...</div></div>
+<div id="toast-container"></div>
+
+<h3>Hồ sơ <span id="soBienNhan"></span></h3>
+<a href="javascript:;" class="btn" id="btnXuLyHoSo" data-lam="xuLyHoSo">Xử lý hồ sơ</a>
+
+<!-- Hộp "Quy trình xử lý": mỗi dòng tác vụ có link "Xử lý tác vụ" mang mã tác vụ (data-actioncode) -->
+<div class="modal" id="modalQuyTrinhXuLy">
+  <h4>Quy trình xử lý</h4>
+  <table><thead><tr><th>#</th><th>Công việc</th><th>Đã xử lý</th><th></th></tr></thead><tbody></tbody></table>
+  <button type="button" class="btn" data-lam="chuyenPhanCong">Chuyển phân công</button>
+</div>
+
+<div class="modal" id="modalSelectUser-7f3a">
+  <h4>Chọn người xử lý</h4>
+  <label>Bước</label>
+  <select id="cbbActivity" name="cbbActivity"><option value="ThuLyHoSo">3. Thụ lý hồ sơ</option><option value="KiemTra">4. Kiểm tra hồ sơ</option></select>
+  <input id="txtLocCanBo" placeholder="Nhập tên cán bộ, tên user">
+  <a href="javascript:;" data-lam="taiLai">Tải lại danh sách tài khoản</a>
+  <table class="dt-user"><thead><tr><th>#</th><th>Tài khoản</th><th>Họ tên</th><th>Đơn vị</th></tr></thead><tbody></tbody></table>
+  <button type="button" class="btn" id="btnExecuteCommand" data-lam="thucThi">Thực thi</button>
+</div>
+
+<!-- Hộp tác vụ: nội dung lấy từ <template id="tv-<mã tác vụ>"> -->
+<div class="modal" id="mdlRemoteForm"><div class="modal-body"></div></div>
+
+<div class="modal" id="mdlTraCuuToChuc">
+  <h4>Tra cứu tổ chức</h4>
+  <input id="txtTraCuuToChuc" placeholder="Nhập tên, mã số thuế, số giấy tờ">
+  <button type="button" class="btn" id="btnTraCuuToChuc" data-lam="traToChuc">Tìm</button>
+  <table id="tblTraCuuToChuc" class="dt-mot"><thead><tr><th>#</th><th>Tên tổ chức</th><th>Mã số thuế</th><th>Số giấy tờ</th><th>Mã số định danh</th><th>Địa chỉ</th></tr></thead>
+    <tbody></tbody></table>
+  <button type="button" class="btn" id="btnLuuChonToChuc" data-lam="chonToChuc">Chọn</button>
+</div>
+
+<!-- ===== Tác vụ ===== -->
+<template id="tv-NhapDangKy">
+<div class="tac-vu">
+  <h4>Nhập đăng ký</h4>
+  <ul class="nav-tabs">
+    <li class="active"><a href="#dkChung-{g}">Thông tin đăng ký</a></li>
+    <li class="tour_kekhaidangky_step16"><a href="#dkGcn-{g}">Giấy chứng nhận</a></li>
+  </ul>
+  <div class="tab-pane" id="dkChung-{g}">
+    <fieldset><legend>Chủ sử dụng</legend>
+      <div class="btn-group"><button type="button" class="btn" id="btnThemChuSuDung" data-menu="1">Thêm</button>
+        <ul class="dropdown-menu" data-lam="themChu"><li><a href="javascript:;">Cá nhân</a></li><li><a href="javascript:;">Vợ chồng</a></li><li><a href="javascript:;">Tổ chức</a></li></ul></div>
+      <table id="tblChuSuDung-{g}"><tbody></tbody></table>
+    </fieldset>
+    <fieldset><legend>Tài sản</legend>
+      <div class="btn-group"><button type="button" class="btn" id="btnThemTaiSan" data-menu="1">Thêm</button>
+        <ul class="dropdown-menu" data-lam="themTaiSan"><li><a href="javascript:;">Thửa đất</a></li><li><a href="javascript:;">Nhà riêng lẻ</a></li><li><a href="javascript:;">Căn hộ</a></li></ul></div>
+      <table id="tblTaiSan-{g}"><tbody></tbody></table>
+    </fieldset>
+  </div>
+  <div class="tab-pane" id="dkGcn-{g}" hidden>
+    <button type="button" class="btn" id="btnThemGiayChungNhan" data-lam="themGcn">Thêm</button>
+    <table id="tblGcnDangKy-{g}"><tbody></tbody></table>
+  </div>
+  <p>
+    <button type="button" class="btn" id="btnLuuDangKyThongTinDangKy" data-lam="luuDangKy">Lưu</button>
+    <button type="button" class="btn" id="btnLuuDangKyThongTinDangKyx" data-lam="hoanTatDangKy">Hoàn tất</button>
+  </p>
+</div>
+</template>
+
+<template id="tv-CapNhatThanhPhanHoSo">
+<div class="tac-vu">
+  <h4>Cập nhật thành phần hồ sơ</h4>
+  <table><thead><tr><th>#</th><th>Tên giấy tờ</th></tr></thead>
+    <tbody><tr><td>1</td><td>Đơn đăng ký biến động đất đai</td></tr><tr><td>2</td><td>Hợp đồng chuyển nhượng</td></tr></tbody></table>
+  <button type="button" class="btn" id="btnLuuThanhPhanHoSo" data-lam="luuThanhPhan">Cập nhật</button>
+</div>
+</template>
+
+<template id="tv-ChuyenQuyenTronGiay">
+<div class="tac-vu">
+  <h4>Chuyển quyền trọn giấy</h4>
+  <ul class="wizard-steps">
+    <li class="active"><a href="javascript:;">Bước 1</a></li><li><a href="javascript:;">Bước 2</a></li>
+    <li><a href="javascript:;">Bước 3</a></li><li><a href="javascript:;">Bước 4</a></li>
+  </ul>
+  <div class="buoc" data-buoc="1">
+    <fieldset><legend>Danh sách chủ sử dụng</legend>
+      <div class="btn-group"><button type="button" class="btn" id="btnThemChuSuDung" data-menu="1">Thêm</button>
+        <ul class="dropdown-menu" data-lam="khongMoPhong"><li><a href="javascript:;">Cá nhân</a></li><li><a href="javascript:;">Vợ chồng</a></li><li><a href="javascript:;">Tổ chức</a></li></ul></div>
+      <div class="btn-group"><button type="button" class="btn" id="btnChonChuSuDung" data-menu="1">Tìm</button>
+        <ul class="dropdown-menu" data-lam="timChu"><li><a href="javascript:;">Cá nhân</a></li><li><a href="javascript:;">Vợ chồng</a></li><li><a href="javascript:;">Tổ chức</a></li></ul></div>
+      <table id="tblChuMoi-{g}"><tbody></tbody></table>
+    </fieldset>
+    <label>Kiểu chuyển quyền*</label>
+    <select id="ddlLoaiChuyenQuyen" name="loaiChuyenQuyen" class="s2" data-placeholder="Chọn kiểu chuyển quyền">
+      <option value=""></option>
+      <option value="1">Chuyển nhượng quyền sử dụng đất</option>
+      <option value="2">Tặng cho quyền sử dụng đất</option>
+      <option value="3">Thừa kế quyền sử dụng đất</option>
+    </select>
+  </div>
+  <div class="buoc" data-buoc="2" hidden>
+    <label><input type="checkbox" id="chkInXacNhan" name="inXacNhan"> In xác nhận</label>
+    <label><input type="checkbox" id="chkInXacNhanThuHoi" name="inXacNhanThuHoi" checked> In xác nhận thu hồi giấy chứng nhận</label>
+  </div>
+  <div class="buoc" data-buoc="3" hidden><p>Thông tin đăng ký mới (giữ nguyên)</p></div>
+  <div class="buoc" data-buoc="4" hidden>
+    <p>Kiểm tra lại và hoàn tất</p>
+    <button type="button" class="btn" id="btnHoanTatBienDong" data-lam="hoanTatBd">Hoàn tất</button>
+  </div>
+  <p><button type="button" class="btn" data-lam="buocSau">Bước sau</button></p>
+</div>
+</template>
+
+<template id="tv-LapPhieuChuyenThueDienTu">
+<div class="tac-vu">
+  <h4>Lập phiếu chuyển thuế</h4>
+  <table id="tblGiayChungNhan-{g}"><thead><tr><th></th><th>Số phát hành</th><th>Chủ sử dụng</th></tr></thead><tbody></tbody></table>
+  <button type="button" class="btn" id="btnLapPhieuChuyenThue" data-lam="lapPc">Lập phiếu chuyển thuế</button>
+</div>
+</template>
+
+<!-- ===== Hộp con ===== -->
+<template id="tpl-vo-chong">
+<div class="modal" id="mdlChiTietChuSuDung-{g}">
+  <h4>Thông tin vợ chồng</h4>
+  <div>Thông tin chồng <button type="button" class="btn" data-lam="themNguoi" data-vai="0"><i class="fa fa-plus"></i></button> <span class="ten-0"></span></div>
+  <div>Thông tin vợ <button type="button" class="btn" data-lam="themNguoi" data-vai="1"><i class="fa fa-plus"></i></button> <span class="ten-1"></span></div>
+  <button type="button" class="btn" id="btnSaveVoChong-{g}" data-lam="luuVoChong">Lưu</button>
+</div>
+</template>
+
+<template id="tpl-ca-nhan">
+<div class="modal" id="vModuleCaNhanChiTietV2-{g}">
+  <h4>Thông tin cá nhân</h4>
+  <label>Họ tên*</label><input name="hoTen">
+  <label>Năm sinh</label><input name="namSinh">
+  <label><input type="checkbox" name="gioiTinh" checked> Nam</label>
+  <label>Loại giấy tờ</label>
+  <select name="loaiGiayToTuyThanId"><option value="1">Chứng minh nhân dân</option><option value="2" selected>Căn cước công dân</option><option value="5">Căn Cước</option></select>
+  <label>Số giấy tờ</label><input name="soGiayTo">
+  <label>Địa chỉ chi tiết</label><input name="diaChiChiTiet" size="60">
+  <button type="button" class="btn" data-lam="luuCaNhan">Lưu</button>
+</div>
+</template>
+
+<template id="tpl-can-ho">
+<div class="modal" id="mdlChiTietTaiSan-{g}">
+  <h4>THÔNG TIN CĂN HỘ</h4>
+  <label>Thuộc chung cư</label>
+  <select name="nhaChungCuId" class="s2" data-placeholder="Tìm nhà chung cư">
+    <option value=""></option>
+    <option value="T1" data-ngan="Toà nhà T1">Toà nhà T1 / thuộc Dự án Khu đô thị Thử</option>
+    <option value="T10" data-ngan="Toà nhà T10">Toà nhà T10 / thuộc Dự án Khu đô thị Thử</option>
+    <option value="T1-A" data-ngan="Toà nhà T1-A">Toà nhà T1-A / thuộc Dự án Khác</option>
+  </select>
+  <label>Tên căn hộ</label><input name="tenCanHo" size="50">
+  <label>Số hiệu căn hộ*</label><input name="soHieuCanHo">
+  <label>Diện tích sàn</label><input name="dienTichSan" class="so-m2">
+  <label>Diện tích sử dụng</label><input name="dienTichSuDung" class="so-m2">
+  <label><input type="checkbox" id="chkInTheoTenCanHo" name="inTheoTenCanHo"> In theo tên căn hộ</label>
+  <button type="button" class="btn" id="btnSaveCanHo-{g}" data-lam="luuCanHo">Lưu</button>
+</div>
+</template>
+
+<template id="tpl-gcn">
+<div class="modal" id="mdlGiayChungNhanChiTiet-{g}">
+  <h4>Thông tin giấy chứng nhận</h4>
+  <label><input type="radio" name="donViCap" value="UBND" checked> UBND cấp</label>
+  <label><input type="radio" name="donViCap" value="VP" id="rdVPCap"> VPĐK cấp</label>
+  <label>Số vào sổ</label><input name="soVaoSo">
+  <label>Số phát hành</label><input name="soPhatHanh">
+  <label>Người ký</label><input name="tenNguoiKy">
+  <div class="cay"></div>
+  <button type="button" class="btn" id="btnLuuChiTietGiayChungNhan" data-lam="luuGcn">Lưu</button>
+</div>
+</template>
+
+<template id="tpl-pc">
+<div class="modal" id="mdlChiTietPhieuChuyenThue-{g}">
+  <h4>Xử lý phiếu chuyển</h4>
+  <ul class="nav-tabs">
+    <li class="active"><a href="#tbThongTinChung-{g}">Phiếu chuyển</a></li>
+    <li><a href="#tbChuSuDung-{g}">Chủ sử dụng</a></li>
+    <li><a href="#tbThuaDat-{g}">Thửa đất</a></li>
+    <li><a href="#tbNha-{g}">Nhà, Miễn giảm</a></li>
+  </ul>
+  <div class="tab-pane" id="tbThongTinChung-{g}">
+    <label>Số phiếu chuyển*</label><input name="soPhieuChuyen" data-bat-buoc="Số phiếu chuyển">
+    <label>Mã hồ sơ*</label><input name="maHoSo" data-bat-buoc="Mã hồ sơ">
+    <label>Mã vạch*</label><input name="maVachGCN" data-bat-buoc="Mã vạch">
+    <label>Loại hồ sơ</label>
+    <select name="loaiBienDong" class="s2"><option value=""></option>
+      <option value="1">Cấp giấy chứng nhận lần đầu</option><option value="2">Chuyển nhượng quyền sử dụng đất</option><option value="3">Tặng cho quyền sử dụng đất</option></select>
+    <label>Loại đề nghị*</label>
+    <select name="loaiHoSo" class="s2" data-bat-buoc="Loại đề nghị"><option value=""></option>
+      <option value="1">Cấp GCN quyền sử dụng đất</option><option value="2">Chuyển nhượng</option><option value="3">Chuyển nhượng, tặng cho một phần</option></select>
+    <label>Hồ sơ pháp lý</label><textarea name="hoSoPhapLy"></textarea>
+    <label>Số giấy chứng nhận</label><input name="soVaoSoGCN">
+    <p>
+      <button type="button" class="btn" id="btnCapNhatPhieuChuyen" data-lam="capNhatPc">Cập nhật phiếu chuyển</button>
+      <button type="button" class="btn" data-lam="trinhKy">Trình ký phiếu chuyển</button>
+    </p>
+  </div>
+  <div class="tab-pane" id="tbChuSuDung-{g}" hidden>
+    <form id="frmNguoiMua" onsubmit="return false"><h5>Người mua / chủ sử dụng</h5>
+      <button type="button" class="btn" data-lam="suaNguoi" data-vai="mua">Chỉnh sửa</button>
+      <table class="dt-mot"><tbody></tbody></table></form>
+    <form id="frmNguoiBan" onsubmit="return false"><h5>Người bán</h5>
+      <button type="button" class="btn" id="btnThemNguoiBan-{g}" data-lam="themNguoiBan">Thêm</button>
+      <button type="button" class="btn" data-lam="suaNguoi" data-vai="ban">Chỉnh sửa</button>
+      <table class="dt-mot"><tbody></tbody></table></form>
+  </div>
+  <div class="tab-pane" id="tbThuaDat-{g}" hidden>
+    <form id="frmPhieuChuyenThueThuaDat" onsubmit="return false"><h5>Thửa đất</h5>
+      <button type="button" class="btn" data-lam="suaChiTiet" data-loai="thua">Chỉnh sửa</button>
+      <table class="dt-mot"><tbody></tbody></table></form>
+    <form id="frmPhieuChuyenThueThuaMucDich" onsubmit="return false"><h5>Mục đích sử dụng</h5>
+      <button type="button" class="btn" data-lam="suaChiTiet" data-loai="mdsd">Chỉnh sửa</button>
+      <table class="dt-mot"><tbody></tbody></table></form>
+    <form id="frmPhieuChuyenThueViTri" onsubmit="return false"><h5>Vị trí</h5>
+      <button type="button" class="btn" data-lam="suaChiTiet" data-loai="vi_tri">Chỉnh sửa</button>
+      <table class="dt-mot"><tbody></tbody></table></form>
+  </div>
+  <div class="tab-pane" id="tbNha-{g}" hidden>
+    <form id="frmPhieuChuyenThueNha" onsubmit="return false"><h5>Nhà</h5>
+      <button type="button" class="btn" data-lam="suaChiTiet" data-loai="nha">Sửa</button>
+      <table class="dt-mot"><tbody></tbody></table></form>
+  </div>
+</div>
+</template>
+
+<template id="tpl-nguoi">
+<div class="modal" id="mdlChiTietChuSuDung-{g}">
+  <h4>Thông tin chủ sử dụng</h4>
+  <label>Họ tên*</label><input name="hoTen" size="50">
+  <label>Loại giấy tờ</label>
+  <select name="loaiGiayTo" class="s2"><option value=""></option>
+    <option value="1">Căn cước công dân</option><option value="2">Giấy chứng nhận kinh doanh</option>
+    <option value="3">Giấy chứng nhận đăng ký doanh nghiệp</option><option value="4">Hộ chiếu</option></select>
+  <label>Số giấy tờ*</label><input name="soGiayTo">
+  <label>Mã số thuế</label><input name="maSoThue">
+  <label>Địa chỉ*</label><input name="diaChi" size="60">
+  <button type="button" class="btn" id="btnCapNhatChuSuDung" data-lam="capNhatNguoi">Cập nhật</button>
+</div>
+</template>
+
+<template id="tpl-thua">
+<div class="modal" id="mdlChiTietThuaDat-{g}">
+  <h4>Thông tin thửa đất</h4>
+  <label>Diện tích</label><input name="dienTich" class="so-m2">
+  <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="thua_dat" data-tb="Cập nhật thửa đất thành công!">Cập nhật</button>
+</div>
+</template>
+
+<template id="tpl-mdsd">
+<div class="modal" id="mdlChiTietMucDich-{g}">
+  <h4>Mục đích sử dụng</h4>
+  <label>Đường*</label>
+  <select name="maDuong" class="s2" data-tai="1" data-bat-buoc="Đường"><option value=""></option>
+    <option value="d1">Khu đô thị Thử</option><option value="d2">Khu đô thị Thử mở rộng</option>
+    <option value="d3">Xã A:</option><option value="d4">Khu đấu giá cho nhân dân làm nhà ở xã A (cũ):</option></select>
+  <label>Đoạn đường*</label>
+  <select name="maDoanDuong" class="s2" data-theo="maDuong" data-bat-buoc="Đoạn đường"><option value=""></option>
+    <option value="dd1" data-cha="d1">Đường Thử</option><option value="dd2" data-cha="d1">Đường Thử 2</option>
+    <option value="dd3" data-cha="d2">Đường Thử</option>
+    <option value="dd4" data-cha="d3">Thuộc địa bàn xã A</option><option value="dd5" data-cha="d3">Thuộc địa bàn xã A (ven đường tỉnh)</option></select>
+  <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="mdsd" data-tb="Cập nhật mục đích sử dụng thành công!">Cập nhật</button>
+</div>
+</template>
+
+<template id="tpl-vi-tri">
+<div class="modal" id="mdlChiTietViTri-{g}">
+  <h4>Thông tin vị trí</h4>
+  <label>Vị trí hiện tại</label>
+  <select name="viTriHienTai" class="s2"><option value=""></option>
+    <option value="1">vitri_1</option><option value="2">vitri_2</option><option value="3">vitri_3</option></select>
+  <label>Giá đất theo bảng giá</label><input name="giaDatTheoBangGia" class="so-tien" data-bat-buoc="Giá đất">
+  <label>Hệ số điều chỉnh</label><input name="heSoDieuChinh">
+  <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="vi_tri" data-tb="Cập nhật vị trí thành công!">Cập nhật</button>
+</div>
+</template>
+
+<template id="tpl-nha">
+<div class="modal" id="mdlChiTietNha-{g}">
+  <h4>Thông tin nhà</h4>
+  <label>Cấp nhà</label>
+  <select name="capNha" class="s2" data-tai="1"><option value=""></option>
+    <option value="c1">Nhà chung cư - Cấp I</option><option value="c2">Nhà chung cư - Cấp II</option><option value="c3">Nhà chung cư - Cấp III</option></select>
+  <label>Loại nhà</label>
+  <select name="loaiNha" class="s2" data-theo="capNha"><option value=""></option>
+    <option value="l1" data-cha="c1">Nhà chung cư 20< số tầng <=30 có 2 tầng hầm</option>
+    <option value="l2" data-cha="c2">Nhà chung cư 10< số tầng <=15 không có tầng hầm</option>
+    <option value="l3" data-cha="c2">Nhà chung cư 10< số tầng <=15 có 1 tầng hầm</option>
+    <option value="l4" data-cha="c2">Nhà chung cư 5< số tầng <=10 không có tầng hầm</option>
+    <option value="l5" data-cha="c3">Nhà chung cư số tầng <=5 không có tầng hầm</option></select>
+  <label>Năm hoàn công</label><input name="namHoanCong">
+  <label>Diện tích xây dựng</label><input name="dienTichXayDung" class="so-m2">
+  <label>Diện tích sàn</label><input name="dienTichSan" class="so-m2">
+  <label>Diện tích sở hữu riêng</label><input name="dienTichSoHuuRieng" class="so-m2">
+  <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="nha" data-tb="Cập nhật nhà thành công!">Cập nhật</button>
+</div>
+</template>
+
+<!--HS-->
+<script src="/dc/__gia__/mplis_gia.js"></script>
+</body>
+</html>

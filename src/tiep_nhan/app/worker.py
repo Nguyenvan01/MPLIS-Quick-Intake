@@ -8,10 +8,12 @@ from typing import ContextManager
 from loguru import logger
 from PySide6.QtCore import QThread, Signal
 
+from ..core.luong_runner import LuongRunner
 from ..core.runner import Runner, RunOptions
 from ..core.state import StateStore
+from ..domain.luong import CauHinhLuong, DongLuong
 from ..domain.models import HoSo
-from ..mplis.port import MplisPort
+from ..mplis.port import LuongPort, MplisPort
 
 
 class Worker(QThread):
@@ -38,7 +40,9 @@ class Worker(QThread):
         """Chạy trong luồng này; chờ người dùng trả lời trên giao diện."""
         self._co_tra_loi.clear()
         self.hoi_so.emit(mo_ta, so)
-        self._co_tra_loi.wait()
+        while not self._co_tra_loi.wait(1):  # bấm Dừng thì thôi chờ, không treo luồng chạy
+            if self._stop:
+                return None
         return self._so_moi or None
 
     def _lay_danh_ba(self, m: MplisPort) -> None:
@@ -60,6 +64,46 @@ class Worker(QThread):
                 self._lay_danh_ba(m)
                 Runner(self.ho_so, m, self.store, self.opts, on_event=self.event.emit,
                        should_stop=lambda: self._stop).run()
+        except Exception as e:  # noqa: BLE001
+            logger.exception("Dừng do lỗi chung")
+            self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {e}", "")
+
+
+class LuongWorker(QThread):
+    """Chạy LuongRunner (các luồng mới) trong QThread."""
+    event = Signal(str, str, str, str)  # key, trạng thái, ghi chú, mã hồ sơ
+    hoi_so = Signal(str, str)           # mô tả, số phát hành MPLIS báo trùng
+
+    def __init__(self, cfg: CauHinhLuong, dong: list[DongLuong], store: StateStore, tao_port: Callable[[], ContextManager[LuongPort]],
+                 dry_run: bool, can_bo: str):
+        super().__init__()
+        self._stop = False
+        self._co_tra_loi = threading.Event()
+        self._so_moi = ""
+        self.cfg, self.dong, self.store, self.tao_port, self.dry_run, self.can_bo = cfg, dong, store, tao_port, dry_run, can_bo
+
+    def stop(self) -> None:
+        self._stop = True
+
+    def tra_loi(self, so: str) -> None:
+        self._so_moi = so
+        self._co_tra_loi.set()
+
+    def _hoi_so(self, mo_ta: str, so: str) -> str | None:
+        self._co_tra_loi.clear()
+        self.hoi_so.emit(mo_ta, so)
+        while not self._co_tra_loi.wait(1):  # bấm Dừng thì thôi chờ, không treo luồng chạy
+            if self._stop:
+                return None
+        return self._so_moi or None
+
+    def run(self) -> None:
+        try:
+            with self.tao_port() as m:
+                m.hoi_so_moi = self._hoi_so  # MPLIS báo trùng số phát hành: hỏi số mới, hộp GCN vẫn mở
+                m.cho_dang_nhap()
+                LuongRunner(self.cfg, self.dong, m, self.store, dry_run=self.dry_run, can_bo=self.can_bo,
+                            on_event=self.event.emit, should_stop=lambda: self._stop).run()
         except Exception as e:  # noqa: BLE001
             logger.exception("Dừng do lỗi chung")
             self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {e}", "")

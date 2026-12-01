@@ -144,3 +144,63 @@ class FakeMplis:
     def trace_start(self, key: str) -> None: ...
     def trace_stop(self, key: str, keep: bool) -> str | None:
         return f"fake/{key}.zip" if keep else None
+
+
+@dataclass
+class FakeLuong:
+    """LuongPort giả cho test LuongRunner: ghi lại các bước đã gọi, gây lỗi ở bước chỉ định."""
+    loi: dict[tuple[int, str], Exception] = field(default_factory=dict)  # (dòng Excel, bước) -> lỗi gây ra
+    goi: list[tuple[int, str]] = field(default_factory=list)
+    ctx_nhan: list[dict[str, str]] = field(default_factory=list)
+    so_lan_luu: int = 0
+    hoi_so_moi: Callable[[str, str], str | None] | None = None
+    so_da_cap_san: set[str] = field(default_factory=set)  # số phát hành MPLIS coi là đã cấp
+    loi_kiem_so: Exception | None = None                 # lỗi khi tra số phát hành (vd KhongDungApi)
+    chua_tra_san: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (tờ, thửa) -> hồ sơ chưa trả trên MPLIS
+    loi_tra_thua: Exception | None = None
+    phieu_san: dict[str, str] = field(default_factory=dict)  # Mã hồ sơ trên phiếu chuyển của hồ sơ chưa trả -> số biên nhận
+    loi_tra_phieu: Exception | None = None
+    so_lan_tra_phieu: int = 0
+
+    def cho_dang_nhap(self) -> None: ...
+
+    def so_da_cap(self, ds: list[str]) -> set[str]:
+        if self.loi_kiem_so:
+            raise self.loi_kiem_so
+        return set(ds) & self.so_da_cap_san
+
+    def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]:
+        self.so_lan_tra_phieu += 1
+        if self.loi_tra_phieu:
+            raise self.loi_tra_phieu
+        return dict(self.phieu_san)
+
+    def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]:
+        if self.loi_tra_thua:
+            raise self.loi_tra_thua
+        return self.chua_tra_san.get((so_to, so_thua), [])
+
+    def buoc(self, luong: str, ten: str, d, ctx: dict[str, str]) -> str | None:
+        self.goi.append((d.excel_row, ten))
+        self.ctx_nhan.append(dict(ctx))
+        if (d.excel_row, ten) in self.loi:
+            raise self.loi[(d.excel_row, ten)]
+        if ten == "luu_ho_so":
+            self.so_lan_luu += 1
+            return f"BN-{self.so_lan_luu:04d}"
+        return None
+
+    def dia_chi_ho_so(self) -> str:
+        return f"fake://BN-{self.so_lan_luu:04d}"
+
+    def chup(self, key: str) -> str:
+        return f"fake/{key}.png"
+
+    def huy(self) -> None: ...
+
+    def ve_trang_dau(self) -> None: ...
+
+    def trace_start(self, key: str) -> None: ...
+
+    def trace_stop(self, key: str, keep: bool) -> str | None:
+        return None

@@ -565,3 +565,202 @@ def test_tai_file_mau(cua_so, tmp_path, monkeypatch):
     rows, van_de = kiem_tra_file(read_phieu(ra))
     assert len(rows) == 1 and not [v for v in van_de if v.muc == "loi"]
     assert all(r.thua.so_to == 999 for r in rows)  # tờ giả: không thể tạo hồ sơ thật từ file mẫu
+
+
+def test_man_luong_ba_tab_va_chay_thu(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    monkeypatch.setattr(config, "SETTINGS_FILE", tmp_path / "settings.json")
+    fake = FakeLuong()
+    p = S.Phien(settings=Settings(username="toi"), store=StateStore(tmp_path / "s.sqlite3"), dm=DanhMuc({}),
+                tao_port=lambda: nullcontext(fake), dm_path=tmp_path / "dm.toml")
+    w = MainWindow(p)
+    qtbot.addWidget(w)
+    w.di_toi(S.LUONG)
+    m = w.man[S.LUONG]
+    assert [b.text() for b in m.nut_tab] == ["Chung cư", "Liền kề", "Đất nông nghiệp"]
+    assert not m.tabs["lien_ke"].chay.isEnabled()
+    cc = m.tabs["chung_cu"]
+    f = tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC, dict(DONG_CC, ma_can_ho="T1-02", ma_phat_hanh=None)])
+    cc.mo_file(f)
+    assert cc.bang.rowCount() == 2 and cc.bang.item(1, 2).text() == "Lỗi" and "BR-10" in cc.bang.item(1, 4).data(S.KHOA)
+    assert cc.chay.isEnabled() and cc.chay.text() == "Bắt đầu chạy thử"
+    cc.bat_dau()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert cc.bang.item(0, 2).text() == "Chạy thử" and fake.so_lan_luu == 0
+
+
+@pytest.mark.parametrize("ma", ["chung_cu", "dat_nong_nghiep"])
+def test_e2e_tab_chay_that_het_buoc_va_chay_lai_bo_qua(qtbot, tmp_path, monkeypatch, ma):
+    """Đi đúng đường người dùng trên mỗi tab: chọn file → chạy thật (xác nhận) → mọi bước theo cấu hình, có mã hồ sơ;
+    một dòng lỗi giữa chừng thành Cần kiểm tra mà dòng sau vẫn chạy; chạy lại thì bỏ qua, không Lưu lần hai."""
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_CC, DONG_NN, cau_hinh, tao_file
+
+    monkeypatch.setattr(config, "SETTINGS_FILE", tmp_path / "settings.json")
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda *a, **k: True)
+    cfg = cau_hinh(ma)
+    mau = DONG_CC if ma == "chung_cu" else DONG_NN
+    dong = [dict(mau, ma_can_ho=f"T1-0{i}", ma_phat_hanh=f"TT 0000000{i}") if ma == "chung_cu" else dict(mau, so_thua=1000 + i, gcn_cu=f"Giấy chứng nhận mang số phát hành: BC 00000{i} được cấp")
+            for i in range(3)]
+    fake = FakeLuong(loi={(cfg.so_dong_tieu_de + 2, cfg.buoc[-2]): RuntimeError("MPLIS không nhận")})  # dòng giữa lỗi ở bước áp chót
+    p = S.Phien(settings=Settings(username="toi"), store=StateStore(tmp_path / "s.sqlite3"), dm=DanhMuc({}),
+                tao_port=lambda: nullcontext(fake), dm_path=tmp_path / "dm.toml")
+    w = MainWindow(p)
+    qtbot.addWidget(w)
+    w.di_toi(S.LUONG)
+    t = w.man[S.LUONG].tabs[ma]
+    t.mo_file(tao_file(tmp_path, cfg, dong))
+    t.can_bo.setCurrentText("abc.tnmt")
+    t.r_that.setChecked(True)
+    assert t.chay.text() == "Bắt đầu chạy thật"
+    t.bat_dau()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    tt = [t.bang.item(i, 2).text() for i in range(3)]
+    assert tt == ["Thành công", "Cần kiểm tra", "Thành công"]
+    assert [t.bang.item(i, 3).text() for i in range(3)] == ["BN-0001", "BN-0002", "BN-0003"]
+    assert f"bước '{cfg.buoc[-2]}'" not in t.bang.item(1, 4).data(S.KHOA)  # ghi tên bước tiếng Việt, không phải tên hàm
+    assert f"Dòng {cfg.so_dong_tieu_de + 2}, bước" in t.bang.item(1, 4).data(S.KHOA)
+    assert [b for r, b in fake.goi if r == cfg.so_dong_tieu_de + 1] == list(cfg.buoc)
+    assert all(c["can_bo"] == "abc.tnmt" for c in fake.ctx_nhan)
+    t.bat_dau()  # chạy lại cả file
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert fake.so_lan_luu == 3 and [t.bang.item(i, 2).text() for i in range(3)] == ["Bỏ qua"] * 3
+
+
+def _man_luong(qtbot, tmp_path, monkeypatch, tao_port):
+    monkeypatch.setattr(config, "SETTINGS_FILE", tmp_path / "settings.json")
+    p = S.Phien(settings=Settings(username="toi", mplis_url="https://hye.mplis.gov.vn/x"), store=StateStore(tmp_path / "s.sqlite3"),
+                dm=DanhMuc({}), tao_port=tao_port, dm_path=tmp_path / "dm.toml")
+    w = MainWindow(p)
+    qtbot.addWidget(w)
+    w.di_toi(S.LUONG)
+    return w, p
+
+
+def test_tab_luong_chay_that_khoa_file_dem_dung_va_xuat_excel(qtbot, tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.app.main_window import DAU_CHAY_THAT
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    fake = FakeLuong()
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(fake))
+    hoi = []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, _nd, ct, *a, **k: hoi.append((td, dict(ct))) or True)
+    mo = []
+    monkeypatch.setattr(man_luong, "_mo", mo.append)
+    t, khac = w.man[S.LUONG].tabs["chung_cu"], w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    cfg = cau_hinh("chung_cu")
+    f = tao_file(tmp_path, cfg, [dict(DONG_CC, ma_can_ho=f"T1-0{i}", ma_phat_hanh=f"TT 0000000{i}") for i in range(3)])
+    t.mo_file(f)
+    p.store.mark(t.lo.dong[0].key, TrangThai.THANH_CONG, "", "BN-9")
+    p.store.mark(t.lo.dong[1].key, TrangThai.DA_LUU, "Xong bước: Lưu hồ sơ", "BN-8")
+    t.mo_file(f)
+    assert t.bang.item(1, 2).text() == "Cần kiểm tra" and "Xong bước" in t.bang.item(1, 4).data(S.KHOA)
+    t.r_that.setChecked(True)
+    t.bat_dau()
+    assert hoi[0][0].startswith("Chạy thật 1 dòng") and hoi[0][1]["Hệ thống"] == "hye.mplis.gov.vn" and hoi[0][1]["Tài khoản"] == "toi"
+    assert p.che_do_chay == "that" and w.windowTitle().startswith(DAU_CHAY_THAT)
+    assert not t.nut_file.isEnabled() and not khac.nut_file.isEnabled() and not khac.chay.isEnabled()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert p.che_do_chay is None and t.nut_file.isEnabled() and khac.nut_file.isEnabled() and not t.nut_xuat.isHidden()
+    t.xuat()
+    ws = load_workbook(f.with_name(f"{f.stem}_ket_qua.xlsx"))[cfg.sheet]
+    tt = [ws.cell(cfg.so_dong_tieu_de + 1 + i, ws.max_column - 1).value for i in range(3)]
+    assert tt == ["Bỏ qua", "Cần kiểm tra", "Thành công"]
+    assert hoi[-1][0] == "Đã xuất kết quả" and mo == [f.parent]
+
+
+def test_tab_luong_loi_chung_khong_bi_ghi_de(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    def hong():
+        raise RuntimeError("không mở được trình duyệt 001234567890")
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, hong)
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append((td, nd)))
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC]))
+    t.bat_dau()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert "Dừng do lỗi chung" in t.tom_tat.text() and "Xong:" in t.tom_tat.text() and "001234567890" not in t.tom_tat.text()
+    assert bao and "Dừng do lỗi chung" in bao[-1][1] and "001234567890" not in bao[-1][1]
+
+
+def test_tab_luong_loi_cap_file_hien_nguyen_van_da_che_so(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    w, _p = _man_luong(qtbot, tmp_path, monkeypatch, nullcontext)
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append(nd))
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC], sua_tieu_de={"ong_ho_ten": "<b>Tên 001234567890</b>"}))
+    assert bao and "BR-10" in bao[0] and "<b>tên 0012" in bao[0] and "001234567890" not in bao[0]
+    assert "<b>tên 0012" in t.tom_tat.text()
+
+
+def test_hoi_so_loi_van_tra_loi_va_dung_thi_thoi_cho(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.app.worker import LuongWorker
+
+    w, _p = _man_luong(qtbot, tmp_path, monkeypatch, nullcontext)
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    tra = []
+    t.worker = type("W", (), {"tra_loi": lambda _s, so: tra.append(so)})()
+    monkeypatch.setattr(man_luong, "hop_nhap", lambda *a, **k: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        t._hoi_so("thửa 1", "AA 00000001")
+    assert tra == [""]
+    lw = LuongWorker(t.cfg, [], _p.store, nullcontext, dry_run=True, can_bo="")
+    lw.stop()
+    assert lw._hoi_so("thửa 1", "AA 00000001") is None  # không ai trả lời mà đã bấm Dừng: không treo
+
+
+def test_dang_chay_khong_chay_lai_khong_luu_cai_dat(cua_so, monkeypatch):
+    bao = []
+    monkeypatch.setattr(S, "hop_thong_bao", lambda _w, td, *a: bao.append(td))
+    cua_so.phien.dang_chay = True
+    cua_so.man[S.KET_QUA].chay_lai([])
+    assert bao == ["Đang chạy"]
+    m = cua_so.man[S.CAI_DAT]
+    m.chu["username"].setText("nguoi_khac")
+    m._luu()
+    cua_so.phien.dang_chay = False  # để đóng cửa sổ lúc dọn test không hiện hộp "Đang chạy"
+    assert cua_so.phien.settings.username == "toi" and "Chưa lưu" in m.trang_thai_luu.text()
+
+
+def test_loi_chua_bat_ghi_log_va_bao_da_che_so(monkeypatch):
+    from tiep_nhan.app import main_window
+
+    bao = []
+    monkeypatch.setattr(main_window, "hop_thong_bao", lambda _w, td, nd, *a: bao.append(nd))
+    try:
+        raise ValueError("sai 001234567890")
+    except ValueError as e:
+        main_window.bao_loi_chua_bat(type(e), e, e.__traceback__)
+    assert "ValueError" in bao[0] and "001234567890" not in bao[0]
+
+
+def test_tab_luong_loc_theo_trang_thai_va_tim(qtbot, tmp_path, monkeypatch):
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    w, _p = _man_luong(qtbot, tmp_path, monkeypatch, nullcontext)
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    assert t.trang_bang.currentWidget() is t.rong and t.chips["Tất cả"].isHidden()
+    t.mo_file(tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC, dict(DONG_CC, ma_can_ho="T1-02", ma_phat_hanh=None)]))
+    assert t.bang.item(0, 1).text().startswith("T1-01.01") and t.bang.item(1, 1).text() == "Dòng bị chặn"  # không lặp "Dòng N"
+    assert {k: b.text() for k, b in t.chips.items()} == {"Tất cả": "Tất cả · 2", "Lỗi": "Lỗi · 1", "Chờ": "Chờ · 1"}
+    t.chips["Lỗi"].click()
+    assert [t.bang.isRowHidden(i) for i in range(2)] == [True, False]
+    t.chips["Tất cả"].click()
+    t.tim.setText("t1-01")  # không phân biệt hoa thường
+    assert [t.bang.isRowHidden(i) for i in range(2)] == [False, True]
+    t.tim.setText("không có")
+    assert t.trang_bang.currentWidget() is t.rong_loc

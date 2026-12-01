@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .domain.danh_muc import DanhMuc
 from .domain.gom_ho_so import CheDoGom
-from .infra.config import Settings, config_file
+from .infra.config import Settings, config_file, resource_dir
 from .infra.logging import che_so_trong_chu
 
 
@@ -37,7 +37,7 @@ def cmd_kiem_tra(args) -> int:
 
 def cmd_locator_todo(args) -> int:
     from .mplis.locators import Locators
-    todo = Locators.doc(config_file("locators.toml")).con_todo()
+    todo = Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml")).con_todo()
     print("\n".join(todo) or "Không còn locator TODO.")
     print(f"\nCòn {len(todo)} locator chưa lấy.")
     return 0
@@ -48,7 +48,7 @@ def _mplis():
     from .mplis.locators import Locators
     from .mplis.ui_adapter import PlaywrightMplis
     s = Settings.load()
-    return s, PlaywrightMplis(s, Locators.doc(config_file("locators.toml")), DanhMuc.doc(config_file("danh_muc.toml")))
+    return s, PlaywrightMplis(s, Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml")), DanhMuc.doc(config_file("danh_muc.toml")))
 
 
 def cmd_kiem_locator(args) -> int:

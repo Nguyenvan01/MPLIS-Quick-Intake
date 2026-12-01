@@ -1,6 +1,8 @@
 """Quy tắc nghiệp vụ BR-01 … BR-09 (xem docs/nghiep-vu.md)."""
 from __future__ import annotations
 
+import re
+
 from pydantic import ValidationError
 
 from ..infra.excel_in import RawRow, ReadResult
@@ -27,7 +29,7 @@ def _nguoi(v: dict, prefix: str, vai_tro: str, notes: list[tuple[str, str]]) -> 
         return None
     cccd, cccd_notes = to_cccd(v.get(f"{prefix}_cccd"), v.get(f"{prefix}_nam_sinh"))
     notes += [("BR-02", f"{vai_tro}: {n}") for n in cccd_notes]
-    can_cuoc = str(v.get(f"{prefix}_cccd") or "").strip().lower().startswith("cc:")
+    can_cuoc = bool(re.match(r"(?i)\s*cc\s*:?\s*'?\s*\d", str(v.get(f"{prefix}_cccd") or "")))  # "CC:0123…", "CC 0123…"
     n = Nguoi(vai_tro=vai_tro, ho_ten=v[f"{prefix}_ho_ten"], nam_sinh=v.get(f"{prefix}_nam_sinh"),
               cccd=cccd, loai_giay_to="Căn cước" if can_cuoc else "CCCD", dia_chi=v.get(f"{prefix}_dia_chi"))
     if n.cccd:

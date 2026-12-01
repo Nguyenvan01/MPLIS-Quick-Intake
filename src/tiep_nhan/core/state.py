@@ -92,6 +92,11 @@ class StateStore:
             return BanGhi(key, TrangThai.CHO, "", "", 0, "")
         return BanGhi(r[0], TrangThai(r[1]), r[2], r[3], r[4], r[5], r[6])
 
+    def theo_tien_to(self, tien_to: str) -> list[BanGhi]:
+        with self._lock:
+            rs = self._db.execute("SELECT * FROM ho_so WHERE substr(key, 1, ?) = ?", (len(tien_to), tien_to)).fetchall()
+        return [BanGhi(r[0], TrangThai(r[1]), r[2], r[3], r[4], r[5], r[6]) for r in rs]
+
     def mark(self, key: str, st: TrangThai, ghi_chu: str = "", ma_ho_so: str | None = None,
              duong_dan: str | None = None) -> None:
         now = datetime.now().isoformat(timespec="seconds")

@@ -43,6 +43,12 @@ def config_file(name: str) -> Path:
     return user if user.exists() else resource_dir() / name
 
 
+def doc_luong(ma: str) -> dict:
+    """Cấu hình một luồng (config/luong/<mã>.toml), ưu tiên bản người dùng đã sửa."""
+    import tomllib
+    return tomllib.loads(config_file(f"luong/{ma}.toml").read_text(encoding="utf-8"))
+
+
 LOG_DIR = sub_dir("logs")
 TRACE_DIR = sub_dir("traces")
 SHOT_DIR = sub_dir("screenshots")

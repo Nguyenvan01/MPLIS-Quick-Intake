@@ -37,11 +37,18 @@ def _ds(v: Any) -> list:
     return v if isinstance(v, list) else []
 
 
+def khop_duoi_ten(ho_ten: str, ten: str) -> bool:
+    """'Đức Anh' khớp 'Nguyễn Đức Anh' nhưng 'Anh' không khớp 'Lê Thị Oanh' (đuôi phải trọn từ)."""
+    h, t = _chuan(ho_ten), _chuan(ten)
+    return bool(t) and (h == t or h.endswith(" " + t))
+
+
 def kiem_ngan_chan(kq: dict, buoc: str) -> None:
-    """Giao diện MPLIS hiện hộp cảnh báo ở các trường hợp này và tool (chạy giao diện) đã dừng; API cũng dừng như vậy."""
-    if kq.get("success") is False:
-        raise RuntimeError(f"MPLIS báo lỗi ở bước {buoc}: {kq.get('message') or kq.get('status') or ''}")
-    v = kq.get("value") if isinstance(kq.get("value"), dict) else {}
+    """Giao diện MPLIS hiện hộp cảnh báo ở các trường hợp này và tool (chạy giao diện) đã dừng; API cũng dừng như vậy.
+    Phản hồi khác khuôn (không success=True, value không phải object) cũng dừng: không đọc được thì không coi là không ngăn chặn."""
+    if kq.get("success") is not True or not isinstance(kq.get("value"), dict):
+        raise RuntimeError(f"MPLIS báo lỗi ở bước {buoc}: {kq.get('message') or kq.get('status') or 'phản hồi không đúng khuôn'}")
+    v = kq["value"]
     if v.get("coNganChan"):
         raise RuntimeError(f"MPLIS báo ngăn chặn ở bước {buoc}: {v.get('noiDungNganChan') or ''}")
     if kq.get("coTheChap"):
@@ -155,7 +162,8 @@ def kiem_so_khac_gcn_cu(gcn: dict, so_moi: str | None) -> None:
 
 def chon_tai_khoan(ds: dict[str, str], ten: str) -> str:
     """Cán bộ XL trong Excel là tài khoản hoặc đuôi họ tên; phải khớp đúng một người nhận bước Thụ lý."""
-    khop = [tk for tk, ho_ten in ds.items() if tk.strip() == ten.strip() or _chuan(ho_ten).endswith(_chuan(ten))]
+    khop = [tk for tk, ho_ten in ds.items() if tk.strip() == ten.strip() or khop_duoi_ten(ho_ten, ten)]
+
     if len(khop) != 1:
         raise RuntimeError(f"Cán bộ XL '{ten}' khớp {len(khop)} tài khoản nhận bước Thụ lý")
     return khop[0]

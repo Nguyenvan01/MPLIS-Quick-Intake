@@ -1,0 +1,181 @@
+"""MPLIS giả cho test e2e: phục vụ các trang HTML/JS tự viết (tests/e2e/trang) qua context.route, không ra mạng.
+
+Chỉ tái tạo DOM, chữ và lệnh mà config/locators.toml và src/tiep_nhan/mplis/pages/*.py dựa vào. Lệnh nào code chờ phản
+hồi (expect_response) thì mang đúng tên lệnh MPLIS; lệnh ghi khác đi qua /dc/__gia__/ghi kèm "hanh_dong". Mọi lệnh nhận
+được nằm trong `nhan`; lệnh ghi thành công nằm trong `ho_so[i]["ghi"][hanh_dong]` (danh sách thân lệnh) để test đối chiếu.
+Dữ liệu đều là giả.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import Route
+
+from ..test_luong import CHONG, VO
+
+TRANG = Path(__file__).parent / "trang"
+HOST = "hye.mplis.gov.vn"
+LOAI = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+
+# Thửa đất nông nghiệp: chủ GCN cũ khớp cột B của DONG_NN; hai GCN để kiểm việc chọn đúng số phát hành cột L.
+_THUA_NN = {"soHieuToBanDo": 57, "dienTich": 696, "diaChi": "Thửa 1075, tờ 57, xã Mễ Sở, tỉnh Hưng Yên",
+            "chuSuDung": ["Lê Văn Bán", "Phạm Thị Bán"], "cccdChu": [CHONG, VO], "mucDich": "CLN",
+            "gcn": [{"soPhatHanh": "BC 000009", "soVaoSo": "CH 00009", "chu": "Lê Văn Bán"},   # MPLIS tích sẵn GCN đầu
+                    {"soPhatHanh": "BC 000001", "soVaoSo": "CH 00001", "chu": "Lê Văn Bán"}]}
+THUA = {(1075, 57): dict(_THUA_NN, soThuTuThua=1075),
+        (1076, 57): dict(_THUA_NN, soThuTuThua=1076, gcn=[{"soPhatHanh": "BC 000002", "soVaoSo": "CH 00002", "chu": "Lê Văn Bán"}])}
+THUA_CC = {"soThuTuThua": 999, "soHieuToBanDo": 99, "dienTich": 1200, "mucDich": "ODT"}  # thửa có sẵn ở phiếu chuyển chung cư
+
+# Tra cứu tổ chức: một tên gần giống, một dòng khác số giấy tờ, rồi nhiều dòng giống hệt (video: 66 dòng) → tool lấy dòng đầu.
+_TC = {"ten": "CÔNG TY THỬ", "maSoThue": "0000000002", "soGiayTo": "0000000002", "maDinhDanh": "", "diaChi": "Xã A, tỉnh B"}
+TO_CHUC = ([dict(_TC, id="tc-0", ten="CÔNG TY THỬ NGHIỆM"), dict(_TC, id="tc-1", soGiayTo="0000000003")]
+           + [dict(_TC, id=f"tc-{i}") for i in range(2, 8)])
+TO_CHUC_DUNG = "tc-2"
+
+CAN_BO = [{"UserName": "lhp.tnmt", "FullName": "Lê Hữu Phúc"}, {"UserName": "ndanh.tnmt", "FullName": "Nguyễn Danh Anh"},
+          {"UserName": "ttbinh.vpdk", "FullName": "Trần Thị Bình"}]
+
+
+def _so(v: Any) -> int | None:
+    try:
+        return int(str(v).strip())
+    except ValueError:
+        return None
+
+
+class MplisGia:
+    def __init__(self) -> None:
+        self.nhan: list[tuple[str, dict]] = []
+        self.ho_so: list[dict] = []
+        self.hop_ngoai_y: dict[tuple[int, str], str] = {}  # (thứ tự hồ sơ từ 1, hanh_dong) -> lời MPLIS hiện trong hộp jconfirm
+        self.ca_nhan_co_san: set[str] = {VO}                # số giấy tờ đã có trong danh bạ: hỏi "Giấy tờ tùy thân đã tồn tại"
+        self.bi_chan: list[str] = []                        # URL ngoài MPLIS giả đã bị chặn
+        self.loi_js: list[str] = []
+
+    # ----- tiện ích cho test -----
+    def da_goi(self, ten: str) -> list[dict]:
+        return [t for p, t in self.nhan if p.rsplit("/", 1)[-1] == ten]
+
+    @staticmethod
+    def ghi(hs: dict, hanh_dong: str) -> dict:
+        return hs["ghi"][hanh_dong][-1]
+
+    # ----- route -----
+    def xu_ly(self, route: Route) -> None:
+        req = route.request
+        u = urlparse(req.url)
+        if u.scheme != "https" or u.hostname != HOST:
+            self.bi_chan.append(req.url)
+            route.abort()
+            return
+        if req.method == "POST":
+            than = req.post_data_json or {}
+            self.nhan.append((u.path, than))
+            route.fulfill(json=self._lenh(u.path, than))
+            return
+        html = self._trang(u.path, parse_qs(u.query))
+        if html is None:
+            route.fulfill(status=404, body="Không có trang")
+        elif isinstance(html, bytes):
+            route.fulfill(body=html, content_type=LOAI[Path(u.path).suffix])
+        else:
+            route.fulfill(body=html, content_type=LOAI[".html"])
+
+    def _trang(self, duong_dan: str, q: dict[str, list[str]]) -> str | bytes | None:
+        if duong_dan.startswith("/dc/__gia__/"):
+            f = TRANG / duong_dan.removeprefix("/dc/__gia__/")
+            return f.read_bytes() if f.parent == TRANG and f.suffix in (".js", ".css") and f.is_file() else None
+        if duong_dan == "/dc/TiepNhanHoSo":
+            return (TRANG / "tiep_nhan.html").read_text(encoding="utf-8")
+        if duong_dan == "/dc/TiepNhanHoSo/CapNhatHoSo":
+            hs = self._hs((q.get("id") or [""])[0])
+            if hs is None:
+                return None
+            du_lieu = json.dumps(self._du_lieu_trang(hs), ensure_ascii=False).replace("</", "<\\/")
+            return (TRANG / "ho_so.html").read_text(encoding="utf-8").replace("<!--HS-->", f"<script>window.HS = {du_lieu};</script>")
+        if duong_dan in ("/", "/dc", "/dc/"):
+            return "<!doctype html><meta charset=utf-8><title>MPLIS giả</title><p>Trang chủ MPLIS giả</p>"
+        return None
+
+    def _hs(self, id_: str | None) -> dict | None:
+        return next((h for h in self.ho_so if h["Id"] == id_), None)
+
+    def _du_lieu_trang(self, hs: dict) -> dict:
+        """Những gì trang hồ sơ hiện ra từ các bước đã ghi trước đó (người mua, người bán, GCN của phiếu chuyển)."""
+        g = {k: v[-1] for k, v in hs["ghi"].items()}
+        if hs["luong"] == "dat_nong_nghiep":
+            t = hs["thua"]
+            tc = next((x for x in TO_CHUC if x["id"] == g.get("chuyen_quyen_buoc_1", {}).get("toChucId")), None)
+            mua = [{"hoTen": tc["ten"]}] if tc else []
+            ban = [{"hoTen": ten, "loaiGiayTo": "Căn cước công dân", "soGiayTo": so, "maSoThue": "", "diaChi": t["diaChi"]}
+                   for ten, so in zip(t["chuSuDung"], t["cccdChu"])]
+            gcn = [{"soPhatHanh": "(GCN mới)", "chu": tc["ten"]}] if tc and "chuyen_quyen_buoc_4" in g else []
+            nha = ""
+        else:
+            t = THUA_CC
+            vc = g.get("vo_chong")
+            mua = [{"hoTen": vc[k]["hoTen"], "loaiGiayTo": vc[k]["loaiGiayToTuyThanId"], "soGiayTo": vc[k]["soGiayTo"],
+                    "diaChi": vc[k]["diaChiChiTiet"]} for k in ("chong", "vo")] if vc else []
+            ban = []
+            gcn = [{"soPhatHanh": g["gcn"]["soPhatHanh"], "chu": " & ".join(m["hoTen"] for m in mua)}] if "gcn" in g else []
+            nha = f"Căn hộ {g['can_ho']['soHieuCanHo']}" if "can_ho" in g else ""
+        return {"id": hs["Id"], "soBienNhan": hs["soBienNhan"], "luong": hs["luong"], "daChuyen": "can_bo" in hs,
+                "nguoiMua": mua, "nguoiBan": ban, "gcn": gcn, "nha": nha, "maVach": "AB1234567", "soGcn": "CS 00123",
+                "thua": {k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich", "mucDich")}}
+
+    # ----- lệnh -----
+    def _lenh(self, duong_dan: str, than: dict) -> dict:
+        ten = duong_dan.rsplit("/", 1)[-1]
+        if ten == "TiepNhanHoSo":
+            return self._tao_ho_so(than)
+        if ten == "AdvancedSearchThuaDat":
+            t = THUA.get((_so(than.get("soThuTuThua")), _so(than.get("soHieuToBanDo"))))
+            return {"success": True, "data": [t] if t else []}
+        if ten == "AdvancedSearchHoSoTiepNhan":  # hồ sơ giả tạo ra đều chưa trả kết quả; lọc theo quy trình hoặc thửa
+            qt, k = than.get("model[quytrinh]"), (_so(than.get("model[soThua]")), _so(than.get("model[soTo]")))
+            ds = [{"Id": h["Id"], "soBienNhan": h["soBienNhan"], "MaQuyTrinh": h["MaQuyTrinh"], "StateName": "ThuLyHoSo", "daTra": False,
+                   "thuaDat": [{"soThua": str(h["thua"]["soThuTuThua"]), "soTo": str(h["thua"]["soHieuToBanDo"])}] if h["thua"] else []}
+                  for h in self.ho_so
+                  if (h["MaQuyTrinh"] == qt if qt else h["thua"] and (h["thua"]["soThuTuThua"], h["thua"]["soHieuToBanDo"]) == k)]
+            return {"data": ds, "recordsTotal": len(ds), "recordsFiltered": len(ds)}
+        if ten == "GetSettingsPhieuChuyenThue":
+            h = self._hs(than.get("hoSoTiepNhanId"))
+            pc = [{"soBienNhanHoSo": x["maHoSo"], "daHuyPhieuChuyen": False} for x in (h or {}).get("ghi", {}).get("phieu_chuyen", [])[-1:]]
+            return {"success": h is not None, "value": {"JsonSettings": {"DanhSachPhieuChuyen": pc}}}
+        if ten == "tra_cuu_to_chuc":
+            tu = str(than.get("tuKhoa") or "").casefold()
+            return {"success": True, "data": [x for x in TO_CHUC if tu and tu in x["ten"].casefold()]}
+        if ten == "GetUserInOuHasPermissionOnActivity":
+            return {"success": True, "value": CAN_BO}
+        hs = self._hs(than.get("id"))
+        if hs is None:
+            return {"success": False, "message": "Không tìm thấy hồ sơ"}
+        hd = f"da_xu_ly:{than.get('actionCode')}" if ten == "UpdateTacVuDaXuLy" else str(than.get("hanh_dong") or ten)
+        loi = self.hop_ngoai_y.get((hs["stt"], hd))
+        if loi:
+            return {"success": False, "message": loi}
+        if ten == "CheckCaNhanIsExist":
+            return {"success": True, "Value": {"IsExist": than.get("soGiayTo") in self.ca_nhan_co_san}}
+        if ten == "executeCommand":
+            if "da_xu_ly:XuLyHoSo" not in hs["ghi"]:
+                return {"success": False, "message": "Tác vụ Xử lý hồ sơ chưa được đánh dấu đã xử lý"}
+            hs["can_bo"] = than.get("userName")
+        if ten == "ChuyenQuyenTronGiayBuoc1" and not (than.get("toChucId") and than.get("kieuChuyenQuyen")):
+            return {"success": False, "Error": "Chưa chọn chủ sử dụng mới hoặc kiểu chuyển quyền"}
+        hs["ghi"].setdefault(hd, []).append(than)
+        return {"success": True, "value": True}
+
+    def _tao_ho_so(self, than: dict) -> dict:
+        n = len(self.ho_so) + 1
+        t = than.get("thua") or {}
+        thua = THUA.get((_so(t.get("soThuTuThua")), _so(t.get("soHieuToBanDo"))))
+        hs = {"stt": n, "Id": f"9e0c0000-0000-4000-8000-{n:012d}", "soBienNhan": f"12103120260{n:05d}", "processId": f"proc-{n}",
+              "luong": "dat_nong_nghiep" if str(than.get("quytrinh", "")).startswith("1.012765") else "chung_cu",
+              "MaQuyTrinh": "QD_1_012765_1" if str(than.get("quytrinh", "")).startswith("1.012765") else "QD_1_012787_1",
+              "tiep_nhan": than, "thua": thua, "ghi": {}}
+        self.ho_so.append(hs)
+        return {"success": True, "value": {"soBienNhan": hs["soBienNhan"], "Id": hs["Id"], "processId": hs["processId"]},
+                "listGiayChungNhan": thua["gcn"] if thua else []}

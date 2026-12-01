@@ -1,0 +1,179 @@
+"""Hai luồng chuyển nhượng chạy thật qua LuongRunner + PlaywrightMplis trên MPLIS giả (Chromium headless, không ra mạng).
+
+Chạy: uv run pytest -q -m e2e
+"""
+from __future__ import annotations
+
+import pytest
+
+from tiep_nhan.core.batch import nap_lo_luong
+from tiep_nhan.core.luong_runner import LuongRunner
+from tiep_nhan.core.state import TrangThai
+
+from ..test_luong import CHONG, DONG_CC, DONG_NN, VO, cau_hinh, tao_file
+from .mplis_gia import TO_CHUC_DUNG
+
+pytestmark = pytest.mark.e2e
+
+CC_2 = dict(DONG_CC, ma_can_ho="T1-01.02", ma_phat_hanh="TT 00000002")
+NN_2 = dict(DONG_NN, so_thua=1076, gcn_cu="Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000002 được UBND huyện X cấp")  # mỗi thửa một GCN (BR-03)
+
+
+def nap(tmp_path, ma: str, dong: list[dict]):
+    cfg = cau_hinh(ma)
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg)
+    assert not [v for v in lo.van_de if v.muc == "loi"] and len(lo.dong) == len(dong)
+    return cfg, lo.dong
+
+
+def chay(m, cfg, dong, store, dry: bool = False) -> list[tuple]:
+    ev: list[tuple] = []
+    LuongRunner(cfg, dong, m, store, dry_run=dry, on_event=lambda *e: ev.append(e)).run()
+    return [e for e in ev if e[1] != "Đang chạy"]
+
+
+def _chung_phieu_chuyen(gia, hs, so_phieu, ma_ho_so, loai_ho_so, loai_de_nghi, phap_ly, so_gcn):
+    pc = gia.ghi(hs, "phieu_chuyen")
+    assert (pc["soPhieuChuyen"], pc["maHoSo"], pc["maVachGCN"]) == (so_phieu, ma_ho_so, "0")
+    assert (pc["loaiBienDong"], pc["loaiHoSo"], pc["hoSoPhapLy"], pc["soVaoSoGCN"]) == (loai_ho_so, loai_de_nghi, phap_ly, so_gcn)
+    assert "trinh_ky" not in hs["ghi"]  # không trình ký phiếu chuyển
+    assert gia.ghi(hs, "da_xu_ly:XuLyHoSo")["daXuLy"] is True and hs["can_bo"] == "ndanh.tnmt"
+
+
+# ----- Chung cư -----
+def test_chung_cu_chay_that(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    bg = store.get(dong[0].key)
+    assert ev[-1][1:] == ("Thành công", "Xong đến bước Cập nhật phiếu chuyển", hs["soBienNhan"])
+    assert (bg.trang_thai, bg.ma_ho_so, bg.duong_dan) == (TrangThai.THANH_CONG, hs["soBienNhan"],
+                                                          f"https://hye.mplis.gov.vn/dc/TiepNhanHoSo/CapNhatHoSo?id={hs['Id']}")
+    tn = hs["tiep_nhan"]
+    assert tn["xaId"].startswith("Phường Mỹ Hào (") and tn["quytrinh"].endswith("dưới 30 hồ sơ") and tn["hoTenNguoiNopHoSo"] == "lhp"
+    assert len(gia.da_goi("TiepNhanHoSo")) == 1
+
+    vc = gia.ghi(hs, "vo_chong")
+    assert {k: vc["chong"][k] for k in ("hoTen", "namSinh", "soGiayTo", "gioiTinh", "loaiGiayToTuyThanId")} == \
+        {"hoTen": "Nguyễn Văn Thử", "namSinh": "1990", "soGiayTo": CHONG, "gioiTinh": True, "loaiGiayToTuyThanId": "Căn cước công dân"}
+    assert {k: vc["vo"][k] for k in ("hoTen", "namSinh", "soGiayTo", "gioiTinh", "loaiGiayToTuyThanId")} == \
+        {"hoTen": "Trần Thị Mẫu", "namSinh": "1991", "soGiayTo": VO, "gioiTinh": False, "loaiGiayToTuyThanId": "Căn Cước"}
+    ch = gia.ghi(hs, "can_ho")
+    assert ch["nhaChungCuId"].startswith("Toà nhà T1 /")
+    assert (ch["tenCanHo"], ch["soHieuCanHo"], ch["dienTichSan"], ch["dienTichSuDung"], ch["inTheoTenCanHo"]) == \
+        ("Căn hộ chung cư số T1-01.01", "T1-01.01", "46.41", "42.58", True)
+    assert "luu_dang_ky" in hs["ghi"] and "hoan_tat_dk" in hs["ghi"]
+    g = gia.ghi(hs, "gcn")
+    assert (g["donViCap"], g["soVaoSo"], g["soPhatHanh"], g["tenNguoiKy"]) == ("VP", "VP", "TT 00000001", mplis.settings.nguoi_ky)
+    assert g["tick"] == ["Chủ sử dụng", "Nguyễn Văn Thử", "Trần Thị Mẫu", "Tài sản", "Căn hộ T1-01.01"]
+
+    _chung_phieu_chuyen(gia, hs, "16", "H00.00-000000-0001", "Cấp giấy chứng nhận lần đầu", "Cấp GCN quyền sử dụng đất",
+                        "Hợp đồng mua bán căn hộ", "")
+    nb = gia.ghi(hs, "nguoi_ban")
+    assert (nb["dong_so"], nb["hoTen"], nb["loaiGiayTo"], nb["soGiayTo"], nb["maSoThue"], nb["diaChi"]) == \
+        (-1, "CÔNG TY THỬ", "Giấy chứng nhận kinh doanh", "0000000001", "0000000001", "Xã A, tỉnh B")
+    assert "thua_dat" in hs["ghi"]
+    assert (gia.ghi(hs, "mdsd")["maDuong"], gia.ghi(hs, "mdsd")["maDoanDuong"]) == ("Khu đô thị Thử", "Đường Thử")
+    vt = gia.ghi(hs, "vi_tri")
+    assert (vt["viTriHienTai"], vt["giaDatTheoBangGia"], vt["heSoDieuChinh"]) == ("vitri_1", "25000000", "1.15")
+    nha = gia.ghi(hs, "nha")
+    assert (nha["capNha"], nha["loaiNha"], nha["namHoanCong"]) == \
+        ("Nhà chung cư - Cấp II", "Nhà chung cư 10< số tầng <=15 không có tầng hầm", "2025")
+    assert (nha["dienTichXayDung"], nha["dienTichSan"], nha["dienTichSoHuuRieng"]) == ("46.41", "42.58", "42.58")
+
+
+def test_chung_cu_chay_thu_khong_luu(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    ev = chay(mplis, cfg, dong, store, dry=True)
+    assert [e[1] for e in ev] == ["Chạy thử"]
+    assert not gia.da_goi("TiepNhanHoSo") and not gia.ho_so
+    assert store.get(dong[0].key).trang_thai is TrangThai.CHO
+
+
+def test_chung_cu_hop_ngoai_y_sau_luu_thi_can_kiem_tra_va_chay_dong_sau(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC, CC_2])
+    loi = "Thửa đất đang bị ngăn chặn, không thể cập nhật đơn đăng ký"
+    gia.hop_ngoai_y[(1, "luu_dang_ky")] = loi
+    chay(mplis, cfg, dong, store)
+    bg1, bg2 = store.get(dong[0].key), store.get(dong[1].key)
+    assert bg1.trang_thai is TrangThai.CAN_KIEM_TRA and bg1.ma_ho_so == gia.ho_so[0]["soBienNhan"]
+    assert bg1.ghi_chu.startswith(f"Dòng {dong[0].excel_row}, bước 'Lưu thông tin đăng ký': MPLIS thông báo ở bước sau khi bấm: ")
+    assert loi in bg1.ghi_chu
+    assert "gcn" not in gia.ho_so[0]["ghi"]  # dừng ngay, không làm bước sau
+    assert bg2.trang_thai is TrangThai.THANH_CONG and bg2.ma_ho_so == gia.ho_so[1]["soBienNhan"]
+    assert gia.ghi(gia.ho_so[1], "can_ho")["soHieuCanHo"] == "T1-01.02"
+
+
+# ----- Đất nông nghiệp -----
+def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    bg = store.get(dong[0].key)
+    assert ev[-1][1] == "Thành công", ev
+    assert (bg.trang_thai, bg.ma_ho_so) == (TrangThai.THANH_CONG, hs["soBienNhan"])
+    tn = hs["tiep_nhan"]
+    assert tn["xaId"] == "Xã Mễ Sở (huyện Văn Giang cũ)" and "_đối với thủ tục chuyển đổi" in tn["quytrinh"]
+    assert (tn["thua"]["soThuTuThua"], tn["thua"]["soHieuToBanDo"]) == (1075, 57)
+    assert tn["hoTenNguoiNopHoSo"] == "Lê Văn Bán"
+    assert tn["diaChiTaiSan"] == hs["thua"]["diaChi"]  # hộp "Cập nhật địa chỉ tài sản": đã bấm Đồng ý
+    # popup GCN: MPLIS tích sẵn BC 000009; tool bỏ tích và chỉ chọn số phát hành ghi ở cột L
+    assert gia.ghi(hs, "AddGiayChungNhanVaoThanhPhanHoSo")["soPhatHanh"] == ["BC 000001"]
+    assert "thanh_phan" in hs["ghi"]
+    b1 = gia.ghi(hs, "chuyen_quyen_buoc_1")
+    assert (b1["toChucId"], b1["kieuChuyenQuyen"]) == (TO_CHUC_DUNG, "Chuyển nhượng quyền sử dụng đất")  # dòng giống hệt đầu tiên
+    b2 = gia.ghi(hs, "chuyen_quyen_buoc_2")
+    assert (b2["inXacNhan"], b2["inXacNhanThuHoi"]) == (True, False)
+    assert {"chuyen_quyen_buoc_3", "chuyen_quyen_buoc_4", "da_xu_ly:ChuyenQuyenTronGiay"} <= set(hs["ghi"])
+
+    _chung_phieu_chuyen(gia, hs, "50", "H00.00-000000-0006", "Chuyển nhượng quyền sử dụng đất", "Chuyển nhượng",
+                        "Hợp đồng chuyển nhượng", "CS 00123")  # Số GCN giữ nguyên
+    nm = gia.ghi(hs, "nguoi_mua")
+    assert (nm["hoTen"], nm["loaiGiayTo"], nm["soGiayTo"], nm["maSoThue"], nm["diaChi"]) == \
+        ("CÔNG TY THỬ", "Giấy chứng nhận kinh doanh", "0000000002", "0000000002", "Xã A, tỉnh B")
+    assert [(x["dong_so"], x["hoTen"], x["soGiayTo"]) for x in hs["ghi"]["nguoi_ban"]] == \
+        [(0, "Lê Văn Bán", CHONG), (1, "Phạm Thị Bán", VO)]  # Chỉnh sửa → Cập nhật không sửa
+    assert (gia.ghi(hs, "mdsd")["maDuong"], gia.ghi(hs, "mdsd")["maDoanDuong"]) == ("Xã A:", "Thuộc địa bàn xã A")
+    vt = gia.ghi(hs, "vi_tri")
+    assert (vt["viTriHienTai"], vt["giaDatTheoBangGia"], vt["heSoDieuChinh"]) == ("", "125000", "")
+    assert "nha" not in hs["ghi"]
+
+
+def test_dat_nong_nghiep_chay_thu_khong_luu(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    ev = chay(mplis, cfg, dong, store, dry=True)
+    assert [e[1] for e in ev] == ["Chạy thử"], ev
+    assert gia.da_goi("AdvancedSearchThuaDat") and not gia.da_goi("TiepNhanHoSo") and not gia.ho_so
+    assert store.get(dong[0].key).trang_thai is TrangThai.CHO
+
+
+def test_dat_nong_nghiep_hop_ngoai_y_sau_luu_thi_can_kiem_tra_va_chay_dong_sau(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN, NN_2])
+    loi = "Phiên làm việc của bạn đã kết thúc"
+    gia.hop_ngoai_y[(1, "vi_tri")] = loi
+    chay(mplis, cfg, dong, store)
+    bg1, bg2 = store.get(dong[0].key), store.get(dong[1].key)
+    assert bg1.trang_thai is TrangThai.CAN_KIEM_TRA and bg1.ma_ho_so == gia.ho_so[0]["soBienNhan"]
+    assert bg1.ghi_chu.startswith(f"Dòng {dong[0].excel_row}, bước 'Phiếu chuyển: thửa đất': MPLIS thông báo ở bước sau khi bấm: ")
+    assert loi in bg1.ghi_chu and "phieu_chuyen" not in gia.ho_so[0]["ghi"]
+    assert bg2.trang_thai is TrangThai.THANH_CONG and gia.ho_so[1]["tiep_nhan"]["thua"]["soThuTuThua"] == 1076
+
+
+def test_dat_nong_nghiep_thua_dang_co_ho_so_thi_khong_tao_lai(mplis, gia, store, tmp_path):
+    """Chạy lại với bộ trạng thái mới (vd máy khác): thửa đã có hồ sơ chưa trả trên MPLIS thì dừng trước khi tạo."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    assert chay(mplis, cfg, dong, store)[-1][1] == "Thành công"
+    from tiep_nhan.core.state import StateStore
+    ev = chay(mplis, cfg, dong, StateStore(tmp_path / "moi.sqlite3"))
+    assert len(gia.ho_so) == 1 and [e[1] for e in ev] == ["Lỗi"], ev
+    assert f"{gia.ho_so[0]['soBienNhan']} (ThuLyHoSo)" in ev[0][2]
+
+
+def test_chung_cu_ma_ho_so_da_co_tren_phieu_chuyen_thi_khong_tao_lai(mplis, gia, store, tmp_path):
+    """Chạy lại với bộ trạng thái mới: hồ sơ chưa trả đã có phiếu chuyển mang Mã hồ sơ của dòng thì dừng trước khi tạo."""
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    assert chay(mplis, cfg, dong, store)[-1][1] == "Thành công"
+    from tiep_nhan.core.state import StateStore
+    ev = chay(mplis, cfg, dong, StateStore(tmp_path / "moi.sqlite3"))
+    assert len(gia.ho_so) == 1 and [e[1] for e in ev] == ["Lỗi"], ev
+    assert f"Mã hồ sơ {DONG_CC['ma_ho_so']} đã có trên phiếu chuyển của hồ sơ {gia.ho_so[0]['soBienNhan']}" in ev[0][2]

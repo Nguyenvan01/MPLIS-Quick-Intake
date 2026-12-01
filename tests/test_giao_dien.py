@@ -268,7 +268,6 @@ def test_tuong_phan_chu_tren_nen_dat_wcag_aa(ten, chu, nen):
 
 
 def test_font_be_vietnam_pro_du_chu_viet_va_duoc_dung_cho_tieu_de_lan_noi_dung(qtbot):
-    from pathlib import Path
     from PySide6.QtGui import QFontInfo, QRawFont
     from tiep_nhan.infra.config import assets_dir
     assert "Be Vietnam Pro" in G.nap_font()

@@ -4,29 +4,39 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections.abc import Callable
 from datetime import datetime, timezone
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 from loguru import logger
 from playwright.sync_api import expect, sync_playwright
 
 from ..domain.danh_muc import DanhMuc
+from ..domain.luong import TEN_BUOC, CauHinhLuong, DongLuong
 from ..domain.models import HoSo
-from ..infra.config import BROWSER_PROFILE, SHOT_DIR, TRACE_DIR, Settings
+from ..infra.config import BROWSER_PROFILE, SHOT_DIR, TRACE_DIR, Settings, doc_luong
 from . import api_ghi as G
 from .locators import Locators
+from .port import KhongDungApi
+from .pages.chung_cu import ChungCuPage
 from .pages.chuyen_quyen import ChuyenQuyenPage
-from .pages.tiep_nhan import TiepNhanPage
+from .pages.dat_nong_nghiep import DatNongNghiepPage
+from .pages.luong import LuongPage
+from .pages.tiep_nhan import HET_PHIEN, TiepNhanPage, da_dang_nhap
 from ..domain.chuan_hoa import ten_xa
-from .pages.tra_cuu import (API_TIM_THUA, API_TRA_HO_SO, TraCuuPage, chon_trung, doc_het_trang, doi_chieu_thua, gia_tri_doc,
+from .pages.tra_cuu import (API_DS_PHIEU, API_TIM_THUA, API_TRA_HO_SO, TraCuuPage, chon_trung, chua_tra, doc_het_trang, doc_ds_phieu, doi_chieu_thua, gia_tri_doc,
                             tham_so_tim_ca_nhan, tham_so_tim_gcn, tham_so_tim_thua, tham_so_tra_ho_so)
 
 
-def da_dang_nhap(url: str, base_url: str) -> bool:
-    u = urlparse(url)
-    return u.hostname == urlparse(base_url).hostname and u.path.startswith("/dc")
+def kiem_phien(kq: dict) -> dict:
+    """JS_GOI_FORM/JS_KIEM_SO trả het_phien khi MPLIS chuyển hướng lệnh về trang đăng nhập (trả HTML thay vì JSON)."""
+    if kq.get("het_phien"):
+        raise RuntimeError(HET_PHIEN)
+    return kq
 
 
+# Selector token chống giả mạo (__RequestVerificationToken) trong hai đoạn JS dưới đây chạy trong trang để gửi lệnh như
+# chính MPLIS gửi, không phải locator thao tác nên không đưa vào locators.toml.
 # Lệnh kiểm tra số phát hành mà chính wizard MPLIS gọi trước khi Lưu GCN. Chỉ đọc; kiểm tra trên toàn hệ thống, không phụ thuộc
 # tỉnh/xã, chạy được khi chưa có hồ sơ; bắt buộc có loại GCN; phân biệt khoảng trắng (đã thử trên MPLIS ngày 10/11/2026).
 API_KIEM_SO = "/dc/DangKyAjax/CheckExistThongTinGiayChungNhan"
@@ -38,7 +48,8 @@ JS_KIEM_SO = """async ([url, ds]) => {
     for (const b of ds) {
         const r = await fetch(url, {method: 'POST', credentials: 'include', body: JSON.stringify(b), headers: {
             'Content-Type': 'application/json; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', '__RequestVerificationToken': o ? o.value : ''}});
-        ra.push(r.ok ? await r.json() : {success: false, status: r.status});
+        const json = (r.headers.get('content-type') || '').includes('json');
+        ra.push(!r.ok ? {success: false, status: r.status} : (r.redirected || !json) ? {success: false, het_phien: true} : await r.json());
     }
     return ra;
 }"""
@@ -49,6 +60,8 @@ JS_KIEM_SO = """async ([url, ds]) => {
 API_NGUOI_XU_LY = "/dc/DangKyAjax/GetUserInOuHasPermissionOnActivity"
 def than_nguoi_xu_ly(quy_trinh: str) -> dict:
     """Quy trình _1 và _2 có người nhận bước Thụ lý khác nhau (vd. ltmung.nnmt không nhận được ở _1)."""
+    # ponytail: xaId cố định 12031 vì chỗ gọi (ds_nguoi_xu_ly, quét trước) chưa có hồ sơ để lấy xã; nếu người nhận
+    # bước Thụ lý khác nhau theo xã thì phải truyền xã của hồ sơ vào đây.
     return {"schemaCode": f"QD_1_012787_{quy_trinh}", "state": "ThuLyHoSo", "tinhId": 33, "xaId": 12031, "forceReload": True}
 
 
@@ -57,12 +70,13 @@ JS_GOI_FORM = """async ([url, ts]) => {
     const r = await fetch(url, {method: 'POST', credentials: 'include', body: new URLSearchParams(ts), headers: {
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest',
         '__RequestVerificationToken': o ? o.value : ''}});
-    return r.ok ? await r.json() : {success: false, status: r.status};
+    if (!r.ok) return {success: false, status: r.status};
+    if (r.redirected || !(r.headers.get('content-type') || '').includes('json')) return {success: false, het_phien: true};
+    return await r.json();
 }"""
 
 
-class KhongDungApi(RuntimeError):
-    """Người dùng bật "Chạy hoàn toàn trên giao diện": các bước chỉ làm được bằng API (quét trước, danh sách người xử lý) bỏ qua."""
+TRANG_LUONG: dict[str, type[LuongPage]] = {"chung_cu": ChungCuPage, "dat_nong_nghiep": DatNongNghiepPage}  # Liền kề: chờ video
 
 
 def _safe(s: str) -> str:
@@ -82,6 +96,7 @@ class PlaywrightMplis:
         self._ds_nxl: dict[str, str] | None = None
         self._thua: dict[str, list] = {}       # key hồ sơ -> kết quả tra thửa của bước quét trước
         self._ten_qt: dict[str, str] = {}
+        self._luong: dict[str, LuongPage] = {}
 
     def __enter__(self) -> "PlaywrightMplis":
         if getattr(sys, "frozen", False):  # bản đóng gói mang Chromium theo trong thư mục cài
@@ -127,7 +142,7 @@ class PlaywrightMplis:
     def _goi_form(self, duong_dan: str, tham_so: list[tuple[str, str]]) -> dict:
         if not da_dang_nhap(self.page.url, self.settings.mplis_url):
             self.cho_dang_nhap()
-        kq = self.page.evaluate(JS_GOI_FORM, [urljoin(self.settings.mplis_url, duong_dan), tham_so])
+        kq = self._doc_cho(lambda: kiem_phien(self.page.evaluate(JS_GOI_FORM, [urljoin(self.settings.mplis_url, duong_dan), tham_so])))
         if kq.get("success") is False or "data" not in kq:
             raise RuntimeError(f"MPLIS không trả lời {duong_dan.rsplit('/', 1)[-1]}: {kq.get('status', '')}")
         return kq
@@ -135,7 +150,17 @@ class PlaywrightMplis:
     def _goi_json(self, duong_dan: str, than: dict) -> dict:
         if not da_dang_nhap(self.page.url, self.settings.mplis_url):
             self.cho_dang_nhap()
-        return self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, duong_dan), [than]])[0]
+        return kiem_phien(self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, duong_dan), [than]])[0])
+
+    def _doc_cho(self, goi: Callable[[], dict], lan: int = 5) -> dict:
+        """Chỉ cho lệnh đọc (lệnh ghi không gọi lại): MPLIS trả 429 khi gọi dồn (khoảng 3 lệnh liền) thì đợi 5, 10, 20, 40 giây rồi gọi lại."""
+        for i in range(lan):
+            kq = goi()
+            if kq.get("status") != 429:
+                return kq
+            if i < lan - 1:
+                self.page.wait_for_timeout(5000 * 2 ** i)
+        raise RuntimeError("MPLIS báo gọi quá nhiều lệnh (429), thử lại sau ít phút")
 
     def _dung_api_ghi(self) -> bool:
         return self.ghi_api and not self.settings.chay_giao_dien
@@ -216,6 +241,32 @@ class PlaywrightMplis:
             return self.tra_cuu.tim(hs)
         return chon_trung(ds, hs)
 
+    def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]:
+        """Chỉ đọc: hồ sơ trên thửa chưa trả kết quả. Bật chạy trên giao diện thì tra qua màn Tra cứu như tim_trung."""
+        if self.settings.chay_giao_dien:
+            return chua_tra(self.tra_cuu._tim(xa, {"o_so_thua": so_thua, "o_so_to": so_to}), so_to, so_thua)
+        v = self.dm.anh_xa("xa", xa)
+        if not (v and v.isdigit()):
+            raise ValueError(f"Chưa có mã xã cho {xa!r} trong danh_muc.toml")
+        return chua_tra(doc_het_trang(lambda s, n: self._goi_form(
+            API_TRA_HO_SO, tham_so_tra_ho_so(int(v), so_thua=so_thua, so_to=so_to, start=s, length=n))), so_to, so_thua)
+
+    def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]:
+        """Chỉ đọc: hồ sơ của quy trình trong xã chưa trả kết quả → phiếu chuyển chưa hủy của từng hồ sơ → {Mã hồ sơ trên phiếu
+        (soBienNhanHoSo, cột Mã hồ sơ của Excel): số biên nhận}. Hồ sơ chưa tới bước Lập phiếu thì không có ở đây."""
+        self._can_api()
+        v = self.dm.anh_xa("xa", xa)
+        if not (v and v.isdigit()):
+            raise ValueError(f"Chưa có mã xã cho {xa!r} trong danh_muc.toml")
+        ds = doc_het_trang(lambda s, n: self._goi_form(API_TRA_HO_SO, tham_so_tra_ho_so(int(v), quy_trinh=ma_quy_trinh, start=s, length=n)))
+        kq: dict[str, str] = {}
+        for x in ds:
+            if x.get("daTra") is True or x.get("MaQuyTrinh") != ma_quy_trinh:
+                continue
+            for ma in doc_ds_phieu(self._doc_cho(lambda: self._goi_json(API_DS_PHIEU, {"hoSoTiepNhanId": x["Id"], "getTraCuuBienDong": True}))):
+                kq[ma] = str(x.get("soBienNhan"))
+        return kq
+
     def kiem_thua(self, hs: HoSo) -> str | None:
         self._can_api()
         xa, t = self._xa_id(hs), hs.dau.thua
@@ -226,7 +277,8 @@ class PlaywrightMplis:
         self._can_api()
         if not da_dang_nhap(self.page.url, self.settings.mplis_url):
             self.cho_dang_nhap()
-        kq = self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, API_KIEM_SO), [dict(THAN_KIEM_SO, soPhatHanh=s) for s in ds]])
+        kq = [kiem_phien(x) for x in self.page.evaluate(
+            JS_KIEM_SO, [urljoin(self.settings.mplis_url, API_KIEM_SO), [dict(THAN_KIEM_SO, soPhatHanh=s) for s in ds]])]
         if not all(x.get("success") for x in kq):
             raise RuntimeError(f"MPLIS không trả lời lệnh kiểm tra số phát hành: {next(x for x in kq if not x.get('success'))}")
         return {s for s, x in zip(ds, kq) if x.get("isExistSoPhatHanh")}
@@ -236,7 +288,8 @@ class PlaywrightMplis:
         if not da_dang_nhap(self.page.url, self.settings.mplis_url):
             self.cho_dang_nhap()
         if self._ds_nxl is None:
-            kq = self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, API_NGUOI_XU_LY), [than_nguoi_xu_ly(self.settings.quy_trinh)]])[0]
+            kq = kiem_phien(self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, API_NGUOI_XU_LY), [than_nguoi_xu_ly(self.settings.quy_trinh)]])[0])
+
             if not kq.get("success"):
                 raise RuntimeError(f"MPLIS không trả danh sách người xử lý: {kq}")
             self._ds_nxl = {x["UserName"]: (x.get("FullName") or "").strip() for x in kq.get("value") or [] if x.get("UserName")}
@@ -325,6 +378,23 @@ class PlaywrightMplis:
             logger.warning(f"Tra cứu lại bằng API không được, chuyển sang giao diện: {type(e).__name__}: {str(e)[:150]}")
             return self.tra_cuu.doc(hs, ma_ho_so)
         return gia_tri_doc(kq[0]) if len(kq) == 1 else {}
+
+    # ----- LuongPort (các luồng mới, config/luong) -----
+    def buoc(self, luong: str, ten: str, d: DongLuong, ctx: dict[str, str]) -> str | None:
+        """Gọi hàm cùng tên bước trong mplis/pages/<luồng>.py. Chỉ tên có trong TEN_BUOC và viết ở LuongPage hoặc lớp con:
+        không gọi nhầm hàm kế thừa từ TiepNhanPage/ChuyenQuyenPage (luu, hoan_tat, chon_gcn…) khi toml bị sửa sai."""
+        if luong not in self._luong:
+            if luong not in TRANG_LUONG:
+                raise RuntimeError(f"Luồng {luong} chưa có các bước trong code")
+            hs = CauHinhLuong.tu_dict(luong, doc_luong(luong)).hang_so
+            self._luong[luong] = TRANG_LUONG[luong](self.page, self.L, self.settings.mplis_url, self.dm, self.settings.nguoi_ky, self.form, hs)
+        trang = self._luong[luong]
+        trang.hoi_so_moi = self.hoi_so_moi
+        cua_luong = ten in TEN_BUOC and any(ten in vars(k) for k in type(trang).__mro__ if issubclass(k, LuongPage))
+        ham = getattr(trang, ten, None) if cua_luong else None
+        if not callable(ham):
+            raise RuntimeError(f"Luồng {luong} chưa có bước '{ten}' trong code")
+        return ham(d, ctx)
 
     def ve_trang_dau(self) -> None:
         self.page.goto(self.settings.mplis_url)

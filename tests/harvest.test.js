@@ -5,9 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const { test } = require('node:test');
 const { chromium } = require('playwright');
-const { gan } = require('../harvest');
+const { gan, cheBiMat } = require('../harvest');
 
-const THU_MUC = 'harvest-test';
+const THU_MUC = path.join(__dirname, '..', 'harvest-test');
 const CCCD = '012345678901';
 
 test('harvest ghi đủ 6 loại và không lộ dữ liệu nhạy cảm', async (t) => {
@@ -71,4 +71,10 @@ test('harvest ghi đủ 6 loại và không lộ dữ liệu nhạy cảm', asyn
   assert.deepStrictEqual(fs.readdirSync(path.join(THU_MUC, 'modals')), ['001-Thêm-cá-nhân.html']);
   const tatCa = fs.readFileSync(path.join(THU_MUC, 'events.jsonl'), 'utf8') + fs.readFileSync(path.join(THU_MUC, 'modals', '001-Thêm-cá-nhân.html'), 'utf8');
   for (const bi of [CCCD, 'hunter2', 'bimat1']) assert.ok(!tatCa.includes(bi), 'Lộ: ' + bi);
+});
+
+test('cheBiMat che khoá mật khẩu ngắn, giữ khoá thường', () => {
+  assert.strictEqual(cheBiMat('pwd=a1&pw=b2&mk=c3&matkhau=d4&mat_khau=e5&soHoSo=12'), 'pwd=***&pw=***&mk=***&matkhau=***&mat_khau=***&soHoSo=12');
+  assert.strictEqual(cheBiMat('{"MK":"x","user.pwd":"y","mkHoSo":"z"}'), '{"MK":***,"user.pwd":***,"mkHoSo":"z"}');
+  assert.strictEqual(cheBiMat('model[pw]=q&khoaMk=1'), 'model[pw]=***&khoaMk=1');
 });

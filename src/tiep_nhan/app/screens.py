@@ -31,7 +31,7 @@ from ..domain.chuan_hoa import chuan_ma_phat_hanh, so_phat_hanh_hop_le
 from ..domain.danh_muc import DanhMuc
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.models import HoSo
-from ..infra.config import BROWSER_PROFILE, LOG_DIR, STATE_DB, TRACE_DIR, Settings, app_dir, assets_dir, config_file
+from ..infra.config import BROWSER_PROFILE, LOG_DIR, STATE_DB, TRACE_DIR, Settings, app_dir, assets_dir, config_file, resource_dir
 from ..infra.excel_in import ten_sheet
 from ..infra.logging import che_cccd
 from ..mplis.locators import Locators
@@ -45,13 +45,16 @@ from .giao_dien import (CAM, CHE_DO, CO_CHU, CO_NHO, CO_TIEU_DE_MAN, _font, LIEN
                         ve_icon)
 from .worker import Worker
 
-LO_MOI, KIEM_TRA, DANH_MUC, CHAY, KET_QUA, LICH_SU, CAI_DAT = range(7)
+LO_MOI, KIEM_TRA, DANH_MUC, CHAY, KET_QUA, LUONG, LICH_SU, CAI_DAT = range(8)
 TACH_TEN = " — "  # ô Người xử lý hiện "tài khoản — họ tên"
 
 KHOA = Qt.ItemDataRole.UserRole
 VAI_CHI_SO = Qt.ItemDataRole.UserRole + 2
 TRANG_THAI_THEO_ENUM = {TrangThai.THANH_CONG: "Thành công", TrangThai.DA_CO_SAN: "Đã có sẵn", TrangThai.CAN_KIEM_TRA: "Cần kiểm tra",
-                        TrangThai.LOI: "Lỗi", TrangThai.DA_CHUYEN_NGUOI_KHAC: "Đã chuyển"}
+                        TrangThai.LOI: "Lỗi", TrangThai.DA_CHUYEN_NGUOI_KHAC: "Đã chuyển",
+                        # dừng giữa chừng sau khi bấm Lưu: cần người xử lý tay, ghi chú trong store giữ lý do
+                        **dict.fromkeys((TrangThai.DANG_TAO, TrangThai.DA_LUU, TrangThai.DA_CHON_GCN, TrangThai.DA_CHUYEN_XU_LY,
+                                         TrangThai.DANG_HOAN_TAT), "Cần kiểm tra")}
 TEN_BANG = {"loai_nha": "Loại nhà", "cap_nha": "Cấp nhà", "ket_cau": "Kết cấu", "thoi_han": "Thời hạn", "xa": "Xã"}
 CAN_XU_LY = ("Lỗi", "Cần kiểm tra")
 THU_TU_KET_QUA = ("Lỗi", "Cần kiểm tra", "Đã chuyển", "Đã có sẵn", "Thành công", "Chạy thử")
@@ -88,7 +91,7 @@ class Phien:
 
 def phien_mac_dinh() -> Phien:
     s = Settings.load()
-    L = Locators.doc(config_file("locators.toml"))
+    L = Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml"))
     dm = DanhMuc.doc(config_file("danh_muc.toml"))
     return Phien(settings=s, store=StateStore(STATE_DB), dm=dm, tao_port=lambda: PlaywrightMplis(s, L, dm))
 
@@ -1266,13 +1269,16 @@ class ManChay(ManHinh):
         QApplication.alert(cua_so)
         nguoi = self.p.nguoi_nhan(self.dang)
         ten = f"{mo_ta[:1].upper()}{mo_ta[1:]}" + (f" · {nguoi}" if nguoi else "")
-        moi = hop_nhap(self, "MPLIS báo trùng số phát hành",
-                       f'<b>{html.escape(ten)}</b><br>Số đang dùng: <span style="color:{CHU_LOI};text-decoration:line-through">{html.escape(so)}</span>',
-                       "Số phát hành mới", goi_y="Bỏ qua thì hồ sơ được ghi là Cần kiểm tra, tool chạy tiếp hồ sơ sau.",
-                       nut_dong_y="Dùng số mới", nut_bo_qua="Bỏ qua hồ sơ này", hop_le=so_phat_hanh_hop_le,
-                       bao_sai="Số phát hành gồm 2 chữ cái và 8 chữ số, ví dụ AA 12345678.")
-        moi = chuan_ma_phat_hanh(moi) if moi and so_phat_hanh_hop_le(moi) else None  # số sai dạng không bao giờ được gửi đi
-        self.worker.tra_loi(moi or "")
+        moi = None
+        try:
+            moi = hop_nhap(self, "MPLIS báo trùng số phát hành",
+                           f'<b>{html.escape(ten)}</b><br>Số đang dùng: <span style="color:{CHU_LOI};text-decoration:line-through">{html.escape(so)}</span>',
+                           "Số phát hành mới", goi_y="Bỏ qua thì hồ sơ được ghi là Cần kiểm tra, tool chạy tiếp hồ sơ sau.",
+                           nut_dong_y="Dùng số mới", nut_bo_qua="Bỏ qua hồ sơ này", hop_le=so_phat_hanh_hop_le,
+                           bao_sai="Số phát hành gồm 2 chữ cái và 8 chữ số, ví dụ AA 12345678.")
+            moi = chuan_ma_phat_hanh(moi) if moi and so_phat_hanh_hop_le(moi) else None  # số sai dạng không bao giờ được gửi đi
+        finally:  # luôn trả lời, kể cả khi hộp lỗi: luồng chạy đang chờ
+            self.worker.tra_loi(moi or "")
 
     def _xem_anh(self) -> None:
         r = self.bang.currentRow()
@@ -1601,6 +1607,9 @@ class ManKetQua(ManHinh):
 
     def chay_lai(self, khoa: list[str] | None = None) -> None:
         p = self.p
+        if p.dang_chay:  # reset store giữa lúc lô khác đang chạy làm hỏng trạng thái chống tạo trùng
+            hop_thong_bao(self, "Đang chạy", "Tool đang chạy một lô khác. Chờ xong rồi chạy lại.", "canh_bao")
+            return
         chon = khoa if khoa is not None else self._chon()
         loi = [k for k in chon if p.ket_qua[k][0] in CAN_XU_LY]
         # DANG_TAO có thể đã tạo trên MPLIS: giữ nguyên trạng thái để Runner bắt buộc tra trùng, không xoá về CHO
@@ -1910,6 +1919,10 @@ class ManCaiDat(ManHinh):
         self.nut_xoa.setToolTip("Không xóa được khi đang chạy" if self.p.dang_chay else "")
 
     def _luu(self) -> None:
+        if self.p.dang_chay:  # Settings đang được lượt chạy dùng chung
+            self.trang_thai_luu.setStyleSheet(f"color: {CHU_LOI}; font-weight: 600;")
+            self.trang_thai_luu.setText("Chưa lưu: tool đang chạy, chờ xong rồi sửa cài đặt")
+            return
         s = self.p.settings
         loi: list[str] = []
         for ten, o in self.chu.items():
@@ -1945,5 +1958,7 @@ class ManCaiDat(ManHinh):
             shutil.rmtree(BROWSER_PROFILE, ignore_errors=True)
 
 
+from .man_luong import ManLuong  # noqa: E402 — man_luong dùng lại các lớp ở trên
+
 MAN_HINH = [("Lô mới", ManLoMoi), ("Kiểm tra dữ liệu", ManKiemTra), ("Ánh xạ danh mục", ManDanhMuc), ("Chạy", ManChay),
-            ("Kết quả", ManKetQua), ("Lịch sử", ManLichSu), ("Cài đặt", ManCaiDat)]
+            ("Kết quả", ManKetQua), ("Luồng chuyển nhượng", ManLuong), ("Lịch sử", ManLichSu), ("Cài đặt", ManCaiDat)]

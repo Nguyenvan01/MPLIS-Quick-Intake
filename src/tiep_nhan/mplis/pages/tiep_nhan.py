@@ -2,22 +2,31 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from playwright.sync_api import Locator, TimeoutError as PwTimeout, expect
 
-from ...domain.chuan_hoa import ten_xa
+from ...domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa
 from ...domain.models import DongPhieu, HoSo, Nguoi
+from ..api_ghi import DUONG_DAN_HO_SO, khop_duoi_ten
 from ..port import so
 from .base import BasePage
+
+HET_PHIEN = "Phiên làm việc MPLIS đã hết, đăng nhập lại rồi chạy tiếp"
+
+
+def da_dang_nhap(url: str, base_url: str) -> bool:
+    u = urlparse(url)
+    return u.hostname == urlparse(base_url).hostname and u.path.startswith("/dc")
+
 
 def _chuan(s: str) -> str:
     return " ".join(s.split()).upper()
 
 
 def khop_can_bo(o: list[str], ten: str) -> bool:
-    """Dòng bảng người xử lý: khớp đúng tài khoản (cột 2) hoặc đuôi họ tên (cột 3)."""
-    return len(o) >= 3 and (o[1].strip() == ten or _chuan(o[2]).endswith(_chuan(ten)))
+    """Dòng bảng người xử lý: khớp đúng tài khoản (cột 2) hoặc đuôi họ tên trọn từ (cột 3)."""
+    return len(o) >= 3 and (o[1].strip() == ten or khop_duoi_ten(o[2], ten))
 
 
 def chon_ca_nhan(dong: list[list[str]], n: Nguoi) -> int | None:
@@ -87,15 +96,21 @@ class TiepNhanPage(BasePage):
     def _dong_du_lieu(self, dong: Locator) -> Locator:
         return dong.filter(has=self._el("o_cot_2", self.page))  # bảng rỗng chỉ có một ô "Không tìm thấy"
 
+    def _goto(self, url: str) -> None:
+        """Hết phiên thì MPLIS chuyển về trang đăng nhập: dừng hẳn thay vì chờ locator tới hết giờ."""
+        self.page.goto(url)
+        if not da_dang_nhap(self.page.url, self.base_url):
+            raise RuntimeError(HET_PHIEN)
+
     def _ve_ho_so(self) -> None:
         if not self.url_ho_so:
             raise RuntimeError("Không có địa chỉ hồ sơ trong phiên này, cần mở hồ sơ tay trên MPLIS")
-        self.page.goto(self.url_ho_so)
+        self._goto(self.url_ho_so)
         self._cho()
 
     # ----- phần A -----
     def mo(self) -> None:
-        self.page.goto(urljoin(self.base_url, self.L.data[self.P]["duong_dan"]))
+        self._goto(urljoin(self.base_url, self.L.data[self.P]["duong_dan"]))
         expect(self._el("nut_luu")).to_be_visible()
         self._cho()
         expect(self._el("nut_luu")).to_have_text(re.compile(r"Lưu hồ sơ"))
@@ -142,7 +157,7 @@ class TiepNhanPage(BasePage):
         self._cho()
 
     def _dat_dia_chi(self, d: DongPhieu) -> None:
-        hop = self._hien("hop").filter(has_text="cập nhật lại địa chỉ tài sản")
+        hop = self._hien("hop").filter(has_text=self.L.data[self.P]["chu_cap_nhat_dia_chi"])
         try:  # chỉ hiện khi địa chỉ thửa khác địa chỉ đang có
             hop.wait_for(timeout=5000)
             self._el("hop_khong", hop).click()
@@ -196,7 +211,7 @@ class TiepNhanPage(BasePage):
         nut = self._el("nut_luu")
         expect(nut).to_have_text(re.compile(r"Lưu hồ sơ"))  # sau khi lưu, nút này thành "Cập nhật hồ sơ"
         nut.click()
-        hop = self._hien("hop").filter(has_text="thêm mới hồ sơ")
+        hop = self._hien("hop").filter(has_text=self.L.data[self.P]["chu_xac_nhan_luu"])
         expect(hop).to_be_visible()
         with self.page.expect_response(lambda r: r.url.split("?")[0].endswith("/DangKyAjax/TiepNhanHoSo"), timeout=90_000) as ri:
             self._el("hop_dong_y", hop).click()
@@ -204,24 +219,37 @@ class TiepNhanPage(BasePage):
         if not kq.get("success"):
             raise RuntimeError(f"MPLIS không lưu được: {kq.get('message')}")
         self._cho()
-        self.url_ho_so = self.page.url
+        # trang có thể chưa chuyển sang CapNhatHoSo khi phản hồi về: dựng địa chỉ từ mã hồ sơ như nhánh API
+        ma = str((kq.get("value") or {}).get("Id") or "")
+        self.url_ho_so = urljoin(self.base_url, DUONG_DAN_HO_SO + ma) if ma else self.page.url
         return str(kq["value"]["soBienNhan"])
 
     def huy(self) -> None:
         self.mo()  # form chưa lưu chỉ nằm trên trình duyệt, tải lại là mất
 
     # ----- đầu phần B -----
-    def chon_gcn(self) -> None:
+    def chon_gcn(self, so_phat_hanh: str | None = None) -> None:
+        """Popup GCN sau khi Lưu. Có số phát hành thì tích đúng GCN đó (cột 2), bỏ tích GCN khác; không có thì thửa phải có đúng 1 GCN."""
         m = self._el("popup_gcn")
         expect(m).to_be_visible()
         dong = self._el("dong_gcn", m)
-        if dong.count() != 1:
-            raise RuntimeError(f"Thửa có {dong.count()} GCN, cần người chọn")
-        if "selected" not in (dong.get_attribute("class") or ""):  # bấm lần hai sẽ bỏ chọn
-            self._el("o_chon_gcn", dong).click()
-        expect(dong).to_have_class(re.compile(r"selected"))
+        if so_phat_hanh is None:
+            if dong.count() != 1:
+                raise RuntimeError(f"Thửa có {dong.count()} GCN, cần người chọn")
+            chon = 0
+        else:
+            so = [chuan_ma_phat_hanh(x.strip()) for x in self._el("o_cot_2", dong).all_inner_texts()]
+            vt = [i for i, x in enumerate(so) if x == so_phat_hanh]
+            if len(vt) != 1:
+                raise RuntimeError(f"Hộp chọn GCN không có đúng một GCN số {so_phat_hanh} (đang có: {', '.join(x or '?' for x in so)})")
+            chon = vt[0]
+        for i in range(dong.count()):
+            if ("selected" in (dong.nth(i).get_attribute("class") or "")) != (i == chon):  # bấm lần hai sẽ bỏ chọn
+                self._el("o_chon_gcn", dong.nth(i)).click()
+        expect(dong.nth(chon)).to_have_class(re.compile(r"selected"))
         self._el("nut_chon_gcn", m).click()
-        hop = self._hien("hop").filter(has_text="Cập nhật thành phần hồ sơ thành công")
+        hop = self._hien("hop").filter(has_text=self.L.data[self.P]["chu_gan_gcn_xong"])
+
         expect(hop).to_be_visible(timeout=60_000)
         self._el("hop_dong_y", hop).click()
         expect(hop).to_have_count(0)
@@ -247,9 +275,14 @@ class TiepNhanPage(BasePage):
         raise RuntimeError("Không chọn được dòng người xử lý")
 
     def chuyen_xu_ly(self, hs: HoSo) -> str:
-        ten = hs.dau.can_bo
-        if not ten:
+        if not hs.dau.can_bo:
             raise ValueError("Excel thiếu Cán bộ XL")
+        return self.chuyen_phan_cong(hs.dau.can_bo)
+
+    def chuyen_phan_cong(self, ten: str) -> str:
+        """Quy trình xử lý → (tick Đã xử lý) → Chuyển phân công → chọn người ở bước Thụ lý → Thực thi. Trả tài khoản đã nhận."""
+        if not ten:
+            raise ValueError("Chưa có người nhận bước Thụ lý")
         self._ve_ho_so()
         self._el("nut_xu_ly").click()
         q = self._el("modal_quy_trinh")

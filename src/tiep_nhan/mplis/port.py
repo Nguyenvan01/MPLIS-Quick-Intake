@@ -10,11 +10,16 @@ from collections.abc import Callable
 from typing import Protocol
 
 from ..domain.chuan_hoa import to_decimal
+from ..domain.luong import DongLuong
 from ..domain.models import HoSo
 
 
 class SoPhatHanhTrung(Exception):
     """MPLIS báo số phát hành đã được cấp cho giấy chứng nhận khác. str(e) là số đó."""
+
+
+class KhongDungApi(RuntimeError):
+    """Người dùng bật "Chạy hoàn toàn trên giao diện": các bước chỉ làm được bằng API (quét trước, danh sách người xử lý) bỏ qua."""
 
 
 class MplisPort(Protocol):
@@ -39,6 +44,23 @@ class MplisPort(Protocol):
     def mo_du_thao(self, hs: HoSo, ma_ho_so: str) -> None: ...  # mở màn "Dự thảo giấy chứng nhận"
     def luu_du_thao(self, hs: HoSo, ma_ho_so: str) -> None: ...  # trên màn dự thảo đang mở: Tạo QR mới rồi Lưu dự thảo
     def doc(self, hs: HoSo, ma_ho_so: str) -> dict[str, str]: ...        # đọc lại hồ sơ để so khớp
+    def ve_trang_dau(self) -> None: ...
+    def trace_start(self, key: str) -> None: ...
+    def trace_stop(self, key: str, keep: bool) -> str | None: ...
+
+
+class LuongPort(Protocol):
+    """Hợp đồng cho các luồng mới (config/luong): mỗi bước là một hàm cùng tên trong mplis/pages/<luồng>.py."""
+    hoi_so_moi: Callable[[str, str], str | None] | None
+
+    def cho_dang_nhap(self) -> None: ...
+    def so_da_cap(self, ds: list[str]) -> set[str]: ...        # các số phát hành MPLIS báo đã cấp (chỉ đọc)
+    def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]: ...  # hồ sơ trên thửa chưa trả kết quả (chỉ đọc)
+    def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]: ...  # Mã hồ sơ trên phiếu chuyển -> số biên nhận (chỉ đọc)
+    def buoc(self, luong: str, ten: str, d: DongLuong, ctx: dict[str, str]) -> str | None: ...  # "luu_ho_so" trả số biên nhận
+    def dia_chi_ho_so(self) -> str: ...
+    def chup(self, key: str) -> str: ...
+    def huy(self) -> None: ...
     def ve_trang_dau(self) -> None: ...
     def trace_start(self, key: str) -> None: ...
     def trace_stop(self, key: str, keep: bool) -> str | None: ...
