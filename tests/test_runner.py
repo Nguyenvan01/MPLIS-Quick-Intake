@@ -465,3 +465,71 @@ def test_bo_qua_can_kiem_tra_da_co_ma_thi_chi_xu_ly_tren_mplis(ho_so, store):
     store.mark(ho_so[0].key, TrangThai.CAN_KIEM_TRA, "Wizard dở", "120311")
     note = next(e[2] for e in run(ho_so[:1], FakeMplis(), store) if e[1] == "Bỏ qua")
     assert "Wizard dở" in note and "120311" in note and "Chạy lại" not in note
+
+
+class _FakeQuet(FakeMplis):
+    """kiem_thua ném lỗi với các key chỉ định; ghi lại key đã quét."""
+    def __init__(self, loi_key=(), **k):
+        super().__init__(**k)
+        self.loi_key, self.da_kiem = set(loi_key), []
+
+    def kiem_thua(self, hs):
+        self.da_kiem.append(hs.key)
+        if hs.key in self.loi_key:
+            raise RuntimeError("lỗi giả lập khi tìm thửa")
+        return super().kiem_thua(hs)
+
+
+def test_quet_thua_loi_giua_chung_van_bo_ho_so_lech_thua(ho_so, store):
+    port = _FakeQuet(loi_key={ho_so[1].key}, loi_thua={ho_so[0].key: "Không thấy thửa"})
+    run(ho_so, port, store)
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.LOI and port.so_lan_luu == 2
+
+
+class _FakeTraceLoi(FakeMplis):
+    def trace_stop(self, key, keep):
+        raise RuntimeError("Chromium đã đóng")
+
+
+def test_trace_stop_loi_sau_thanh_cong_khong_de_trang_thai(ho_so, store):
+    port = _FakeTraceLoi()
+    ev = run(ho_so[:2], port, store)
+    assert all(store.get(h.key).trang_thai is TrangThai.THANH_CONG for h in ho_so[:2])
+    assert port.so_lan_luu == 2 and [e[0] for e in ev if e[1] == "Lỗi"] == [h.key for h in ho_so[:2]]  # không dừng cả lô
+
+
+def test_loi_sau_luu_bao_kem_ma_ho_so(ho_so, store):
+    ev = run(ho_so[:1], FakeMplis(loi_chon_gcn={ho_so[0].key}), store)
+    assert ev[-1][1] == "Lỗi" and ev[-1][3] == store.get(ho_so[0].key).ma_ho_so == "HS-0001"
+
+
+def test_loi_wizard_bao_can_kiem_tra_kem_ma(ho_so, store):
+    ev = run(ho_so[:1], FakeMplis(loi_chuyen_quyen={ho_so[0].key}), store)
+    assert ev[-1][1] == "Cần kiểm tra" and ev[-1][3] == "HS-0001"
+
+
+class _FakeMaRong(FakeMplis):
+    def luu(self):
+        super().luu()
+        return ""
+
+
+def test_luu_khong_tra_ma_thi_giu_dang_tao(ho_so, store):
+    port = _FakeMaRong()
+    run(ho_so[:1], port, store)
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.DANG_TAO and "chon_gcn" not in port.goi
+
+
+def test_so_moi_trung_so_ho_so_khac_trong_lo_thi_hoi_lai(ho_so, store):
+    ds = [_voi_so(ho_so[0], "AA 1"), _voi_so(ho_so[1], "AA 2")]
+    tra_loi = iter(["aa 2", "AB 9"])
+    port = FakeMplis(so_da_cap_san={"AA 1"}, hoi_so_moi=lambda *_: next(tra_loi))
+    run(ds, port, store)
+    assert port.so_dung == {ds[0].key: "AB 9", ds[1].key: "AA 2"}
+
+
+def test_bam_dung_khi_dang_quet_thi_khong_quet_tiep(ho_so, store):
+    hoi = []
+    port = _FakeQuet(so_da_cap_san={"AA 1"}, hoi_so_moi=lambda *a: hoi.append(a) or "AB 9")
+    Runner([_voi_so(ho_so[0], "AA 1")] + ho_so[1:], port, store, RunOptions(dry_run=False), should_stop=lambda: True).run()
+    assert port.da_kiem == [] and hoi == [] and port.so_lan_luu == 0

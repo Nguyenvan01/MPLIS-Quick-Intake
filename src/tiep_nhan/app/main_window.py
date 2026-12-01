@@ -6,12 +6,14 @@ import os
 import sys
 from pathlib import Path
 
+from loguru import logger
 from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import QCloseEvent, QColor, QFont, QFontInfo, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QStackedWidget, QStyle,
                                QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from .. import __version__
+from ..infra.logging import che_so_trong_chu
 from . import screens as S
 from .giao_dien import (NEN_CHON, NEN_RE, TRANG, CHE_DO, CHU, CHU_NHAN, CHU_PHU, NHAN, TRANG_THAI, VIEN, VIEN_O, VONG_FOCUS, DaiCheDo, TY_LE, _font, _font_tieu_de,
                         ap_giao_dien, chuyen_canh, co_hieu_ung, hop_thong_bao, nap_font, ve_anh, ve_logo)
@@ -88,7 +90,7 @@ class _DelegateNav(QStyledItemDelegate):
             self._ve_moc(p, tam, r + 1, "mo" if chon else self.w.trang_thai_buoc[r])
         else:
             mau = NHAN if chon else CHU_PHU
-            p.drawPixmap(QRectF(tam.x() - 9, tam.y() - 9, 18, 18), ve_anh(("dong_ho", "cai_dat")[r - SO_BUOC], mau, 18), QRectF(0, 0, 36, 36))
+            p.drawPixmap(QRectF(tam.x() - 9, tam.y() - 9, 18, 18), ve_anh(("excel", "dong_ho", "cai_dat")[r - SO_BUOC], mau, 18), QRectF(0, 0, 36, 36))
         huy_hieu = self.w.huy_hieu.get(r)
         phai = khung.right() - 8
         if huy_hieu:
@@ -270,7 +272,15 @@ def tu_kiem(w: MainWindow, ra: Path) -> bool:
     return chromium == "ok"
 
 
+def bao_loi_chua_bat(loai: type[BaseException], e: BaseException, tb) -> None:
+    """sys.excepthook: bản --windowed không có console nên lỗi trong slot Qt bị nuốt im lặng nếu không ghi log và báo."""
+    logger.opt(exception=(loai, e, tb)).error("Lỗi chưa bắt trong giao diện")
+    hop_thong_bao(QApplication.activeWindow(), "Lỗi không mong muốn", che_so_trong_chu(f"{loai.__name__}: {e}")[:500]
+                  + "\nChi tiết đã ghi vào log. Thao tác vừa rồi có thể chưa xong.", "loi")
+
+
 def main() -> int:
+    sys.excepthook = bao_loi_chua_bat
     os.environ["QT_SCALE_FACTOR"] = str(TY_LE)  # phải đặt trước khi tạo QApplication
     app = QApplication.instance() or QApplication(sys.argv)
     ap_giao_dien(app)

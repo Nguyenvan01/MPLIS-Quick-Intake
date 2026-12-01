@@ -150,7 +150,7 @@ function tiemVao() {
 }
 
 const cheCccd = (s) => s.replace(/(?<!\d)(\d{4})\d{5}(\d{3})(?!\d)/g, '$1•••$2'); // cùng dạng infra/logging.py::che_cccd
-const cheBiMat = (s) => s.replace(/([\w.[\]-]*(?:pass|matkhau|mat_khau|token|captcha|secret|fingerprint)[\w.[\]-]*"?\s*[:=]\s*)("[^"]*"|[^&\s,}]*)/gi, '$1***');
+const cheBiMat = (s) => s.replace(/([\w.[\]-]*(?:(?:pass|matkhau|mat_khau|token|captcha|secret|fingerprint)[\w.[\]-]*|(?<![a-z0-9])(?:pwd|pw|mk)\]?)"?\s*[:=]\s*)("[^"]*"|[^&\s,}]*)/gi, '$1***');
 
 function hinhDang(v) {
   if (Array.isArray(v)) return { soPhanTu: v.length, phanTu: v.length ? hinhDang(v[0]) : null };
@@ -213,7 +213,7 @@ async function main() {
   if (!fs.existsSync('auth.json')) throw new Error('Chưa có auth.json. Chạy: npm run login');
   const browser = await chromium.launch({ headless: false });
   const context = await browser.newContext({ storageState: 'auth.json' });
-  await gan(context, 'harvest');
+  await gan(context, path.join(__dirname, 'harvest'));
   const page = await context.newPage();
   await page.goto(TRANG_DAU);
   console.log('Đang ghi vào harvest/. Thao tác tay, xong thì đóng cửa sổ trình duyệt.');
@@ -222,4 +222,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { gan };
+module.exports = { gan, cheBiMat };

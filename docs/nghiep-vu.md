@@ -49,5 +49,7 @@ Chuẩn chung: Excel là nguồn gốc, tool chỉ chặn khi không thể nhậ
 | BR-07 | Chỉ ghi Thành công khi tra cứu lại thấy hồ sơ và dữ liệu khớp Excel | — | `mplis/port.py::so_sanh` |
 | BR-08 | Ô tiêu đề gộp lấn xuống dữ liệu, hoặc dòng không có STT/tờ/thửa: báo, không tự đoán | Cảnh báo | `infra/excel_in.py` |
 | BR-09 | Cột Người nộp (nếu có) phải là họ tên một người nhận của dòng; có cột này thì tool gõ thẳng, không tra bảng cá nhân. Một người nhận là cá nhân, hai người là vợ chồng. Chồng/vợ xác định theo chữ số thứ 4 của CCCD (chẵn Nam, lẻ Nữ), không theo cột; không có CCCD thì theo cột. Hai người cùng giới: chặn | Lỗi | `domain/rules.py` |
+| BR-10 | Luồng mới (`config/luong`): ô bắt buộc của luồng không được trống; tiêu đề cột trong Excel phải khớp cấu hình (lệch thì chặn cả file); số phát hành GCN cũ phải đọc được | Lỗi | `domain/luong.py`, `infra/excel_luong.py` |
+| BR-11 | Luồng mới: cột khai báo `khac_nhau` (vd Đường) mang một giá trị của cột kia (vd Loại đất) thì chặn dòng, không đoán cột nào đúng | Lỗi | `domain/luong.py` |
 
 File mẫu (đã ẩn danh trong `tests/data/`) đang vi phạm BR-08 (ô gộp AA5:AC6, dòng 9 lạc) và BR-06.

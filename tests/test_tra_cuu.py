@@ -5,7 +5,7 @@ from tiep_nhan.domain.models import HoSo, Nguoi
 from tiep_nhan.domain.rules import kiem_tra_dong
 from tiep_nhan.infra.excel_in import RawRow
 from tiep_nhan.mplis.pages.tiep_nhan import chon_ca_nhan, khop_can_bo, khop_ten_xa
-from tiep_nhan.mplis.pages.tra_cuu import chon_trung, gia_tri_doc
+from tiep_nhan.mplis.pages.tra_cuu import chon_trung, chua_tra, doc_ds_phieu, gia_tri_doc
 from tiep_nhan.mplis.port import so_sanh
 
 NAM, NU = "001063000001", "001163000002"
@@ -88,6 +88,12 @@ def test_khop_can_bo_theo_tai_khoan_hoac_ten():
     assert not khop_can_bo(["Không có dữ liệu"], "Đức Anh")
 
 
+def test_khop_can_bo_doi_ten_tron_tu():
+    assert not khop_can_bo(["", "ltoanh", "Lê Thị Oanh"], "Anh")
+    assert khop_can_bo(["", "ndanh.tnmt", "Nguyễn  Đức anh"], "Đức Anh")
+    assert khop_can_bo(["", "x", "Đức Anh"], "Đức Anh")
+
+
 def _hs_dia_chi(dia_chi, ma="AD7-46/VHOCP3/HD"):
     dong, _ = kiem_tra_dong(RawRow(excel_row=6, values={
         "stt": 1, "ma_dau_vao": ma, "so_to": 3, "so_thua": 1, "dia_chi_thua": dia_chi, "ong_ho_ten": "Người Chồng", "ong_cccd": NAM}))
@@ -108,6 +114,30 @@ def test_nhan_biet_da_dang_nhap():
     assert da_dang_nhap("https://hye.mplis.gov.vn/dc/TiepNhanHoSo", base)
     assert not da_dang_nhap("https://authen.mplis.gov.vn/account/login?x=/dc/", base)
     assert not da_dang_nhap("about:blank", base)
+
+
+def test_het_phien_thi_dung_ro_ly_do():
+    from tiep_nhan.mplis.ui_adapter import kiem_phien
+    assert kiem_phien({"success": True, "data": []}) == {"success": True, "data": []}
+    with pytest.raises(RuntimeError, match="Phiên làm việc MPLIS đã hết"):
+        kiem_phien({"success": False, "het_phien": True})
+
+
+@pytest.mark.parametrize("kq", [
+    {"recordsFiltered": 10, "data": [{"i": i} for i in range(10)]},   # đầy trang
+    {"recordsFiltered": 12, "data": [{"i": i} for i in range(3)]},    # còn trang sau
+])
+def test_tra_cuu_giao_dien_nhieu_trang_thi_dung(kq):
+    from tiep_nhan.mplis.pages.tra_cuu import mot_trang_giao_dien
+    with pytest.raises(RuntimeError, match="nhiều hơn một trang"):
+        mot_trang_giao_dien(kq)
+
+
+def test_tra_cuu_giao_dien_mot_trang():
+    from tiep_nhan.mplis.pages.tra_cuu import mot_trang_giao_dien
+    assert mot_trang_giao_dien({"recordsFiltered": 2, "data": [{"i": 1}, {"i": 2}]}) == [{"i": 1}, {"i": 2}]
+    assert mot_trang_giao_dien({"data": None}) == []
+
 
 
 def test_dien_tich_mplis_dung_dau_cham_van_khop():
@@ -216,7 +246,7 @@ def _adapter(chay_giao_dien: bool):
 
 
 def test_bat_chay_tren_giao_dien_thi_tra_cuu_qua_giao_dien_khong_goi_api():
-    from tiep_nhan.mplis.ui_adapter import KhongDungApi
+    from tiep_nhan.mplis.port import KhongDungApi
     m, goi = _adapter(True)
     assert m.tim_trung(_hs()) == "HS-UI" and m.doc(_hs(), "HS-UI") == {"so_to": "3"}
     for ham in (lambda: m.kiem_thua(_hs()), lambda: m.so_da_cap(["AA 12345678"]), m.ds_nguoi_xu_ly):
@@ -244,3 +274,23 @@ MY_HAO = ["Phường Đường Hào (xã Xuân Dục - thị xã Mỹ Hào cũ)"
 def test_khop_ten_xa_theo_ten_chinh_truoc_ngoac(xa, dung):
     # tên cũ trong ngoặc (vd "thị xã Mỹ Hào cũ") không được tính; trùng tên thật thì vẫn ra nhiều để tool dừng hỏi
     assert [t for t in MY_HAO if khop_ten_xa(xa).search(t)] == dung
+
+
+def test_chua_tra_chi_lay_ho_so_cung_thua_chua_tra_ket_qua():
+    """Mẫu theo phản hồi thật AdvancedSearchHoSoTiepNhan: hồ sơ trả vì không đủ ĐK (TraKetQua) thì tạo mới được."""
+    t = [{"soThua": "1075", "soTo": "57"}]
+    ds = [{"soBienNhan": "A", "StateName": "TraKetQua", "daTra": True, "thuaDat": t},
+          {"soBienNhan": "B", "StateName": "ThuLyHoSo", "daTra": False, "thuaDat": t},
+          {"soBienNhan": "C", "thuaDat": t},                                              # thiếu daTra: coi là chưa trả
+          {"soBienNhan": "D", "daTra": False, "thuaDat": [{"soThua": "1075", "soTo": "58"}]}]
+    assert chua_tra(ds, "57", "1075") == ["B (ThuLyHoSo)", "C (không rõ trạng thái)"]
+
+
+def test_doc_ds_phieu_bo_phieu_huy_va_bao_loi_khi_mplis_khong_tra():
+    """Mẫu theo phản hồi thật GetSettingsPhieuChuyenThue của hồ sơ đã chạy thật (soBienNhanHoSo là Mã hồ sơ cột AL)."""
+    ds = [{"soBienNhanHoSo": "H00.00-000000-0035", "daHuyPhieuChuyen": False}, {"soBienNhanHoSo": "H.CU", "daHuyPhieuChuyen": True},
+          {"soBienNhanHoSo": None}]
+    assert doc_ds_phieu({"success": True, "value": {"JsonSettings": {"DanhSachPhieuChuyen": ds}}}) == ["H00.00-000000-0035"]
+    assert doc_ds_phieu({"success": True, "value": {"JsonSettings": {"DanhSachPhieuChuyen": None}}}) == []
+    with pytest.raises(RuntimeError, match="429"):
+        doc_ds_phieu({"success": False, "status": 429})

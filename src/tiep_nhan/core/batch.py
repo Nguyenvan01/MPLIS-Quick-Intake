@@ -3,13 +3,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from zipfile import BadZipFile
+
+from openpyxl.utils.exceptions import InvalidFileException
 
 from ..domain.danh_muc import DanhMuc
 from ..infra.excel_out import KetQuaDong, ghi_ket_qua
 from ..domain.gom_ho_so import CheDoGom, gom
 from ..domain.models import HoSo, VanDe
 from ..domain.rules import kiem_tra_file
+from ..domain.luong import CauHinhLuong, DongLuong
+from ..domain.luong import kiem_tra_file as kiem_tra_luong
 from ..infra.excel_in import ExcelFormatError, ReadResult, read_phieu
+from ..infra.excel_luong import doc_file
 
 
 @dataclass
@@ -38,6 +44,29 @@ def nap_lo(file: Path, danh_muc: DanhMuc, che_do: CheDoGom = CheDoGom.MOI_DONG,
     dong, lo.van_de = kiem_tra_file(lo.doc)
     lo.ho_so = gom(dong, che_do)
     lo.van_de += danh_muc.kiem_tra(lo.ho_so)
+    return lo
+
+
+@dataclass
+class LoLuong:
+    """Một file của một luồng mới (Chung cư, Đất nông nghiệp…): mỗi dòng Excel là một hồ sơ."""
+    file: Path
+    cfg: CauHinhLuong
+    dong: list[DongLuong] = field(default_factory=list)
+    van_de: list[VanDe] = field(default_factory=list)
+
+
+def nap_lo_luong(file: Path, cfg: CauHinhLuong) -> LoLuong:
+    lo = LoLuong(file=file, cfg=cfg)
+    try:
+        dong, loi_tieu_de = doc_file(file, cfg.sheet, cfg.so_dong_tieu_de, cfg.cot)
+    except (ExcelFormatError, OSError, KeyError, ValueError, BadZipFile, InvalidFileException) as e:  # file hỏng, có mật khẩu, .xls đổi đuôi
+        lo.van_de.append(VanDe(excel_row=0, muc="loi", ma="FILE", noi_dung=str(e)))
+        return lo
+    if loi_tieu_de:  # đọc sai cột thì mọi dòng đều sai: dừng cả file
+        lo.van_de += [VanDe(excel_row=0, muc="loi", ma="BR-10", noi_dung=x) for x in loi_tieu_de]
+        return lo
+    lo.dong, lo.van_de = kiem_tra_luong(cfg, dong)
     return lo
 
 

@@ -8,17 +8,19 @@ from urllib.parse import urljoin
 from ...domain.chuan_hoa import ten_xa
 from ...domain.models import HoSo
 from ..port import so
-from .tiep_nhan import TiepNhanPage, khop_dien_tich
+from .tiep_nhan import TiepNhanPage, khop_dien_tich, khop_ten_xa
 
 # Lệnh chỉ đọc mà chính trang tra cứu và hộp tìm thửa của MPLIS gọi (lấy từ trace). Phân trang kiểu DataTables.
 API_TRA_HO_SO = "/dc/DangKyAjax/AdvancedSearchHoSoTiepNhan"
 API_TIM_THUA = "/dc/TaiSanAjax/AdvancedSearchThuaDat"
+API_DS_PHIEU = "/dc/Actions/GetSettingsPhieuChuyenThue"  # trang hồ sơ gọi khi mở, trả danh sách phiếu chuyển của hồ sơ
 TINH_ID = 33  # Hưng Yên
+TRANG_GIAO_DIEN = 10  # bảng tra cứu trên giao diện hiện 10 dòng một trang
 
 
 def tham_so_tra_ho_so(xa_id: int, so_thua: str = "", so_to: str = "", so_bien_nhan: str = "", start: int = 0,
-                      length: int = 100) -> list[tuple[str, str]]:
-    m = [("tinhId", TINH_ID), ("huyenId", ""), ("xaId", xa_id), ("quytrinh", ""), ("state", ""), ("soBienNhan", so_bien_nhan),
+                      length: int = 100, quy_trinh: str = "") -> list[tuple[str, str]]:
+    m = [("tinhId", TINH_ID), ("huyenId", ""), ("xaId", xa_id), ("quytrinh", quy_trinh), ("state", ""), ("soBienNhan", so_bien_nhan),
          ("laHoSoMotCua", "false"), ("tiepNhanTuNgay", ""), ("tiepNhanDenNgay", ""), ("henTraTuNgay", ""), ("henTraDenNgay", ""),
          ("trangThaiHoSo", 0), ("trangThaiKetISO][", 0), ("diaChiTaiSan", ""), ("soThua", so_thua), ("soTo", so_to), ("diaChi", ""),
          ("hoTen", ""), ("soDienThoai", ""), ("giayChungMinh", ""), ("daXuLy", -1)]
@@ -81,6 +83,14 @@ def doi_chieu_thua(ban_ghi: list[dict[str, Any]], hs: HoSo) -> str | None:
     return f"Diện tích trên MPLIS ({so(float(str(khop[0].get('dienTich')).replace(',', '.')))}) khác Excel ({so(t.dien_tich)})"
 
 
+def mot_trang_giao_dien(kq: dict[str, Any]) -> list[dict[str, Any]]:
+    """Kết quả tra cứu qua giao diện chỉ có trang đầu: còn trang sau thì không kết luận được có trùng hay không."""
+    ds = kq.get("data") or []
+    if len(ds) >= TRANG_GIAO_DIEN or (kq.get("recordsFiltered") or 0) > len(ds):
+        raise RuntimeError("Kết quả tra cứu nhiều hơn một trang, không xác định được trùng; tắt chế độ giao diện hoặc kiểm tay")
+    return ds
+
+
 def chon_trung(ban_ghi: list[dict[str, Any]], hs: HoSo) -> str | None:
     """Số biên nhận của hồ sơ cùng thửa và cùng người nộp. MPLIS bỏ qua lọc giấy tờ nên phải tự so."""
     d = hs.dau
@@ -90,6 +100,22 @@ def chon_trung(ban_ghi: list[dict[str, Any]], hs: HoSo) -> str | None:
     if not giay and cung_thua:  # không so được người nộp: coi là chưa có thì có thể tạo trùng
         raise ValueError("Thửa đã có hồ sơ tiếp nhận mà người nhận không có CCCD nên không tra trùng được; kiểm tra tay trên MPLIS")
     return next((str(x["soBienNhan"]) for x in cung_thua if (x.get("nguoiNopDon") or {}).get("giayChungMinh") in giay), None)
+
+
+def chua_tra(ban_ghi: list[dict[str, Any]], so_to: str, so_thua: str) -> list[str]:
+    """Hồ sơ có thửa này mà chưa trả kết quả (daTra không phải True: đang thụ lý, chờ bổ sung…), dạng "số biên nhận (trạng thái)".
+    Hồ sơ đã trả, kể cả trả vì không đủ điều kiện, thì MPLIS cho tạo hồ sơ mới trên thửa (đối chiếu dữ liệu thật 30/11/2026)."""
+    thua = (str(so_thua), str(so_to))
+    return [f"{x.get('soBienNhan')} ({x.get('StateName') or 'không rõ trạng thái'})" for x in ban_ghi
+            if x.get("daTra") is not True and thua in {(str(t.get("soThua")), str(t.get("soTo"))) for t in x.get("thuaDat") or []}]
+
+
+def doc_ds_phieu(kq: dict[str, Any]) -> list[str]:
+    """Mã hồ sơ (soBienNhanHoSo: ô "Mã hồ sơ" tool điền từ Excel) trên các phiếu chuyển chưa hủy, từ GetSettingsPhieuChuyenThue."""
+    if kq.get("success") is not True:
+        raise RuntimeError(f"MPLIS không trả danh sách phiếu chuyển: {kq.get('status') or kq.get('Error') or kq.get('message') or ''}")
+    ds = ((kq.get("value") or {}).get("JsonSettings") or {}).get("DanhSachPhieuChuyen") or []
+    return [str(p["soBienNhanHoSo"]).strip() for p in ds if p.get("soBienNhanHoSo") and p.get("daHuyPhieuChuyen") is not True]
 
 
 def gia_tri_doc(x: dict[str, Any]) -> dict[str, str]:
@@ -104,16 +130,17 @@ class TraCuuPage(TiepNhanPage):
     P = "tra_cuu"
 
     def _tim(self, xa: str, gia_tri: dict[str, str]) -> list[dict[str, Any]]:
-        self.page.goto(urljoin(self.base_url, self.L.data[self.P]["duong_dan"]))
+        self._goto(urljoin(self.base_url, self.L.data[self.P]["duong_dan"]))
         self._cho()
-        self._select2("select2_xa", xa, xa)
+        self._select2("select2_xa", xa, khop_ten_xa(xa))
         for o, v in gia_tri.items():
             self._dat(self._el(o), v)
-        # ponytail: chỉ đọc trang đầu 10 kết quả; thửa có trên 10 hồ sơ thì cần lật trang.
+        # ponytail: chỉ đọc trang đầu; đầy trang thì dừng (chưa có locator nút lật trang), API đọc đủ mọi trang.
         with self.page.expect_response(lambda r: "AdvancedSearchHoSoTiepNhan" in r.url) as ri:
             self._el("nut_tim").click()
         self._cho()
-        return ri.value.json().get("data") or []
+        return mot_trang_giao_dien(ri.value.json())
+
 
     def tim(self, hs: HoSo) -> str | None:
         d = hs.dau

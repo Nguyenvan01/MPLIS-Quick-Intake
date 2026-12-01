@@ -25,6 +25,10 @@ quy_trinh_khop_don_le = "dưới 30 hồ sơ"   # QD_1_012787_1, chữ lấy t�
 quy_trinh_khop = "(từ 30 hồ"   # chữ trên MPLIS viết sai là "hồ sở" nên chỉ khớp phần đầu; về sau cho chọn trên giao diện
 buoc_chuyen    = "3. Thụ lý"
 lop_da_chon    = "selectUser"   # lớp MPLIS gắn vào dòng người xử lý đang chọn; bấm lại là bỏ chọn
+# chữ trong các hộp thông báo, dùng để lọc đúng hộp (chép từ code đã chạy thật)
+chu_cap_nhat_dia_chi = "cập nhật lại địa chỉ tài sản"   # hộp hỏi cập nhật địa chỉ tài sản sau khi chọn thửa
+chu_xac_nhan_luu     = "thêm mới hồ sơ"                  # hộp "Xác nhận thêm mới hồ sơ"
+chu_gan_gcn_xong     = "Cập nhật thành phần hồ sơ thành công"
 
 overlay          = { by = "css", value = ":text-matches(\"^Đang xử lý( dữ liệu)?\\\\.\\\\.\\\\.$\")" }   # không khớp nhãn "Trạng thái: Đang xử lý"
 hop              = { by = "css", value = ".jconfirm-box" }
@@ -83,12 +87,17 @@ nut_thuc_thi     = { by = "css", value = "#btnExecuteCommand" }
 # Wizard "Chuyển quyền trọn giấy", đã đi hết trên MPLIS ngày 08/11/2026 (trường hợp vợ chồng).
 [chuyen_quyen]
 so_ph_trung    = "đã được cấp phát"   # chữ trong thông báo CẢNH BÁO TRÙNG SỐ của MPLIS
+tac_vu_chuyen_quyen = "Chuyển quyền trọn giấy"     # cột Công việc trong hộp Quy trình xử lý, khớp trọn chữ
+tac_vu_du_thao      = "Dự thảo giấy chứng nhận"
+chu_giay_to_ton_tai = "Giấy tờ tùy thân đã tồn tại"
+
 overlay        = { by = "css", value = ":text-matches(\"^Đang xử lý( dữ liệu)?\\\\.\\\\.\\\\.$\")" }
 hop            = { by = "css", value = ".jconfirm-box" }
 hop_dong_y     = { by = "role", role = "button", name = "Đồng ý", exact = false }
 nut_xu_ly      = { by = "css", value = "a#btnXuLyHoSo" }
 modal_quy_trinh = { by = "css", value = "#modalQuyTrinhXuLy" }
 dong_tac_vu    = { by = "css", value = "tbody tr" }
+o_cong_viec    = { by = "css", value = "td" }   # ô Công việc: tool lọc ô có chữ ĐÚNG BẰNG tên tác vụ
 wizard         = { by = "css", value = "#mdlRemoteForm" }
 buoc_hien      = { by = "css", value = "li.active a" }
 nut_buoc_sau   = { by = "role", role = "button", name = "Bước sau", exact = false }
@@ -161,3 +170,106 @@ nut_luu_du_thao = { by = "css", value = "#btnSavePdf" }
 nut_dong_qr    = { by = "role", role = "button", name = "Đóng" }
 hop_khong      = { by = "role", role = "button", name = "Không", exact = false }
 qr_da_co       = "Mã QR của Giấy chứng nhận đã tồn tại"   # chữ trong CẢNH BÁO TẠO MỚI NỘI DUNG QR (10/11/2026)   # tên truy cập có ký tự biểu tượng phía trước nên không dùng role
+
+# ===== Các luồng mới (config/luong): Chung cư, Đất nông nghiệp. =====
+# Chữ trên nút và thông báo chép từ 2 video người dùng quay 17/11/2026. Ô nhập, hộp thoại, nút lấy từ DOM thật ngày
+# 27/11/2026 (tài khoản ndanh.tnmt, cửa sổ dieu_khien.js chặn mọi lệnh ghi, chỉ mở hộp rồi Đóng) trên hồ sơ đất nông nghiệp
+# 1204912026002268 (phiếu chuyển 50) và hồ sơ chung cư 1210312026003374 (Nhập đăng ký). "Nhập đăng ký" và "Cập nhật thành
+# phần hồ sơ" mở trong cùng hộp #mdlRemoteForm như wizard chuyển quyền nên dùng lại locator [chuyen_quyen].
+# Id có đuôi GUID đổi theo mỗi lần mở nên bắt theo phần đầu id (^=).
+[luong]
+select2_dang_tim = { by = "css", value = ".select2-results__option.loading-results" }   # dòng "Đang tìm kiếm…" của thư viện select2
+dong_bang      = { by = "css", value = "tbody tr" }
+o_cot_2        = { by = "css", value = "td:nth-child(2)" }   # bảng rỗng chỉ có một ô "Không có …"
+nut_cap_nhat   = { by = "css", value = "a.btn:text-is(\"Cập nhật\"), button:text-is(\"Cập nhật\")" }
+nut_chinh_sua  = { by = "css", value = "a.btn:text-is(\"Chỉnh sửa\"), button:text-is(\"Chỉnh sửa\")" }
+nut_sua        = { by = "css", value = "a.btn:text-is(\"Sửa\"), button:text-is(\"Sửa\")" }
+
+# Dòng tác vụ trong hộp Quy trình xử lý: mỗi link "Xử lý tác vụ" có mã tác vụ cố định
+lk_nhap_dang_ky = { by = "css", value = "#modalQuyTrinhXuLy a.btnXuLyTacVu[data-actioncode=NhapDangKy]" }
+lk_thanh_phan  = { by = "css", value = "#modalQuyTrinhXuLy a.btnXuLyTacVu[data-actioncode=CapNhatThanhPhanHoSo]" }
+lk_chuyen_quyen = { by = "css", value = "#modalQuyTrinhXuLy a.btnXuLyTacVu[data-actioncode=ChuyenQuyenTronGiay]" }
+lk_phieu_chuyen = { by = "css", value = "#modalQuyTrinhXuLy a.btnXuLyTacVu[data-actioncode=LapPhieuChuyenThueDienTu]" }
+
+# Chung cư — Nhập đăng ký → Tài sản → Thêm → Căn hộ (hộp "THÔNG TIN CĂN HỘ")
+modal_can_ho   = { by = "css", value = "[id^=mdlChiTietTaiSan]:has([name=soHieuCanHo])" }
+can_ho_toa     = { by = "css", value = "select[name=nhaChungCuId] ~ .select2 .select2-selection" }   # "Thuộc chung cư", tìm qua máy chủ
+can_ho_ten     = { by = "css", value = "[name=tenCanHo]" }
+can_ho_so_hieu = { by = "css", value = "[name=soHieuCanHo]" }
+can_ho_dt_san  = { by = "css", value = "[name=dienTichSan]" }
+can_ho_dt_su_dung = { by = "css", value = "[name=dienTichSuDung]" }
+can_ho_in_theo_ten = { by = "css", value = "#chkInTheoTenCanHo" }
+nut_luu_can_ho = { by = "css", value = "[id^=btnSaveCanHo]" }
+nut_hoan_tat_dk = { by = "css", value = "#btnLuuDangKyThongTinDangKyx" }   # nút "Hoàn tất" của Nhập đăng ký
+tb_luu_dang_ky = { by = "text", text = "Cập nhật đơn đăng ký thành công", exact = false }
+tb_hoan_tat_dang_ky = { by = "text", text = "Lưu đơn đăng ký thành công", exact = false }
+
+# Đất nông nghiệp — Cập nhật thành phần hồ sơ, wizard Chuyển quyền trọn giấy
+nut_cap_nhat_thanh_phan = { by = "css", value = "#btnLuuThanhPhanHoSo" }
+tb_thanh_phan  = { by = "text", text = "Cập nhật thành phần hồ sơ thành công", exact = false }
+nut_tim_chu    = { by = "css", value = "#btnChonChuSuDung" }   # nút "Tìm" (video); "Thêm → Tổ chức" mở hộp TẠO tổ chức mới
+modal_to_chuc  = { by = "css", value = ".modal:has(#txtTraCuuToChuc)" }   # hộp "Tra cứu tổ chức"
+tc_o_tim       = { by = "css", value = "#txtTraCuuToChuc" }
+tc_nut_tim     = { by = "css", value = "#btnTraCuuToChuc" }
+tc_bang        = { by = "css", value = "#tblTraCuuToChuc" }
+tc_cot_ten     = 1        # bảng kết quả: #, Tên tổ chức, Mã số thuế, Số giấy tờ, Mã số định danh, Địa chỉ (đếm từ 0)
+tc_cot_so_giay_to = 3
+nut_chon_to_chuc = { by = "css", value = "#btnLuuChonToChuc" }
+kieu_chuyen_quyen = { by = "css", value = "#ddlLoaiChuyenQuyen ~ .select2 .select2-selection" }
+in_xac_nhan    = { by = "css", value = "#chkInXacNhan" }
+in_thu_hoi     = { by = "css", value = "#chkInXacNhanThuHoi" }
+nut_hoan_tat_bd = { by = "css", value = "#btnHoanTatBienDong" }
+
+# Lập phiếu chuyển thuế → Xử lý phiếu chuyển (dùng chung hai luồng)
+bang_gcn_pc    = { by = "css", value = "#mdlRemoteForm table[id^=tblGiayChungNhan]" }   # GCN phải được chọn trước khi Lập
+o_chon_gcn_pc  = { by = "css", value = "td.select-checkbox" }
+nut_lap_pc     = { by = "css", value = "#btnLapPhieuChuyenThue" }
+modal_pc       = { by = "css", value = "[id^=mdlChiTietPhieuChuyenThue]" }
+tab_pc_chung   = { by = "css", value = "a[href^='#tbThongTinChung']" }
+tab_pc_chu     = { by = "css", value = "a[href^='#tbChuSuDung']" }
+tab_pc_thua    = { by = "css", value = "a[href^='#tbThuaDat']" }
+tab_pc_nha     = { by = "css", value = "a[href^='#tbNha']" }
+pc_so_phieu    = { by = "css", value = "[name=soPhieuChuyen]" }
+pc_ma_ho_so    = { by = "css", value = "[name=maHoSo]" }
+pc_ma_vach     = { by = "css", value = "[name=maVachGCN]" }
+pc_loai_ho_so  = { by = "css", value = "select[name=loaiBienDong] ~ .select2 .select2-selection" }   # nhãn "Loại hồ sơ"
+pc_loai_de_nghi = { by = "css", value = "select[name=loaiHoSo] ~ .select2 .select2-selection" }    # nhãn "Loại đề nghị*"
+pc_ho_so_phap_ly = { by = "css", value = "textarea[name=hoSoPhapLy]" }
+pc_so_gcn      = { by = "css", value = "[name=soVaoSoGCN]" }   # nhãn "Số giấy chứng nhận"
+nut_cap_nhat_pc = { by = "css", value = "#btnCapNhatPhieuChuyen" }
+tb_phieu_chuyen = { by = "text", text = "Cập nhật phiếu chuyển thành công", exact = false }
+khung_nguoi_mua = { by = "css", value = "#frmNguoiMua" }
+khung_nguoi_ban = { by = "css", value = "#frmNguoiBan" }
+nut_them_nguoi_ban = { by = "css", value = "[id^=btnThemNguoiBan]" }
+modal_nguoi_mua = { by = "css", value = "[id^=mdlChiTietChuSuDung]:has(#btnCapNhatChuSuDung)" }   # người mua và người bán dùng chung hộp
+modal_nguoi_ban = { by = "css", value = "[id^=mdlChiTietChuSuDung]:has(#btnCapNhatChuSuDung)" }
+ng_ho_ten      = { by = "css", value = "[name=hoTen]" }
+ng_loai_giay_to = { by = "css", value = "select[name=loaiGiayTo] ~ .select2 .select2-selection" }
+ng_so_giay_to  = { by = "css", value = "[name=soGiayTo]" }
+ng_ma_so_thue  = { by = "css", value = "[name=maSoThue]" }
+ng_dia_chi     = { by = "css", value = "[name=diaChi]" }
+tb_nguoi_mua   = { by = "text", text = "Cập nhật chủ sử dụng/người mua thành công", exact = false }
+tb_nguoi_ban   = { by = "text", text = "Cập nhật người bán thành công", exact = false }
+khung_thua     = { by = "css", value = "#frmPhieuChuyenThueThuaDat" }
+khung_mdsd     = { by = "css", value = "#frmPhieuChuyenThueThuaMucDich" }
+khung_vi_tri   = { by = "css", value = "#frmPhieuChuyenThueViTri" }
+modal_thua     = { by = "css", value = "[id^=mdlChiTietThuaDat]" }
+modal_mdsd     = { by = "css", value = "[id^=mdlChiTietMucDich]" }
+modal_vi_tri   = { by = "css", value = "[id^=mdlChiTietViTri]" }
+mdsd_duong     = { by = "css", value = "select[name=maDuong] ~ .select2 .select2-selection" }
+mdsd_doan_duong = { by = "css", value = "select[name=maDoanDuong] ~ .select2 .select2-selection" }
+vt_vi_tri      = { by = "css", value = "select[name=viTriHienTai] ~ .select2 .select2-selection" }
+vt_gia_dat     = { by = "css", value = "[name=giaDatTheoBangGia]" }
+vt_he_so       = { by = "css", value = "[name=heSoDieuChinh]" }
+tb_thua_dat    = { by = "text", text = "Cập nhật thửa đất thành công", exact = false }
+tb_mdsd        = { by = "text", text = "Cập nhật mục đích sử dụng thành công", exact = false }
+tb_vi_tri      = { by = "text", text = "Cập nhật vị trí thành công", exact = false }
+khung_nha      = { by = "css", value = "#frmPhieuChuyenThueNha" }
+modal_nha      = { by = "css", value = "[id^=mdlChiTietNha]" }
+nha_cap        = { by = "css", value = "select[name=capNha] ~ .select2 .select2-selection" }
+nha_loai       = { by = "css", value = "select[name=loaiNha] ~ .select2 .select2-selection" }   # danh sách đổi theo Cấp nhà
+nha_nam_hoan_cong = { by = "css", value = "[name=namHoanCong]" }
+nha_dt_xay_dung = { by = "css", value = "[name=dienTichXayDung]" }
+nha_dt_san     = { by = "css", value = "[name=dienTichSan]" }
+nha_dt_rieng   = { by = "css", value = "[name=dienTichSoHuuRieng]" }
+tb_nha         = { by = "text", text = "Cập nhật nhà thành công", exact = false }

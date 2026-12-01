@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tiếp nhận hồ sơ — MPLIS giả</title>
+<link rel="stylesheet" href="/dc/__gia__/mplis_gia.css">
+</head>
+<body data-trang="tiep_nhan">
+<div id="gia-phu" style="display:block"><div class="blockMsg">Đang xử lý dữ liệu...</div></div>
+<div id="toast-container"></div>
+
+<h3>Tiếp nhận hồ sơ</h3>
+<form id="frmTiepNhan" onsubmit="return false">
+  <label>Phường/Xã*</label>
+  <select name="xaId" class="s2" data-tai="1" data-placeholder="Chọn phường/xã">
+    <option value=""></option>
+    <option value="12031">Phường Mỹ Hào (phường Bần Yên Nhân - thị xã Mỹ Hào cũ)</option>
+    <option value="12034">Xã Cẩm Xá (thị xã Mỹ Hào cũ)</option>
+    <option value="12160">Xã Mễ Sở (huyện Văn Giang cũ)</option>
+    <option value="12161">Xã Văn Giang (huyện Văn Giang cũ)</option>
+  </select>
+  <label>Quy trình/Thủ tục*</label>
+  <select name="quytrinh" class="s2" data-tai="1" data-placeholder="Chọn quy trình">
+    <option value=""></option>
+    <option value="QD_1_012787_1">1.012787_Đăng ký, cấp Giấy chứng nhận quyền sử dụng đất, quyền sở hữu tài sản gắn liền với đất_Áp dụng trường hợp cấp đơn lẻ dưới 30 hồ sơ</option>
+    <option value="QD_1_012787_2">1.012787_Đăng ký, cấp Giấy chứng nhận quyền sử dụng đất, quyền sở hữu tài sản gắn liền với đất_Áp dụng trường hợp chủ đầu tư nộp (từ 30 hồ sở trở lên)</option>
+    <option value="QD_1_012765_1">1.012765_Đăng ký biến động quyền sử dụng đất, quyền sở hữu tài sản gắn liền với đất_đối với thủ tục chuyển đổi, chuyển nhượng, thừa kế, tặng cho</option>
+    <option value="QD_1_012765_2">1.012765_Đăng ký biến động quyền sử dụng đất, quyền sở hữu tài sản gắn liền với đất_đối với thủ tục cho thuê, cho thuê lại, góp vốn</option>
+  </select>
+
+  <label>Thửa đất</label>
+  <button type="button" class="btn" id="btnOpenFormSearchThuaDat" data-lam="moTimThua">Tìm thửa đất</button>
+  <table id="tblThuaDaChon"><thead><tr><th>Số thửa</th><th>Số tờ</th><th>Địa chỉ</th></tr></thead>
+    <tbody><tr><td colspan="3" class="dataTables_empty">Chưa chọn thửa</td></tr></tbody></table>
+  <label>Địa chỉ tài sản</label><input name="diaChiTaiSan" size="60">
+
+  <label>Người nộp hồ sơ*</label><input id="hoTenNguoiNopHoSo" name="hoTenNguoiNopHoSo">
+  <button type="button" class="btn" id="openModalSearchNguoiNopDon" data-lam="khongMoPhong">Tìm</button>
+  <label>Giấy tờ</label><input name="giayChungMinh">
+  <label>Địa chỉ</label><input name="diachi">
+
+  <p><button type="button" class="btn" id="btnSaveDKHoSo" data-lam="luuHoSo">Lưu hồ sơ</button></p>
+</form>
+
+<div class="modal" id="modalSearchThuaDat">
+  <h4>Tìm thửa đất</h4>
+  <label>Số thửa</label><input name="soThuTuThua">
+  <label>Số tờ</label><input name="soHieuToBanDo">
+  <button type="button" class="btn" id="btnTraCuuThuaDat" data-lam="traThua">Tìm kiếm</button>
+  <table id="tblTraCuuThuaDat" class="dt-mot"><thead><tr><th></th><th>Số thửa</th><th>Số tờ</th><th>Diện tích</th><th>Địa chỉ</th></tr></thead>
+    <tbody><tr><td colspan="5" class="dataTables_empty">Không tìm thấy dữ liệu</td></tr></tbody></table>
+  <button type="button" class="btn" id="btnLuuChonThuaDat" data-lam="chonThua">Chọn</button>
+</div>
+
+<div class="modal" id="mdlDanhSachGiayChungNhan">
+  <h4>Chọn giấy chứng nhận thực hiện biến động</h4>
+  <table><thead><tr><th></th><th>Số phát hành</th><th>Số vào sổ</th><th>Chủ sử dụng</th></tr></thead><tbody></tbody></table>
+  <button type="button" class="btn" id="btnCapNhatThanhPhanHoSo" data-lam="chonGcn">Chọn</button>
+</div>
+
+<script src="/dc/__gia__/mplis_gia.js"></script>
+</body>
+</html>

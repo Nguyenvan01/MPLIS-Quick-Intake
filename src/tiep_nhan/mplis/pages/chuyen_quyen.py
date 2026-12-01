@@ -24,7 +24,7 @@ class ChuyenQuyenPage(TiepNhanPage):
         return self._hien("wizard")
 
     def _muc(self, ten: str) -> None:
-        muc = self._hien("menu_muc").filter(has_text=re.compile(rf"^\s*{ten}\s*$"))
+        muc = self._hien("menu_muc").filter(has_text=re.compile(rf"^\s*{re.escape(ten)}\s*$"))
         expect(muc).to_have_count(1)
         muc.click()
         self._cho()
@@ -49,15 +49,21 @@ class ChuyenQuyenPage(TiepNhanPage):
         return self._el(ten, scope).filter(visible=True).first
 
     # ----- Bước 1 -----
-    def _mo(self) -> None:
+    def _mo_tac_vu(self, ten: str) -> None:
+        """Mở hồ sơ → Xử lý hồ sơ → bấm "Xử lý tác vụ" ở dòng có Công việc đúng bằng `ten`
+        (bảng có cả "Chuyển quyền trọn giấy" lẫn "Chuyển quyền trọn giấy có thế chấp" nên không khớp theo chữ chứa)."""
         self._ve_ho_so()
         self._el("nut_xu_ly").click()
         q = self._el("modal_quy_trinh")
         expect(q).to_be_visible()
         self._cho()
-        tac_vu = self._el("dong_tac_vu", q).filter(has_text="Chuyển quyền trọn giấy")
+        tac_vu = self._el("dong_tac_vu", q).filter(has=self._el("o_cong_viec").filter(has_text=re.compile(rf"^\s*{re.escape(ten)}\s*$")))
         expect(tac_vu).to_have_count(1)
         self._el("lk_xu_ly", tac_vu).click()
+        self._cho()
+
+    def _mo(self, ten: str | None = None) -> None:
+        self._mo_tac_vu(ten or self.L.data[self.P]["tac_vu_chuyen_quyen"])
         expect(self._wiz()).to_be_visible()
         self._cho()
 
@@ -69,7 +75,7 @@ class ChuyenQuyenPage(TiepNhanPage):
             self._el("nut_xu_ly").click()
             expect(q).to_be_visible()
         self._cho()
-        tac_vu = self._el("dong_tac_vu", q).filter(has_text="Dự thảo giấy chứng nhận")
+        tac_vu = self._el("dong_tac_vu", q).filter(has_text=self.L.data[self.P]["tac_vu_du_thao"])
         expect(tac_vu).to_have_count(1)
         self._el("lk_xu_ly", tac_vu).click()
         dong = self._el("dong_gcn_du_thao", self._wiz())
@@ -179,7 +185,7 @@ class ChuyenQuyenPage(TiepNhanPage):
             raise RuntimeError(f"Không chọn được loại giấy tờ '{ten}' trên MPLIS")
 
     def _dong_y_neu_trung_giay_to(self) -> None:
-        hop = self._hien("hop").filter(has_text="Giấy tờ tùy thân đã tồn tại")
+        hop = self._hien("hop").filter(has_text=self.L.data[self.P]["chu_giay_to_ton_tai"])
         try:
             hop.wait_for(timeout=4000)
         except PwTimeout:
@@ -280,7 +286,7 @@ class ChuyenQuyenPage(TiepNhanPage):
         if _chuan(sp.input_value()) != _chuan(so):  # video từng lệch số ở ô gợi ý
             raise RuntimeError(f"Ô số phát hành bị đổi thành {sp.input_value()}")
 
-    def _them_gcn(self, d: DongPhieu) -> None:
+    def _them_gcn(self, d: DongPhieu, mo_ta: str | None = None) -> None:
         if not d.thua.ma_phat_hanh:
             raise ValueError("Thiếu số phát hành GCN mới")
         w = self._wiz()
@@ -302,11 +308,15 @@ class ChuyenQuyenPage(TiepNhanPage):
         expect(self._el("neo_chua_tick", m).filter(visible=True)).to_have_count(0)
         while True:
             self._el("nut_luu_gcn", m).click()
+            # hộp trùng số có lúc hiện sau "Đang xử lý": chờ tới khi có hộp thông báo hoặc hộp GCN đóng
+            # (còn đúng một phần tử = chỉ còn hộp GCN đang mở, chưa có trả lời)
+            expect(self._hien("hop").or_(self._hien("modal_gcn"))).not_to_have_count(1)
             self._cho()
             trung = self._hien("hop").filter(has_text=self.L.data[self.P]["so_ph_trung"])
+
             if not trung.count():
                 break
-            moi = self.hoi_so_moi(f"tờ {d.thua.so_to}, thửa {d.thua.so_thua}", so) if self.hoi_so_moi else None
+            moi = self.hoi_so_moi(mo_ta or f"tờ {d.thua.so_to}, thửa {d.thua.so_thua}", so) if self.hoi_so_moi else None
             if not moi:
                 raise SoPhatHanhTrung(so)
             self._el("hop_dong_y", trung).click()

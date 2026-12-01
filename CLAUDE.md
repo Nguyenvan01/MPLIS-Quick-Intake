@@ -14,6 +14,7 @@ MPLIS (hye.mplis.gov.vn) rồi chuyển quyền qua wizard (`docs/luong-thao-tac
 ```
 uv sync --all-groups                 # cài
 uv run pytest -q                     # test (không cần mạng, không mở trình duyệt)
+uv run pytest -q -m e2e              # test e2e: Chromium headless trên MPLIS giả (tests/e2e), không ra mạng
 uv run tiep-nhan kiem-tra tests/data/phieu_mau_an_danh.xlsx
 uv run tiep-nhan locator-todo        # còn locator nào chưa lấy
 uv run tiep-nhan kiem-locator --section tiep_nhan     # mở Chromium thật

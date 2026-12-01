@@ -49,11 +49,17 @@ def test_than_ngan_chan_thua(hs):
 
 
 @pytest.mark.parametrize("kq", [
-    {"value": {"coNganChan": True}},
-    {"value": {"coNganChan": False}, "coTheChap": True, "theChapMessage": "đang thế chấp"},
-    {"value": {"coNganChan": False}, "listThuaDangThuLy": [{"x": 1}]},
+    {"success": True, "value": {"coNganChan": True}},
+    {"success": True, "value": {"coNganChan": False}, "coTheChap": True, "theChapMessage": "đang thế chấp"},
+    {"success": True, "value": {"coNganChan": False}, "listThuaDangThuLy": [{"x": 1}]},
     {"success": True, "value": {"coNganChan": False}, "coGhiNoNghiaVuTaiChinh": True},
     {"success": False, "message": "lỗi"},
+    # phản hồi khác khuôn: không coi là không ngăn chặn
+    {"value": {"coNganChan": False}},
+    {"success": "true", "value": {"coNganChan": False}},
+    {"success": True},
+    {"success": True, "value": None},
+    {"success": True, "value": [{"coNganChan": True}]},
 ])
 def test_ngan_chan_thi_dung(kq):
     with pytest.raises(RuntimeError):
@@ -61,7 +67,7 @@ def test_ngan_chan_thi_dung(kq):
 
 
 def test_khong_ngan_chan_thi_qua():
-    kiem_ngan_chan({"value": {"coNganChan": False}, "coTheChap": False, "listThuaDangThuLy": []}, "chọn thửa")
+    kiem_ngan_chan({"success": True, "value": {"coNganChan": False}, "coTheChap": False, "listThuaDangThuLy": []}, "chọn thửa")
 
 
 def test_doc_ket_qua_luu():
@@ -112,6 +118,16 @@ def test_chon_tai_khoan():
     assert chon_tai_khoan(ds, "Mừng") == "ltmung.nnmt"
     with pytest.raises(RuntimeError):
         chon_tai_khoan(ds, "Không Ai")
+
+
+def test_chon_tai_khoan_doi_ten_tron_tu():
+    ds = {"ltoanh": "Lê Thị Oanh", "ndanh.tnmt": "Nguyễn Đức Anh"}
+    assert chon_tai_khoan(ds, "Anh") == "ndanh.tnmt"  # "Oanh" không khớp "Anh"
+    assert chon_tai_khoan(ds, "Lê Thị Oanh") == "ltoanh"
+    assert chon_tai_khoan(ds, " ndanh.tnmt ") == "ndanh.tnmt"
+    with pytest.raises(RuntimeError):
+        chon_tai_khoan(ds, "nh")
+
 
 
 def test_than_chuyen():

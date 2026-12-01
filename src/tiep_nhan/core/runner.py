@@ -96,13 +96,15 @@ class Runner:
         """Đối chiếu thửa và diện tích trên MPLIS cho cả lô trước khi tạo hồ sơ nào; sai thì báo Lỗi, không tạo."""
         bo_qua: set[str] = set()
         for hs in self.ho_so:
+            if self.should_stop():
+                break
             if self.store.get(hs.key).trang_thai not in (TrangThai.CHO, TrangThai.LOI):
                 continue
             try:
                 van_de = self.port.kiem_thua(hs)
             except Exception as e:  # noqa: BLE001 — không quét được thì vẫn chạy như cũ, bước điền form tự kiểm diện tích
                 logger.warning(f"Không quét được thửa trên MPLIS: {type(e).__name__}: {str(e)[:150]}")
-                return
+                break  # dừng quét nhưng vẫn bỏ các hồ sơ đã thấy lệch thửa
             if van_de:
                 self.store.mark(hs.key, TrangThai.LOI, van_de)
                 self.emit(hs.key, "Lỗi", van_de, "")
@@ -118,6 +120,8 @@ class Runner:
         da_cap = self._so_da_cap([self.ho_so[i].dau.thua.ma_phat_hanh for i in chua_tao])
         bo_qua: set[str] = set()
         for i in chua_tao:
+            if self.should_stop():
+                break
             hs = self.ho_so[i]
             so = hs.dau.thua.ma_phat_hanh
             trung = so in da_cap
@@ -130,7 +134,9 @@ class Runner:
                     bo_qua.add(hs.key)
                     break
                 so = chuan_ma_phat_hanh(moi)
-                trung = so in self._so_da_cap([so])
+                # số đã định cho hồ sơ khác trong lô cũng coi là trùng: không thì hồ sơ sau vỡ ở wizard sau khi đã Lưu
+                khac = {chuan_ma_phat_hanh(h.dau.thua.ma_phat_hanh) for j, h in enumerate(self.ho_so) if j != i}
+                trung = so in khac or so in self._so_da_cap([so])
             if not trung and so != hs.dau.thua.ma_phat_hanh:
                 self.ho_so[i] = _doi_so_phat_hanh(hs, so)
         self.ho_so = [hs for hs in self.ho_so if hs.key not in bo_qua]  # đã báo Cần kiểm tra, không báo thêm "Bỏ qua"
@@ -201,18 +207,26 @@ class Runner:
             # 3. Lưu → xác nhận
             self.store.mark(hs.key, TrangThai.DANG_TAO, "Đã bấm Lưu, chưa xác nhận")
             ma = self.port.luu()
+            if not ma:  # giữ DANG_TAO: lần sau buộc tra trùng trước, không tạo lại
+                raise RuntimeError("MPLIS không trả mã hồ sơ sau khi Lưu: kiểm tra trên MPLIS trước khi chạy lại")
             self.store.mark(hs.key, TrangThai.DA_LUU, "Đã lưu, chưa chọn GCN", ma, duong_dan=self.port.dia_chi_ho_so())
             self._sau_luu(hs, ma, "Đã tạo và tra cứu lại khớp")
             self.port.trace_stop(hs.key, keep=False)
         except Exception as e:  # noqa: BLE001 — một hồ sơ lỗi không làm dừng cả lô
-            trace = self.port.trace_stop(hs.key, keep=True)
+            try:
+                trace = self.port.trace_stop(hs.key, keep=True)
+            except Exception:  # noqa: BLE001 — Chromium đã đóng: vẫn ghi lỗi và chạy tiếp lô
+                trace = None
             dong = str(e).splitlines()[0][:200] if str(e) else ""
             # RuntimeError là lý do tool/MPLIS viết sẵn bằng tiếng Việt: không kèm tên lớp; lỗi khác giữ tên để dễ tra
             msg = che_so_trong_chu(dong if isinstance(e, RuntimeError) and dong else f"{type(e).__name__}: {dong}")
-            if not self.opts.dry_run and self.store.get(hs.key).trang_thai not in (TrangThai.DANG_TAO, TrangThai.CAN_KIEM_TRA, *MOC_SAU_LUU):
+            # chỉ ghi Lỗi khi chưa bấm Lưu: không đè DANG_TAO, mốc sau Lưu hay trạng thái đã xong
+            if not self.opts.dry_run and self.store.get(hs.key).trang_thai in (TrangThai.CHO, TrangThai.LOI):
                 self.store.mark(hs.key, TrangThai.LOI, msg)
             logger.exception(f"{hs.key}: lỗi (trace: {trace})")  # không ghi họ tên ra log
-            self.emit(hs.key, "Lỗi", f"{msg}" + (f" · trace: {trace}" if trace else ""), "")
+            bg = self.store.get(hs.key)  # đã Lưu thì báo kèm mã để file kết quả không mất mã hồ sơ trên MPLIS
+            nhan = "Cần kiểm tra" if bg.trang_thai is TrangThai.CAN_KIEM_TRA else "Lỗi"
+            self.emit(hs.key, nhan, f"{msg}" + (f" · trace: {trace}" if trace else ""), bg.ma_ho_so)
             try:
                 self.port.ve_trang_dau()
             except Exception:  # noqa: BLE001

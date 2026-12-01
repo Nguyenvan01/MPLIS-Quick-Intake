@@ -43,7 +43,17 @@ def test_tiep_nhan_khong_con_todo():
     assert not [p for p in L.con_todo() if p.startswith(("tiep_nhan.", "tra_cuu.", "chuyen_quyen."))]
 
 
+def test_co_cac_chu_loc_hop_thong_bao():
+    """Chữ lọc hộp thông báo đọc từ locators.toml (không viết cứng trong .py)."""
+    d = Locators.doc(CONFIG / "locators.toml").data
+    for muc, khoa in [("tiep_nhan", "chu_cap_nhat_dia_chi"), ("tiep_nhan", "chu_xac_nhan_luu"), ("tiep_nhan", "chu_gan_gcn_xong"),
+                      ("chuyen_quyen", "tac_vu_chuyen_quyen"), ("chuyen_quyen", "tac_vu_du_thao"),
+                      ("chuyen_quyen", "chu_giay_to_ton_tai")]:
+        assert isinstance(d[muc][khoa], str) and d[muc][khoa].strip(), (muc, khoa)
+
+
 def test_moi_locator_co_du_khoa_theo_kieu():
+
     can = {"role": "role", "label": "text", "placeholder": "text", "text": "text", "test_id": "id", "css": "value"}
 
     def duyet(node):
@@ -54,3 +64,12 @@ def test_moi_locator_co_du_khoa_theo_kieu():
                 duyet(v)
 
     duyet(tomllib.loads((Path(__file__).parents[1] / "config" / "locators.toml").read_text(encoding="utf-8")))
+
+
+def test_ban_nguoi_dung_thieu_khoa_moi_van_dung_ban_mac_dinh(tmp_path):
+    """Bản locators.toml cũ trong %APPDATA% (thiếu khoá thêm sau) không làm KeyError: khoá thiếu lấy từ bản mặc định."""
+    rieng = tmp_path / "locators.toml"
+    rieng.write_text('[tiep_nhan]\nnut_luu = { by = "css", value = "#rieng" }\n', encoding="utf-8")
+    L = Locators.doc(CONFIG / "locators.toml", rieng)
+    assert L.spec("tiep_nhan.nut_luu")["value"] == "#rieng"
+    assert L.data["tiep_nhan"]["chu_xac_nhan_luu"] and L.section("luong")
