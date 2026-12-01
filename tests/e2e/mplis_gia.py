@@ -25,8 +25,8 @@ _THUA_NN = {"soHieuToBanDo": 57, "dienTich": 696, "diaChi": "Thửa 1075, tờ 5
             "chuSuDung": ["Lê Văn Bán", "Phạm Thị Bán"], "cccdChu": [CHONG, VO], "mucDich": "CLN",
             "gcn": [{"soPhatHanh": "BC 000009", "soVaoSo": "CH 00009", "chu": "Lê Văn Bán"},   # MPLIS tích sẵn GCN đầu
                     {"soPhatHanh": "BC 000001", "soVaoSo": "CH 00001", "chu": "Lê Văn Bán"}]}
-THUA = {(1075, 57): dict(_THUA_NN, soThuTuThua=1075),
-        (1076, 57): dict(_THUA_NN, soThuTuThua=1076, gcn=[{"soPhatHanh": "BC 000002", "soVaoSo": "CH 00002", "chu": "Lê Văn Bán"}])}
+THUA = {(1075, 57): dict(_THUA_NN, soThuTuThua=1075, thuaDatId=901075),  # thuaDatId như bản ghi thật
+        (1076, 57): dict(_THUA_NN, soThuTuThua=1076, thuaDatId=901076, gcn=[{"soPhatHanh": "BC 000002", "soVaoSo": "CH 00002", "chu": "Lê Văn Bán"}])}
 THUA_CC = {"soThuTuThua": 999, "soHieuToBanDo": 99, "dienTich": 1200, "mucDich": "ODT"}  # thửa có sẵn ở phiếu chuyển chung cư
 
 # Tra cứu tổ chức: một tên gần giống, một dòng khác số giấy tờ, rồi nhiều dòng giống hệt (video: 66 dòng) → tool lấy dòng đầu.
@@ -133,9 +133,19 @@ class MplisGia:
         ten = duong_dan.rsplit("/", 1)[-1]
         if ten == "TiepNhanHoSo":
             return self._tao_ho_so(than)
-        if ten == "AdvancedSearchThuaDat":
-            t = THUA.get((_so(than.get("soThuTuThua")), _so(than.get("soHieuToBanDo"))))
-            return {"success": True, "data": [t] if t else []}
+        if ten in ("AdvancedSearchThuaDat", "AdvancedSearchGiayChungNhan"):  # trang gửi JSON; API (_goi_form) gửi model[...]
+            t = THUA.get((_so(than.get("soThuTuThua") or than.get("model[soThuTuThua]")),
+                          _so(than.get("soHieuToBanDo") or than.get("model[soHieuToBanDo]"))))
+            if ten == "AdvancedSearchThuaDat":
+                return {"success": True, "data": [t] if t else []}
+            # MPLIS thật (01/12/2026): hoTenChu và ChuSoHuu của kết quả tra GCN luôn trống; GCN đầu là GCN hiện hành
+            ds = [dict(g, isLastest=i == 0, hoTenChu=None, ChuSoHuu=None) for i, g in enumerate(t["gcn"])] if t else []
+            return {"data": ds, "recordsTotal": len(ds), "recordsFiltered": len(ds)}
+        if ten == "KiemTraNganChanThua":  # chủ GCN chỉ có ở đây: người đại diện (MPLIS tự điền làm người nộp)
+            vao = (than.get("kiemTraNganChanThuaInputs") or [{}])[0]
+            t = THUA.get((_so(vao.get("soThua")), _so(vao.get("soTo"))))
+            return {"success": True, "value": {"coNganChan": False, "ListVanBanNganChan": [], "Detail": []},
+                    "thongTinNguoiDaiDien": {"hoTen": t["chuSuDung"][0]} if t else None, "listThuaDangThuLy": []}
         if ten == "AdvancedSearchHoSoTiepNhan":  # hồ sơ giả tạo ra đều chưa trả kết quả; lọc theo quy trình hoặc thửa
             qt, k = than.get("model[quytrinh]"), (_so(than.get("model[soThua]")), _so(than.get("model[soTo]")))
             ds = [{"Id": h["Id"], "soBienNhan": h["soBienNhan"], "MaQuyTrinh": h["MaQuyTrinh"], "StateName": "ThuLyHoSo", "daTra": False,

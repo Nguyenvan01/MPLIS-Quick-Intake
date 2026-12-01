@@ -307,3 +307,17 @@ def test_doc_cho_goi_lai_khi_429_hoac_faulted():
     assert m._doc_cho(lambda: {"success": False, "Error": "Không có quyền"}) == {"success": False, "Error": "Không có quyền"}
     with pytest.raises(RuntimeError, match="429"):
         m._doc_cho(lambda: {"status": 429}, lan=2)
+
+
+def test_tra_mplis_chung_cu_goi_lai_khi_429():
+    from tiep_nhan.domain.luong import CauHinhLuong
+    from .test_luong import CONFIG, DONG_CC, tao_file  # noqa: F401
+    import tomllib
+    m, _goi = _adapter(False)
+    cfg = CauHinhLuong.tu_dict("chung_cu", tomllib.loads((CONFIG / "luong" / "chung_cu.toml").read_text(encoding="utf-8")))
+    d = type("D", (), {"gia_tri": {"ma_phat_hanh": "TT 00000001"}, "excel_row": 4})()
+    tra = iter([[{"status": 429}], [{"success": True, "isExistSoPhatHanh": True}]])
+    cho = []
+    m.page = type("P", (), {"url": m.settings.mplis_url.rstrip("/") + "/dc/TiepNhanHoSo", "evaluate": lambda _s, *_a: next(tra),
+                            "wait_for_timeout": lambda _s, ms: cho.append(ms)})()
+    assert m.tra_mplis(cfg, d).so_ph_moi_da_cap is True and cho == [5000]

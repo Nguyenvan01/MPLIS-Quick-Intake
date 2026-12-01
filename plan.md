@@ -136,6 +136,7 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
 - [x] 6.10 Chạy thật lần 2 (01/12/2026, bản sau 0.4.0): chung cư dòng 5 (vợ chồng, hồ sơ 1210312026003497) và đất NN dòng 3 (1204912026002363)
   lộ 3 lỗi thời điểm/dữ liệu: hộp người thứ hai bị dựng lại, nội dung Bước 2 hiện trễ, số phiếu chuyển trùng. Đã sửa, tái hiện trong e2e, chạy tiếp
   hai hồ sơ tới "Cập nhật phiếu chuyển" (số phiếu MPLIS cấp 1029, 1030).
+- [x] 6.11 Nút "Kiểm trên MPLIS" (01/12/2026): đối chiếu file với MPLIS chỉ đọc, sửa lệch nhỏ, đánh dấu lệch lớn, ghi `_da_kiem.xlsx`
 - [x] 6.9 Liền kề: người dùng xác nhận 01/12/2026 là luồng cũ (Lô mới → Kết quả); tab Liền kề dẫn sang đó, không có bước riêng
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):

@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..domain.kiem_mplis import TrenMplis
 from ..domain.models import HoSo
 from .port import SoPhatHanhTrung, gia_tri_so_khop
 
@@ -161,6 +162,9 @@ class FakeLuong:
     phieu_san: dict[str, str] = field(default_factory=dict)  # Mã hồ sơ trên phiếu chuyển của hồ sơ chưa trả -> số biên nhận
     loi_tra_phieu: Exception | None = None
     so_lan_tra_phieu: int = 0
+    tren_mplis_san: dict[int, TrenMplis] = field(default_factory=dict)  # dòng Excel -> dữ liệu MPLIS cho "Kiểm trên MPLIS"
+    loi_tra_mplis: dict[int, Exception] = field(default_factory=dict)
+    goi_tra: list[int] = field(default_factory=list)
 
     def cho_dang_nhap(self) -> None: ...
 
@@ -168,6 +172,12 @@ class FakeLuong:
         if self.loi_kiem_so:
             raise self.loi_kiem_so
         return set(ds) & self.so_da_cap_san
+
+    def tra_mplis(self, cfg, d) -> TrenMplis:
+        self.goi_tra.append(d.excel_row)
+        if d.excel_row in self.loi_tra_mplis:
+            raise self.loi_tra_mplis[d.excel_row]
+        return self.tren_mplis_san.get(d.excel_row, TrenMplis())
 
     def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]:
         self.so_lan_tra_phieu += 1

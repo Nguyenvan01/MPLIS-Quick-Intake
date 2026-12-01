@@ -17,13 +17,14 @@ from ..domain.models import HoSo
 from ..infra.config import BROWSER_PROFILE, SHOT_DIR, TRACE_DIR, Settings, doc_luong
 from . import api_ghi as G
 from .locators import Locators
-from .port import KhongDungApi
+from .port import HetPhien, KhongDungApi
 from .pages.chung_cu import ChungCuPage
 from .pages.chuyen_quyen import ChuyenQuyenPage
 from .pages.dat_nong_nghiep import DatNongNghiepPage
 from .pages.luong import LuongPage
 from .pages.tiep_nhan import HET_PHIEN, TiepNhanPage, da_dang_nhap
-from ..domain.chuan_hoa import ten_xa
+from ..domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa, to_int
+from ..domain.kiem_mplis import TrenMplis
 from .pages.tra_cuu import (API_DS_PHIEU, API_TIM_THUA, API_TRA_HO_SO, TraCuuPage, chon_trung, chua_tra, doc_het_trang, doc_ds_phieu, doi_chieu_thua, gia_tri_doc,
                             tham_so_tim_ca_nhan, tham_so_tim_gcn, tham_so_tim_thua, tham_so_tra_ho_so)
 
@@ -31,7 +32,7 @@ from .pages.tra_cuu import (API_DS_PHIEU, API_TIM_THUA, API_TRA_HO_SO, TraCuuPag
 def kiem_phien(kq: dict) -> dict:
     """JS_GOI_FORM/JS_KIEM_SO trả het_phien khi MPLIS chuyển hướng lệnh về trang đăng nhập (trả HTML thay vì JSON)."""
     if kq.get("het_phien"):
-        raise RuntimeError(HET_PHIEN)
+        raise HetPhien(HET_PHIEN)
     return kq
 
 
@@ -268,6 +269,41 @@ class PlaywrightMplis:
             for ma in doc_ds_phieu(self._doc_cho(lambda: self._goi_json(API_DS_PHIEU, {"hoSoTiepNhanId": x["Id"], "getTraCuuBienDong": True}))):
                 kq[ma] = str(x.get("soBienNhan"))
         return kq
+
+    def tra_mplis(self, cfg: CauHinhLuong, d: DongLuong) -> TrenMplis:
+        """Chỉ đọc, cho "Kiểm trên MPLIS". Đất NN: thửa (diện tích), GCN hiện hành (chủ, số phát hành), hồ sơ chưa trả trên thửa.
+        Chung cư: số phát hành cột Z đã cấp chưa."""
+        self._can_api()
+        if "dien_tich" not in cfg.cot:
+            so_moi = chuan_ma_phat_hanh(d.gia_tri.get("ma_phat_hanh"))
+            if not so_moi:
+                return TrenMplis(so_ph_moi_da_cap=False)
+            if not da_dang_nhap(self.page.url, self.settings.mplis_url):
+                self.cho_dang_nhap()
+            url = urljoin(self.settings.mplis_url, API_KIEM_SO)
+            kq = self._doc_cho(lambda: kiem_phien(self.page.evaluate(JS_KIEM_SO, [url, [dict(THAN_KIEM_SO, soPhatHanh=so_moi)]])[0]))
+            if not kq.get("success"):
+                raise RuntimeError(f"MPLIS không trả lời lệnh kiểm tra số phát hành: {kq}")
+            return TrenMplis(so_ph_moi_da_cap=bool(kq.get("isExistSoPhatHanh")))
+        ten_xa_ = str(cfg.hang_so.get("xa", ""))
+        v = self.dm.anh_xa("xa", ten_xa_)
+        if not (v and v.isdigit()):
+            raise ValueError(f"Chưa có mã xã cho {ten_xa_!r} trong danh_muc.toml")
+        xa, to, thua = int(v), str(to_int(d.gia_tri.get("so_to"))), str(to_int(d.gia_tri.get("so_thua")))
+        khop = [r for r in doc_het_trang(lambda s, n: self._goi_form(API_TIM_THUA, tham_so_tim_thua(xa, thua, to, s, n)))
+                if (str(r.get("soThuTuThua")), str(r.get("soHieuToBanDo"))) == (thua, to)]
+        if not khop:
+            return TrenMplis(thua_co=False)
+        gcn = [g for g in doc_het_trang(lambda s, n: self._goi_form(G.API_TIM_GCN, tham_so_tim_gcn(xa, thua, to, s, n))) if g.get("isLastest")]
+        mot = gcn[0] if len(gcn) == 1 else {}
+        # hoTenChu của kết quả tra GCN luôn trống (MPLIS thật 01/12/2026); chủ chỉ có ở lệnh kiểm ngăn chặn thửa: người đại diện,
+        # đúng người MPLIS tự điền làm người nộp khi chọn thửa
+        ngan = self._doc_cho(lambda: self._goi_json(G.API_NGAN_CHAN_THUA, G.than_ngan_chan_thua(khop[0], xa)))
+        dt = khop[0].get("dienTich")
+        return TrenMplis(thua_co=True, dien_tich=None if dt in (None, "") else float(str(dt).replace(",", ".")),
+                         so_gcn_hien_hanh=len(gcn), chu=(ngan.get("thongTinNguoiDaiDien") or {}).get("hoTen"),
+                         so_phat_hanh_gcn=mot.get("soPhatHanh"),
+                         ho_so_mo=tuple(self.ho_so_chua_tra(ten_xa_, to, thua)))
 
     def kiem_thua(self, hs: HoSo) -> str | None:
         self._can_api()

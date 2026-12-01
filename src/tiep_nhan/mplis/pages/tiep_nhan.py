@@ -9,7 +9,7 @@ from playwright.sync_api import Locator, TimeoutError as PwTimeout, expect
 from ...domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa
 from ...domain.models import DongPhieu, HoSo, Nguoi
 from ..api_ghi import DUONG_DAN_HO_SO, khop_duoi_ten
-from ..port import so
+from ..port import HetPhien, so
 from .base import BasePage
 
 HET_PHIEN = "Phiên làm việc MPLIS đã hết, đăng nhập lại rồi chạy tiếp"
@@ -100,7 +100,7 @@ class TiepNhanPage(BasePage):
         """Hết phiên thì MPLIS chuyển về trang đăng nhập: dừng hẳn thay vì chờ locator tới hết giờ."""
         self.page.goto(url)
         if not da_dang_nhap(self.page.url, self.base_url):
-            raise RuntimeError(HET_PHIEN)
+            raise HetPhien(HET_PHIEN)
 
     def _ve_ho_so(self) -> None:
         if not self.url_ho_so:

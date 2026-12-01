@@ -8,12 +8,15 @@ from typing import ContextManager
 from loguru import logger
 from PySide6.QtCore import QThread, Signal
 
+from ..core.batch import LoLuong
+from ..core.kiem_mplis import kiem_lo
 from ..core.luong_runner import LuongRunner
 from ..core.runner import Runner, RunOptions
 from ..core.state import StateStore
 from ..domain.luong import CauHinhLuong, DongLuong
 from ..domain.models import HoSo
-from ..mplis.port import LuongPort, MplisPort
+from ..infra.logging import che_so_trong_chu
+from ..mplis.port import HetPhien, KhongDungApi, LuongPort, MplisPort
 
 
 class Worker(QThread):
@@ -107,3 +110,30 @@ class LuongWorker(QThread):
         except Exception as e:  # noqa: BLE001
             logger.exception("Dừng do lỗi chung")
             self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {e}", "")
+
+
+class KiemWorker(QThread):
+    """"Kiểm trên MPLIS" (chỉ đọc) cho một file của luồng mới, trong QThread."""
+    tien_do = Signal(int, int)  # đã kiểm, tổng số dòng
+    xong = Signal(str, dict)    # đường dẫn file _da_kiem.xlsx, số dòng theo nhóm
+    loi = Signal(str)
+
+    def __init__(self, lo: LoLuong, store: StateStore, tao_port: Callable[[], ContextManager[LuongPort]]):
+        super().__init__()
+        self.lo, self.store, self.tao_port = lo, store, tao_port
+
+    def run(self) -> None:
+        try:
+            with self.tao_port() as m:
+                m.cho_dang_nhap()
+                f, dem = kiem_lo(self.lo, m, self.store, tien_do=self.tien_do.emit)
+            self.xong.emit(str(f), dict(dem))
+        except HetPhien:
+            self.loi.emit("Phiên đăng nhập MPLIS đã hết: đăng nhập lại trong cửa sổ Chromium rồi bấm Kiểm trên MPLIS lại.")
+        except KhongDungApi:
+            self.loi.emit("Đang bật \"Chạy hoàn toàn trên giao diện\" trong Cài đặt: tắt đi để kiểm trên MPLIS.")
+        except PermissionError:
+            self.loi.emit(f"Hãy đóng file {self.lo.file.stem.removesuffix('_da_kiem')}_da_kiem.xlsx trong Excel rồi bấm lại.")
+        except Exception as e:  # noqa: BLE001 — báo trên giao diện, không làm sập app
+            logger.exception("Kiểm trên MPLIS dừng")
+            self.loi.emit(che_so_trong_chu(f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")[:300])
