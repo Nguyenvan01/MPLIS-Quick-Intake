@@ -264,3 +264,58 @@ def test_nguoi_dai_dien_khac_ten_dem_thi_sua_khac_nguoi_thi_can_xem(tmp_path):
     assert sua.sua["ben_chuyen"][1] == f"Hộ ông Lê Văn Bán, CCCD số: {CHONG} và Bà Phạm Văn Bán, CCCD số: {VO}"
     khac = doi_chieu(cfg, d, TrenMplis(**dict(KHOP_NN, chu="Nguyễn Văn Khác")))
     assert khac.trang_thai == "CẦN XEM: người đại diện chủ GCN trên MPLIS (Nguyễn Văn Khác) không có trong cột B" and khac.sua == {}
+
+
+# ----- Điểm nhỏ sau 0.5.0 -----
+def test_mplis_co_nhieu_thua_trung_so_thi_can_xem(tmp_path):
+    cfg, d = _dong(tmp_path, "dat_nong_nghiep")
+    kq = doi_chieu(cfg, d, TrenMplis(**KHOP_NN, so_ban_ghi_thua=2))
+    assert kq.trang_thai == "CẦN XEM: MPLIS có 2 thửa tờ 57 thửa 1075" and kq.sua == {}
+
+
+def test_kiem_lo_dong_dang_tao_khong_hien_ho_so_trong(tmp_path, store):
+    from tiep_nhan.core.kiem_mplis import kiem_lo
+    from tiep_nhan.core.state import TrangThai
+    from tiep_nhan.mplis.fake import FakeLuong
+    from openpyxl import load_workbook
+    lo = _lo_nn(tmp_path, 1)
+    store.mark(lo.dong[0].key, TrangThai.DANG_TAO, "Đã bấm Lưu hồ sơ, chưa có số biên nhận")
+    f2, _dem = kiem_lo(lo, FakeLuong(), store)
+    ws = load_workbook(f2)[lo.cfg.sheet]
+    assert ws.cell(lo.dong[0].excel_row, ws.max_column).value == "Đang dở trên MPLIS (đã bấm Lưu, chưa có số biên nhận)"
+
+
+def test_ghi_chu_o_noi_vao_ghi_chu_cu_va_che_so_giay_to(tmp_path):
+    from openpyxl import load_workbook
+    from openpyxl.comments import Comment
+    from openpyxl.utils import column_index_from_string
+
+    from tiep_nhan.domain.kiem_mplis import KetQuaKiem
+    from tiep_nhan.infra.excel_kiem import ghi_file_kiem
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file(tmp_path, cfg, [DONG_NN])
+    r = cfg.so_dong_tieu_de + 1
+    wb = load_workbook(f)
+    wb[cfg.sheet].cell(r, column_index_from_string(cfg.cot["dien_tich"]["cot"])).comment = Comment("đo lại năm 2020", "cán bộ")
+    wb.save(f)
+    moi_b = DONG_NN["ben_chuyen"].replace("Lê Văn Bán", "Lê Hữu Bán")
+    ghi_file_kiem(f, cfg, [KetQuaKiem(r, "Đã sửa theo MPLIS: diện tích, tên người chuyển",
+                                      {"dien_tich": (696, 700), "ben_chuyen": (DONG_NN["ben_chuyen"], moi_b)})], {})
+    ws = load_workbook(f.with_name(f"{f.stem}_da_kiem.xlsx"))[cfg.sheet]
+    o = ws.cell(r, column_index_from_string(cfg.cot["dien_tich"]["cot"])).comment.text
+    assert o.startswith("đo lại năm 2020") and "Cũ: 696 · theo MPLIS" in o
+    b = ws.cell(r, column_index_from_string(cfg.cot["ben_chuyen"]["cot"])).comment.text
+    assert "Lê Văn Bán" in b and CHONG not in b and VO not in b  # ghi chú không chép nguyên số giấy tờ
+
+
+def test_co_the_ghi_bao_false_khi_file_chi_doc(tmp_path):
+    import os
+    from tiep_nhan.infra.excel_kiem import co_the_ghi
+    f = tmp_path / "a_da_kiem.xlsx"
+    assert co_the_ghi(f)
+    f.write_bytes(b"x")
+    os.chmod(f, 0o444)
+    try:
+        assert not co_the_ghi(f)
+    finally:
+        os.chmod(f, 0o644)

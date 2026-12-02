@@ -8,6 +8,8 @@ from typing import ContextManager
 from loguru import logger
 from PySide6.QtCore import QThread, Signal
 
+from pathlib import Path
+
 from ..core.batch import LoLuong
 from ..core.kiem_mplis import kiem_lo
 from ..core.luong_runner import LuongRunner
@@ -15,6 +17,7 @@ from ..core.runner import Runner, RunOptions
 from ..core.state import StateStore
 from ..domain.luong import CauHinhLuong, DongLuong
 from ..domain.models import HoSo
+from ..infra.excel_kiem import file_kiem
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import HetPhien, KhongDungApi, LuongPort, MplisPort
 
@@ -121,19 +124,27 @@ class KiemWorker(QThread):
     def __init__(self, lo: LoLuong, store: StateStore, tao_port: Callable[[], ContextManager[LuongPort]]):
         super().__init__()
         self.lo, self.store, self.tao_port = lo, store, tao_port
+        self._stop = False
+
+    def stop(self) -> None:
+        self._stop = True
 
     def run(self) -> None:
+        dich = file_kiem(self.lo.file)
         try:
             with self.tao_port() as m:
                 m.cho_dang_nhap()
-                f, dem = kiem_lo(self.lo, m, self.store, tien_do=self.tien_do.emit)
+                f, dem = kiem_lo(self.lo, m, self.store, tien_do=self.tien_do.emit, should_stop=lambda: self._stop)
             self.xong.emit(str(f), dict(dem))
         except HetPhien:
             self.loi.emit("Phiên đăng nhập MPLIS đã hết: đăng nhập lại trong cửa sổ Chromium rồi bấm Kiểm trên MPLIS lại.")
         except KhongDungApi:
             self.loi.emit("Đang bật \"Chạy hoàn toàn trên giao diện\" trong Cài đặt: tắt đi để kiểm trên MPLIS.")
-        except PermissionError:
-            self.loi.emit(f"Hãy đóng file {self.lo.file.stem.removesuffix('_da_kiem')}_da_kiem.xlsx trong Excel rồi bấm lại.")
+        except PermissionError as e:
+            if e.filename and Path(e.filename) == dich:
+                self.loi.emit(f"Hãy đóng file {dich.name} trong Excel rồi bấm lại.")
+            else:
+                self.loi.emit(f"Không có quyền truy cập {e.filename or 'file'}: {e.strerror or e}")
         except Exception as e:  # noqa: BLE001 — báo trên giao diện, không làm sập app
             logger.exception("Kiểm trên MPLIS dừng")
             self.loi.emit(che_so_trong_chu(f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")[:300])
