@@ -803,8 +803,8 @@ def test_tab_luong_kiem_tren_mplis_file_dang_mo_bao_dong_file(qtbot, tmp_path, m
     bao = []
     monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append((td, nd)))
 
-    def mo(*_a, **_k):
-        raise PermissionError("đang mở")
+    def mo(lo, *_a, **_k):  # openpyxl ghi file kết quả đang bị Excel khoá: lỗi kèm đúng đường dẫn file đó
+        raise PermissionError(13, "Permission denied", str(lo.file.with_name(f"{lo.file.stem}_da_kiem.xlsx")))
     monkeypatch.setattr("tiep_nhan.app.worker.kiem_lo", mo)
     t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
     t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN]))
@@ -848,3 +848,79 @@ def test_tab_luong_kiem_tren_mplis_het_phien_bao_de_hieu(qtbot, tmp_path, monkey
     t.kiem_mplis()
     qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
     assert bao and "HetPhien" not in bao[-1] and "bấm Kiểm trên MPLIS lại" in bao[-1]
+
+
+def test_tab_luong_kiem_tren_mplis_bao_so_dong_bi_chan(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    hoi = []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, nd, *a, **k: hoi.append(nd) or False)
+    monkeypatch.setattr(man_luong, "_mo", lambda _p: None)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN, dict(DONG_NN, so_thua="3 + 4", gcn_cu="GCN số phát hành: BC 000002 cấp")]))
+    t.kiem_mplis()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert hoi and hoi[-1].endswith("· 1 bị chặn")
+
+
+def test_tab_luong_dang_kiem_co_nut_dung(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append(nd))
+
+    def cho_dung(_lo, _m, _store, tien_do=None, should_stop=lambda: False):
+        import time
+        tien_do(0, 1)
+        het = time.monotonic() + 3  # không có nút Dừng thì vẫn thoát, test hỏng thay vì treo
+        while not should_stop() and time.monotonic() < het:
+            time.sleep(0.02)
+        raise RuntimeError("Đã dừng, chưa ghi file" if should_stop() else "không ai bấm Dừng")
+    monkeypatch.setattr("tiep_nhan.app.worker.kiem_lo", cho_dung)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN]))
+    t.kiem_mplis()
+    assert not t.dung.isHidden() and t.dung.isEnabled() and p.tien_do is not None
+    t.dung.click()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert bao and "Đã dừng" in bao[-1] and t.dung.isHidden()
+
+
+def test_tab_luong_file_da_kiem_dang_mo_thi_bao_truoc_khi_tra(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append(nd))
+    monkeypatch.setattr(man_luong, "co_the_ghi", lambda _f: False)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN]))
+    t.kiem_mplis()
+    assert bao and "đóng file" in bao[-1] and not p.dang_chay
+
+
+def test_kiem_worker_loi_quyen_file_khac_khong_bao_dong_file(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_NN, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a: bao.append(nd))
+
+    def khoa(*_a, **_k):
+        raise PermissionError(13, "Permission denied", "/tmp/profile/SingletonLock")
+    monkeypatch.setattr("tiep_nhan.app.worker.kiem_lo", khoa)
+    t = w.man[S.LUONG].tabs["dat_nong_nghiep"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DONG_NN]))
+    t.kiem_mplis()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert bao and "đóng file" not in bao[-1] and "SingletonLock" in bao[-1]

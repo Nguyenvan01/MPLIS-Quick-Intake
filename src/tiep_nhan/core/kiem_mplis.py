@@ -38,10 +38,11 @@ def kiem_lo(lo: LoLuong, port: LuongPort, store: StateStore, tien_do: Callable[[
         if should_stop():
             raise RuntimeError("Đã dừng, chưa ghi file")
         bg = store.get(d.key)
+        hs = f"hồ sơ {bg.ma_ho_so}" if bg.ma_ho_so else "đã bấm Lưu, chưa có số biên nhận"
         if bg.trang_thai.ket_thuc:  # hồ sơ của chính tool: chống trùng sẽ báo "đã có hồ sơ", không tra
-            kq = KetQuaKiem(d.excel_row, f"Đã chạy xong (hồ sơ {bg.ma_ho_so})")
+            kq = KetQuaKiem(d.excel_row, f"Đã chạy xong ({hs})")
         elif bg.trang_thai not in (TrangThai.CHO, TrangThai.LOI):
-            kq = KetQuaKiem(d.excel_row, f"Đang dở trên MPLIS (hồ sơ {bg.ma_ho_so})")
+            kq = KetQuaKiem(d.excel_row, f"Đang dở trên MPLIS ({hs})")
         else:
             try:
                 m = port.tra_mplis(cfg, d)

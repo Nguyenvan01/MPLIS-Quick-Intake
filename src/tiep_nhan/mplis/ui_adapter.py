@@ -300,7 +300,7 @@ class PlaywrightMplis:
         # đúng người MPLIS tự điền làm người nộp khi chọn thửa
         ngan = self._doc_cho(lambda: self._goi_json(G.API_NGAN_CHAN_THUA, G.than_ngan_chan_thua(khop[0], xa)))
         dt = khop[0].get("dienTich")
-        return TrenMplis(thua_co=True, dien_tich=None if dt in (None, "") else float(str(dt).replace(",", ".")),
+        return TrenMplis(thua_co=True, so_ban_ghi_thua=len(khop), dien_tich=None if dt in (None, "") else float(str(dt).replace(",", ".")),
                          so_gcn_hien_hanh=len(gcn), chu=(ngan.get("thongTinNguoiDaiDien") or {}).get("hoTen"),
                          so_phat_hanh_gcn=mot.get("soPhatHanh"),
                          ho_so_mo=tuple(self.ho_so_chua_tra(ten_xa_, to, thua)))

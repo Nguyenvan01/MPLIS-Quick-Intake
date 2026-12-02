@@ -25,6 +25,7 @@ class TrenMplis:
     so_phat_hanh_gcn: str | None = None    # soPhatHanh của GCN hiện hành
     so_ph_moi_da_cap: bool | None = None   # chung cư: số cột Z đã cấp
     ho_so_mo: tuple[str, ...] = ()         # hồ sơ đã có trên MPLIS (chống trùng)
+    so_ban_ghi_thua: int | None = None     # số bản ghi thửa trùng tờ/thửa (lúc chạy MPLIS cũng không chọn được khi > 1)
 
 
 @dataclass
@@ -127,6 +128,8 @@ def doi_chieu(cfg: CauHinhLuong, d: DongLuong, m: TrenMplis) -> KetQuaKiem:
     if "dien_tich" in cfg.cot:   # đất nông nghiệp: tra thửa và GCN cũ
         if m.thua_co is False:
             lon.append(f"không thấy tờ {d.chu('so_to')} thửa {d.chu('so_thua')} trên MPLIS")
+        elif (m.so_ban_ghi_thua or 0) > 1:
+            lon.append(f"MPLIS có {m.so_ban_ghi_thua} thửa tờ {d.chu('so_to')} thửa {d.chu('so_thua')}")
         else:
             excel = _doc_dien_tich(d.gia_tri.get("dien_tich"))
             if excel is None:

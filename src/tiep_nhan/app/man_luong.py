@@ -18,6 +18,7 @@ from ..core.state import TrangThai
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, so_phat_hanh_hop_le
 from ..domain.luong import THU_TU, CauHinhLuong
 from ..infra.config import config_file, doc_luong
+from ..infra.excel_kiem import co_the_ghi, file_kiem
 from ..infra.excel_out import KetQuaDong, ghi_ket_qua
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (CHU, CHU_LOI, NEN_KEO, NHAN, VIEN_KEO, ChipLoc, DelegateTrangThai, NhanTrangThai, NutChinh, NutChu, NutPhu,
@@ -36,6 +37,7 @@ class TabLuong(QWidget):
         self.p, self.ma, self.doi = p, ma, doi
         self.lo: LoLuong | None = None
         self.worker: LuongWorker | None = None
+        self.kiem: KiemWorker | None = None
         self.hang: dict[str, int] = {}
         self.loi_chung = ""
         lay = QVBoxLayout(self)
@@ -367,7 +369,7 @@ class TabLuong(QWidget):
             self.worker.tra_loi(moi or "")
 
     def _dung(self) -> None:
-        self.worker.stop()
+        (self.kiem if self.kiem and self.kiem.isRunning() else self.worker).stop()
         self.dung.setEnabled(False)
 
     def _su_kien(self, k: str, st: str, note: str, ma: str) -> None:
@@ -392,13 +394,16 @@ class TabLuong(QWidget):
     def kiem_mplis(self) -> None:
         if self.p.dang_chay or not (self.lo and self.lo.dong):
             return
-        dich = self.lo.file.with_name(f"{self.lo.file.stem.removesuffix('_da_kiem')}_da_kiem.xlsx")
+        dich = file_kiem(self.lo.file)
+        if not co_the_ghi(dich):  # biết ngay, khỏi tra MPLIS cả lượt rồi mới hỏng ở bước ghi
+            hop_thong_bao(self, "Không ghi được file kết quả", f"Hãy đóng file {dich.name} trong Excel rồi bấm lại.", "canh_bao")
+            return
         if dich.exists() and dich != self.lo.file and not hop_xac_nhan(
                 self, f"Ghi đè {dich.name}?", "File đã kiểm lần trước sẽ bị thay; chỗ bạn sửa tay trong file đó sẽ mất.",
                 [("File", str(dich))], "Ghi đè", kieu="canh_bao", nut_huy="Thôi"):
             return
         self.kiem = KiemWorker(self.lo, self.p.store, self.p.tao_port)
-        self.kiem.tien_do.connect(lambda i, n: (self.tien_do.setMaximum(n), dat_tien_do(self.tien_do, i)))
+        self.kiem.tien_do.connect(self._kiem_tien_do)
         self.kiem.xong.connect(self._kiem_xong)
         self.kiem.loi.connect(lambda chu: hop_thong_bao(self, "Không kiểm được trên MPLIS", chu, "loi"))
         self.kiem.finished.connect(self._kiem_het)
@@ -407,22 +412,35 @@ class TabLuong(QWidget):
         self.tien_do.setRange(0, len(self.lo.dong))
         self.tien_do.setValue(0)
         self.tien_do.show()
+        self.p.tien_do = (0, len(self.lo.dong))
+        self.chay.hide()
+        self.dung.show()
+        self.dung.setEnabled(True)
         self.doi()
         self.kiem.start()
+
+    def _kiem_tien_do(self, i: int, n: int) -> None:
+        self.tien_do.setMaximum(n)
+        dat_tien_do(self.tien_do, i)
+        self.p.tien_do = (i, n)
 
     def _kiem_xong(self, duong_dan: str, dem: dict) -> None:
         f = Path(duong_dan)
         tom = f"{dem.get('khớp', 0)} khớp · {dem.get('đã sửa', 0)} đã sửa · {dem.get('cần xem', 0)} cần xem"
         if dem.get("đã chạy"):
             tom += f" · {dem['đã chạy']} đã chạy"
+        if dem.get("bị chặn"):
+            tom += f" · {dem['bị chặn']} bị chặn"
         if hop_xac_nhan(self, "Đã kiểm trên MPLIS", tom, [("File", f.name)], "Nạp file đã kiểm", nut_huy="Mở thư mục"):
             self.mo_file(f)
         else:
             _mo(f.parent)
 
     def _kiem_het(self) -> None:
-        self.p.dang_chay = False
+        self.p.dang_chay, self.p.tien_do = False, None
         self.tien_do.hide()
+        self.dung.hide()
+        self.chay.show()
         self.doi()
 
     def _xong(self) -> None:
