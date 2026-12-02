@@ -18,9 +18,9 @@ def ly_do_loi(e: BaseException) -> str:
     if isinstance(e, AssertionError) and chu.startswith("Locator expected"):  # expect(...) của Playwright hết giờ
         if "to have count '0'" in chu or "to be hidden" in chu:
             return f'MPLIS vẫn hiện "Đang xử lý..." hoặc còn hộp thông báo chưa đóng sau {cho}'
-        return f"MPLIS không hiện màn hình tool đang chờ sau {cho}"
+        return f"MPLIS không hiện màn hình cần thao tác sau {cho}"
     if "has been closed" in chu or "Target closed" in chu:
-        return "Cửa sổ Chromium bị đóng giữa chừng"
-    if n := re.search(r"net::ERR_\w+", chu):
-        return f"Mất kết nối tới MPLIS ({n.group(0)})"
-    return f"Lỗi ngoài dự kiến ({type(e).__name__})" + (f": {dong}" if dong else "")
+        return "Cửa sổ trình duyệt bị đóng giữa chừng"
+    if "net::ERR_" in chu:
+        return "Mất kết nối tới MPLIS, kiểm tra mạng rồi chạy lại"
+    return "Lỗi chưa rõ nguyên nhân (chi tiết trong nhật ký)" + (f": {dong}" if dong else "")

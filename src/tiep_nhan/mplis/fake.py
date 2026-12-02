@@ -165,6 +165,7 @@ class FakeLuong:
     tren_mplis_san: dict[int, TrenMplis] = field(default_factory=dict)  # dòng Excel -> dữ liệu MPLIS cho "Kiểm trên MPLIS"
     loi_tra_mplis: dict[int, Exception] = field(default_factory=dict)
     goi_tra: list[int] = field(default_factory=list)
+    mo: list[str] = field(default_factory=list)  # địa chỉ hồ sơ đã mở để chạy tiếp
 
     def cho_dang_nhap(self) -> None: ...
 
@@ -202,6 +203,9 @@ class FakeLuong:
 
     def dia_chi_ho_so(self) -> str:
         return f"fake://BN-{self.so_lan_luu:04d}"
+
+    def mo_ho_so(self, duong_dan: str) -> None:
+        self.mo.append(duong_dan)
 
     def chup(self, key: str) -> str:
         return f"fake/{key}.png"

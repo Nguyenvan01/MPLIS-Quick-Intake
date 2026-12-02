@@ -345,7 +345,7 @@ def che_so_giay_to(chu: str) -> str:
 def rut_gon_ghi_chu(text: str) -> tuple[str, str]:
     """(bản ngắn để hiện trong bảng, bản đầy đủ để làm tooltip)."""
     day = che_so_giay_to(text or "")
-    ngan = _TRACE.sub("Có trace", _ANH.sub("Có ảnh form", day))
+    ngan = _TRACE.sub("Có bản ghi thao tác", _ANH.sub("Có ảnh form", day))
     return _DUONG_DAN.sub("", ngan).strip(), day
 
 

@@ -135,6 +135,8 @@ class PlaywrightMplis:
 
     def mo_ho_so(self, duong_dan: str) -> None:
         self.form.url_ho_so = duong_dan
+        for t in self._luong.values():  # trang luồng giữ địa chỉ hồ sơ riêng (gán ở bước Lưu)
+            t.url_ho_so = duong_dan
 
     def _can_api(self) -> None:
         if self.settings.chay_giao_dien:
@@ -145,7 +147,8 @@ class PlaywrightMplis:
             self.cho_dang_nhap()
         kq = self._doc_cho(lambda: kiem_phien(self.page.evaluate(JS_GOI_FORM, [urljoin(self.settings.mplis_url, duong_dan), tham_so])))
         if kq.get("success") is False or "data" not in kq:
-            raise RuntimeError(f"MPLIS không trả lời {duong_dan.rsplit('/', 1)[-1]}: {kq.get('status', '')}")
+            logger.warning(f"MPLIS không trả lời {duong_dan}: {kq.get('status', '')}")
+            raise RuntimeError("MPLIS không trả lời khi tra cứu, chạy lại sau ít phút")
         return kq
 
     def _goi_json(self, duong_dan: str, than: dict) -> dict:
@@ -283,7 +286,8 @@ class PlaywrightMplis:
             url = urljoin(self.settings.mplis_url, API_KIEM_SO)
             kq = self._doc_cho(lambda: kiem_phien(self.page.evaluate(JS_KIEM_SO, [url, [dict(THAN_KIEM_SO, soPhatHanh=so_moi)]])[0]))
             if not kq.get("success"):
-                raise RuntimeError(f"MPLIS không trả lời lệnh kiểm tra số phát hành: {kq}")
+                logger.warning(f"Kiểm tra số phát hành: {kq}")
+                raise RuntimeError("MPLIS không trả lời khi kiểm tra số phát hành")
             return TrenMplis(so_ph_moi_da_cap=bool(kq.get("isExistSoPhatHanh")))
         ten_xa_ = str(cfg.hang_so.get("xa", ""))
         v = self.dm.anh_xa("xa", ten_xa_)
@@ -318,7 +322,8 @@ class PlaywrightMplis:
         kq = [kiem_phien(x) for x in self.page.evaluate(
             JS_KIEM_SO, [urljoin(self.settings.mplis_url, API_KIEM_SO), [dict(THAN_KIEM_SO, soPhatHanh=s) for s in ds]])]
         if not all(x.get("success") for x in kq):
-            raise RuntimeError(f"MPLIS không trả lời lệnh kiểm tra số phát hành: {next(x for x in kq if not x.get('success'))}")
+            logger.warning(f"Kiểm tra số phát hành: {next(x for x in kq if not x.get('success'))}")
+            raise RuntimeError("MPLIS không trả lời khi kiểm tra số phát hành")
         return {s for s, x in zip(ds, kq) if x.get("isExistSoPhatHanh")}
 
     def ds_nguoi_xu_ly(self) -> dict[str, str]:
@@ -329,7 +334,8 @@ class PlaywrightMplis:
             kq = kiem_phien(self.page.evaluate(JS_KIEM_SO, [urljoin(self.settings.mplis_url, API_NGUOI_XU_LY), [than_nguoi_xu_ly(self.settings.quy_trinh)]])[0])
 
             if not kq.get("success"):
-                raise RuntimeError(f"MPLIS không trả danh sách người xử lý: {kq}")
+                logger.warning(f"Danh sách người xử lý: {kq}")
+                raise RuntimeError("MPLIS không trả danh sách người xử lý")
             self._ds_nxl = {x["UserName"]: (x.get("FullName") or "").strip() for x in kq.get("value") or [] if x.get("UserName")}
         return self._ds_nxl
 
@@ -359,7 +365,7 @@ class PlaywrightMplis:
             return self.form.luu()
         than, self._cho_luu, self._da_luu = self._cho_luu, None, None
         if than is None:
-            raise RuntimeError("Chưa chuẩn bị dữ liệu Lưu")
+            raise RuntimeError("Lỗi của phần mềm (chưa chuẩn bị dữ liệu Lưu), báo người hỗ trợ")
         r = G.doc_ket_qua_luu(self._goi_json(G.API_LUU, than))
         self._da_luu = r
         self.form.url_ho_so = urljoin(self.settings.mplis_url, G.DUONG_DAN_HO_SO + r.id)
@@ -423,15 +429,16 @@ class PlaywrightMplis:
         không gọi nhầm hàm kế thừa từ TiepNhanPage/ChuyenQuyenPage (luu, hoan_tat, chon_gcn…) khi toml bị sửa sai."""
         if luong not in self._luong:
             if luong not in TRANG_LUONG:
-                raise RuntimeError(f"Luồng {luong} chưa có các bước trong code")
+                raise RuntimeError(f"Lỗi của phần mềm (luồng {luong} chưa có các bước), báo người hỗ trợ")
             hs = CauHinhLuong.tu_dict(luong, doc_luong(luong)).hang_so
             self._luong[luong] = TRANG_LUONG[luong](self.page, self.L, self.settings.mplis_url, self.dm, self.settings.nguoi_ky, self.form, hs)
+            self._luong[luong].url_ho_so = self.form.url_ho_so  # chạy tiếp: mo_ho_so đã gán trước khi trang được tạo
         trang = self._luong[luong]
         trang.hoi_so_moi = self.hoi_so_moi
         cua_luong = ten in TEN_BUOC and any(ten in vars(k) for k in type(trang).__mro__ if issubclass(k, LuongPage))
         ham = getattr(trang, ten, None) if cua_luong else None
         if not callable(ham):
-            raise RuntimeError(f"Luồng {luong} chưa có bước '{ten}' trong code")
+            raise RuntimeError(f"Lỗi của phần mềm (luồng {luong} chưa có bước {ten}), báo người hỗ trợ")
         if ten == "lap_phieu_chuyen":  # hồ sơ đã có phiếu chuyển thì thôi, không lập thêm (người dùng dặn 01/12/2026)
             id_ = parse_qs(urlsplit(trang.url_ho_so or self.form.url_ho_so or "").query).get("id", [""])[0]
             if not id_:

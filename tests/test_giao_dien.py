@@ -31,7 +31,7 @@ def test_rut_gon_thay_duong_dan_anh():
 
 
 def test_rut_gon_thay_duong_dan_trace():
-    assert G.rut_gon_ghi_chu("RuntimeError: x · trace: /Users/a/traces/t 1.zip")[0] == "RuntimeError: x · Có trace"
+    assert G.rut_gon_ghi_chu("RuntimeError: x · trace: /Users/a/traces/t 1.zip")[0] == "RuntimeError: x · Có bản ghi thao tác"
 
 
 def test_rut_gon_che_cccd_ca_ban_ngan_va_tooltip():

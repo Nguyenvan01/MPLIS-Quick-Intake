@@ -43,6 +43,7 @@ class TabLuong(QWidget):
         self.kiem: KiemWorker | None = None
         self.hang: dict[str, int] = {}
         self.tich: set[str] = set()  # khoá các dòng đang tích để chạy
+        self.nham_tab: Callable[[TabLuong, Path], bool] | None = None  # ManLuong gán: file đúng mẫu tab khác thì hỏi chuyển
         self.chay_keys: list[str] = []
         self.da_xong: set[str] = set()
         self.loi_chung = ""
@@ -115,7 +116,8 @@ class TabLuong(QWidget):
         # 2. Thiết lập chạy
         self.can_bo = QComboBox()
         self.can_bo.setEditable(True)
-        self.can_bo.addItems([x for x in dict.fromkeys([str(self.cfg.hang_so.get("can_bo", "")), *p.settings.ds_can_bo]) if x])
+        # sau Chuyển phân công, tài khoản đăng nhập phải là người Thụ lý mới mở lại được hồ sơ để làm tiếp
+        self.can_bo.addItems([x for x in dict.fromkeys([p.settings.username, str(self.cfg.hang_so.get("can_bo", "")), *p.settings.ds_can_bo]) if x])
         luoi = QHBoxLayout()
         luoi.addLayout(_o_nhan(self.NHAN_CAN_BO, self.can_bo), 2)
         luoi.addStretch(3)
@@ -139,7 +141,7 @@ class TabLuong(QWidget):
         self.chon_tat_ca = QCheckBox("Chọn tất cả")
         self.chon_tat_ca.clicked.connect(self._tich_het)
         self.chon_loi = NutChu("Chỉ chọn dòng lỗi")
-        self.chon_loi.setToolTip("Tích các dòng Lỗi để chạy lại; bỏ tích các dòng khác")
+        self.chon_loi.setToolTip("Tích các dòng Lỗi và Cần kiểm tra để chạy lại / chạy tiếp; bỏ tích các dòng khác")
         self.chon_loi.clicked.connect(self._tich_loi)
         self.dem_chon = _chu_phu()
         loc = QHBoxLayout()
@@ -361,9 +363,13 @@ class TabLuong(QWidget):
                                                       f"{len(lo.dong)} chạy được") if x))
         self.chip_chon = "Tất cả"
         self._lam_chip()
-        if chung:
+        if chung and not (self.nham_tab and self.nham_tab(self, f)):
             hop_thong_bao(self, "File chưa dùng được", "\n".join(chung), "loi")
         self._cap_nhat_nut()
+
+    def khop(self, f: Path) -> bool:
+        """File đúng mẫu của tab này (đọc được tiêu đề, không lỗi cấp file)."""
+        return bool(self.cfg and self._dung_duoc()) and not any(v.excel_row == 0 and v.muc == "loi" for v in nap_lo_luong(f, self.cfg).van_de)
 
     def _dat(self, i: int, r: int, mo_ta: str, st: str, ma: str, note: str, key: str = "") -> None:
         o = QTableWidgetItem(str(r))
@@ -398,7 +404,7 @@ class TabLuong(QWidget):
         self._ve_tich()
 
     def _tich_loi(self) -> None:
-        self.tich = {k for k, i in self.hang.items() if self.bang.item(i, COT_TRANG_THAI).text() == "Lỗi"}
+        self.tich = {k for k, i in self.hang.items() if self.bang.item(i, COT_TRANG_THAI).text() in ("Lỗi", "Cần kiểm tra")}
         self._ve_tich()
 
     # ----- chạy -----
@@ -415,7 +421,7 @@ class TabLuong(QWidget):
         self.dem_chon.setText(f"Đã chọn {n}/{tong}")
         self.chon_tat_ca.setCheckState(Qt.CheckState.Checked if n and n == tong else Qt.CheckState.PartiallyChecked if n
                                        else Qt.CheckState.Unchecked)
-        self.chon_loi.setEnabled(any(self.bang.item(i, COT_TRANG_THAI).text() == "Lỗi" for i in self.hang.values()))
+        self.chon_loi.setEnabled(any(self.bang.item(i, COT_TRANG_THAI).text() in ("Lỗi", "Cần kiểm tra") for i in self.hang.values()))
 
     def bat_dau(self, that: bool = False) -> None:
         if self.p.dang_chay:
@@ -426,13 +432,24 @@ class TabLuong(QWidget):
             return
         can_bo = self.can_bo.currentText().strip()
         s = self.p.settings
-        # chỉ dòng CHO/LOI mới được Lưu; dòng đã xong, Cần kiểm tra hay dở dang thì Runner bỏ qua hoặc ghi Cần kiểm tra
-        con = sum(1 for d in dong if self.p.store.get(d.key).trang_thai in (TrangThai.CHO, TrangThai.LOI))
-        if that and not hop_xac_nhan(self, f"Chạy thật {con} dòng {self.cfg.ten}?",
-                                     "Tool sẽ Lưu hồ sơ lên MPLIS và làm tiếp tới Cập nhật phiếu chuyển. Hồ sơ đã lưu không xóa được từ tool.",
+        tk = s.username.strip()
+        if that and tk and can_bo.split("—")[0].strip().lower() != tk.lower():
+            hop_thong_bao(self, "Người nhận Thụ lý khác tài khoản đăng nhập",
+                          f"Tool đăng nhập MPLIS bằng {tk} nhưng sẽ chuyển Thụ lý cho {can_bo or '(trống)'}. Sau khi chuyển, {tk} không "
+                          "còn quyền mở hồ sơ để làm tiếp (MPLIS báo \"Hồ sơ không tồn tại hoặc bạn không có quyền\").\n\n"
+                          f"Chọn {tk} ở ô Người nhận bước Thụ lý, hoặc đăng nhập bằng tài khoản Thụ lý trong Cài đặt.", "canh_bao")
+            return
+        # dòng CHO/LOI: tạo mới; dòng đã Lưu mà dừng giữa chừng: chạy tiếp từ bước dở; dòng đã xong: Runner bỏ qua
+        trang_thai = [self.p.store.get(d.key).trang_thai for d in dong]
+        con = sum(1 for t in trang_thai if t in (TrangThai.CHO, TrangThai.LOI))
+        tiep = sum(1 for t in trang_thai if t not in (TrangThai.CHO, TrangThai.LOI) and not t.ket_thuc)
+        if that and not hop_xac_nhan(self, f"Chạy thật {con + tiep} dòng {self.cfg.ten}?",
+                                     "Tool sẽ Lưu hồ sơ lên MPLIS và làm tiếp tới Cập nhật phiếu chuyển. Hồ sơ đã lưu không xóa được từ tool."
+                                     + (f"\n\n{tiep} dòng đã Lưu sẽ chạy tiếp từ bước dở, không tạo hồ sơ mới. Kiểm tra các hồ sơ này "
+                                        "trên MPLIS trước khi chạy." if tiep else ""),
                                      [("Luồng", self.cfg.ten), ("File", self.lo.file.name), ("Hệ thống", urlsplit(s.mplis_url).netloc),
                                       ("Tài khoản", s.username or "Chưa khai"), ("Người nhận Thụ lý", can_bo or "Chưa chọn")],
-                                     f"Chạy thật {con} dòng", kieu="chay_that"):
+                                     f"Chạy thật {con + tiep} dòng", kieu="chay_that"):
             return
         self.worker = LuongWorker(self.cfg, dong, self.p.store, self.p.tao_port, dry_run=not that, can_bo=can_bo)
         self.worker.event.connect(self._su_kien)
@@ -470,6 +487,8 @@ class TabLuong(QWidget):
                 self.loi_chung = che_so_trong_chu(note)
                 self.tom_tat.setText(self.loi_chung)
             return
+        if st == "Bỏ qua":  # Runner không làm dòng này: hiện trạng thái thật (Thành công, Cần kiểm tra…), không phải "Bỏ qua"
+            st = TRANG_THAI_THEO_ENUM.get(self.p.store.get(k).trang_thai, st)
         i = self.hang[k]
         self.bang.item(i, COT_TRANG_THAI).setText(st)
         if ma:
@@ -577,6 +596,8 @@ class ManLuong(ManHinh):
         super().__init__(p, di_toi)
         from .tab_lien_ke import TabLienKe  # tab_lien_ke kế thừa TabLuong ở file này
         self.tabs = {ma: TabLienKe(p, self._doi) if ma == "lien_ke" else TabLuong(p, ma, self._doi) for ma in THU_TU}
+        for t in self.tabs.values():
+            t.nham_tab = self._nham_tab
         khung, self.nut_tab = _nhom_phan(*(t.cfg.ten if t.cfg else ma for ma, t in self.tabs.items()))
         self.trang = QStackedWidget()
         for (ma, t), b in zip(self.tabs.items(), self.nut_tab):
@@ -594,6 +615,17 @@ class ManLuong(ManHinh):
         self.trang.setCurrentWidget(t)
         self.nut_tab[list(self.tabs).index(ma)].setChecked(True)
         return t
+
+    def _nham_tab(self, tu: TabLuong, f: Path) -> bool:
+        """File không đúng mẫu tab đang mở mà đúng mẫu tab khác: hỏi mở ở tab đó. True = đã hỏi, không báo lỗi file nữa."""
+        ma = next((m for m, t in self.tabs.items() if t is not tu and t.khop(f)), None)
+        if ma is None:
+            return False
+        ten = self.tabs[ma].cfg.ten
+        if hop_xac_nhan(tu, f"File này là mẫu {ten}", f"{f.name} đúng mẫu {ten}, không phải mẫu {tu.cfg.ten}.", [],
+                        f"Mở ở tab {ten}", nut_huy="Thôi"):
+            self.mo_tab(ma).mo_file(f)
+        return True
 
     def _doi(self) -> None:
         self.hien()  # một tab chạy thì khoá nút chọn file/chạy của mọi tab

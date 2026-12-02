@@ -139,6 +139,18 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
     assert "nha" not in hs["ghi"]
 
 
+def test_dat_nong_nghiep_ten_cot_b_khac_mplis_van_chay(mplis, gia, store, tmp_path):
+    """Người dùng chốt 02/12/2026: tên người chuyển nhượng ở cột B được phép khác tên MPLIS lấy từ GCN cũ
+    (người nộp tự điền, người bán trên phiếu chuyển): không kiểm, tool chạy tiếp và giữ tên MPLIS."""
+    khac = DONG_NN["ben_chuyen"].replace("Lê Văn Bán", "Lê Văn Khác").replace("Phạm Thị Bán", "Phạm Thị Khác")
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [dict(DONG_NN, ben_chuyen=khac)])
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    assert ev[-1][1] == "Thành công", ev
+    assert hs["tiep_nhan"]["hoTenNguoiNopHoSo"] == "Lê Văn Bán"
+    assert [x["hoTen"] for x in hs["ghi"]["nguoi_ban"]] == ["Lê Văn Bán", "Phạm Thị Bán"]
+
+
 def test_luu_xong_ma_mplis_con_dang_xu_ly_lau_van_giu_so_bien_nhan(mplis, gia, store, tmp_path):
     """MPLIS báo lưu thành công nhưng "Đang xử lý..." còn hiện lâu hơn thời gian chờ thường: tool phải chờ tiếp và giữ số
     biên nhận, không báo lỗi bước Lưu (hồ sơ đã có trên MPLIS mà tool mất mã, dòng 11 ngày 02/12/2026)."""
@@ -174,6 +186,21 @@ def test_dat_nong_nghiep_hop_ngoai_y_sau_luu_thi_can_kiem_tra_va_chay_dong_sau(m
     assert bg1.ghi_chu.startswith(f"Dòng {dong[0].excel_row}, bước 'Phiếu chuyển: thửa đất': MPLIS thông báo ở bước sau khi bấm: ")
     assert loi in bg1.ghi_chu and "phieu_chuyen" not in gia.ho_so[0]["ghi"]
     assert bg2.trang_thai is TrangThai.THANH_CONG and gia.ho_so[1]["tiep_nhan"]["thua"]["soThuTuThua"] == 1076
+
+
+def test_dat_nong_nghiep_chay_tiep_tu_buoc_loi_khong_tao_ho_so_moi(mplis, gia, store, tmp_path):
+    """Dòng Cần kiểm tra (đã Lưu, dừng ở bước sau): sửa xong chạy lại thì mở đúng hồ sơ, làm lại bước lỗi rồi đi tiếp."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    gia.hop_ngoai_y[(1, "thanh_phan")] = "Phiên làm việc của bạn đã kết thúc"
+    chay(mplis, cfg, dong, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA and "thanh_phan" not in gia.ho_so[0]["ghi"]
+    gia.hop_ngoai_y.clear()
+    mplis.page.goto("about:blank")  # như mở tool lại: trang đang ở chỗ khác
+    ev = chay(mplis, cfg, dong, store)
+    bg = store.get(dong[0].key)
+    assert ev[-1][1] == "Thành công", ev
+    assert len(gia.ho_so) == 1 and len(gia.da_goi("TiepNhanHoSo")) == 1 and bg.ma_ho_so == gia.ho_so[0]["soBienNhan"]
+    assert gia.ghi(gia.ho_so[0], "vi_tri")["giaDatTheoBangGia"] == "125000" and "phieu_chuyen" in gia.ho_so[0]["ghi"]
 
 
 def test_dat_nong_nghiep_thua_dang_co_ho_so_thi_khong_tao_lai(mplis, gia, store, tmp_path):

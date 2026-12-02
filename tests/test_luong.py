@@ -541,3 +541,64 @@ def test_vi_du_cua_moi_cot_dung_dinh_dang_tool_doc(tmp_path, ma):
     cfg = cau_hinh(ma)
     lo = nap_lo_luong(tao_file(tmp_path, cfg, [{t: c["vi_du"] for t, c in cfg.cot.items()}]), cfg)
     assert len(lo.dong) == 1 and [v for v in lo.van_de if v.muc == "loi"] == []
+
+
+# ----- chạy tiếp hồ sơ Cần kiểm tra (người dùng tích dòng rồi Chạy thật, 02/12/2026) -----
+def test_chay_tiep_tu_buoc_loi_khong_tao_ho_so_moi(tmp_path, store):
+    cfg, dong = _lo_nn(tmp_path, 1)
+    k = cfg.buoc.index("cap_nhat_thanh_phan")
+    port = FakeLuong(loi={(dong[0].excel_row, cfg.buoc[k]): RuntimeError("MPLIS chậm")})
+    chay(cfg, dong, port, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.CAN_KIEM_TRA and bg.ma_ho_so == "BN-0001" and bg.duong_dan
+    port.loi.clear()
+    port.goi.clear()
+    ev = chay(cfg, dong, port, store)
+    assert [b for _, b in port.goi] == list(cfg.buoc[k:]) and port.so_lan_luu == 1  # làm lại bước lỗi rồi đi tiếp, không Lưu lại
+    assert port.mo == [bg.duong_dan]
+    sau = store.get(dong[0].key)
+    assert (sau.trang_thai, sau.ma_ho_so) == (TrangThai.THANH_CONG, "BN-0001") and ev[-1][1] == "Thành công"
+
+
+def test_chay_tiep_loi_lan_nua_van_can_kiem_tra_o_buoc_moi(tmp_path, store):
+    cfg, dong = _lo_nn(tmp_path, 1)
+    r = dong[0].excel_row
+    port = FakeLuong(loi={(r, "cap_nhat_thanh_phan"): RuntimeError("a")})
+    chay(cfg, dong, port, store)
+    port.loi = {(r, "lap_phieu_chuyen"): RuntimeError("b")}
+    chay(cfg, dong, port, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.CAN_KIEM_TRA and "'Lập phiếu chuyển thuế'" in bg.ghi_chu and port.so_lan_luu == 1
+
+
+def test_chay_tiep_sau_khi_tool_bi_tat_giua_chung(tmp_path, store):
+    """Tắt tool sau mốc "Xong bước: X": lần sau làm từ bước kế tiếp X."""
+    cfg, dong = _lo_nn(tmp_path, 1)
+    store.mark(dong[0].key, TrangThai.DA_LUU, "Xong bước: Chuyển phân công", "BN-7", duong_dan="https://x/CapNhatHoSo?id=7")
+    port = FakeLuong()
+    chay(cfg, dong, port, store)
+    assert [b for _, b in port.goi] == list(cfg.buoc[cfg.buoc.index("chuyen_phan_cong") + 1:]) and port.so_lan_luu == 0
+    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG and port.mo == ["https://x/CapNhatHoSo?id=7"]
+
+
+@pytest.mark.parametrize("buoc", ["luu_ho_so", "chon_gcn", "chuyen_quyen_buoc_2", "thua_dat"])
+def test_khong_chay_tiep_khi_dung_o_buoc_khong_tu_mo_duoc(tmp_path, store, buoc):
+    cfg, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(loi={(dong[0].excel_row, buoc): RuntimeError("x")})
+    chay(cfg, dong, port, store)
+    port.loi.clear()
+    port.goi.clear()
+    ev = chay(cfg, dong, port, store)
+    bg = store.get(dong[0].key)
+    assert not port.goi and bg.trang_thai is TrangThai.CAN_KIEM_TRA and ev[-1][1] == "Cần kiểm tra"
+    assert "làm tiếp tay trên MPLIS" in ev[-1][2]
+
+
+def test_chay_thu_khong_dung_dong_can_kiem_tra(tmp_path, store):
+    cfg, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(loi={(dong[0].excel_row, "cap_nhat_thanh_phan"): RuntimeError("x")})
+    chay(cfg, dong, port, store)
+    port.loi.clear()
+    port.goi.clear()
+    ev = chay(cfg, dong, port, store, dry=True)
+    assert not port.goi and ev[-1][1] == "Bỏ qua" and store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA
