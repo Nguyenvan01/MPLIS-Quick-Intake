@@ -147,9 +147,10 @@ QToolButton#tep:focus {{ border: 2px solid {VONG_FOCUS}; }}
 QToolButton#tep:disabled {{ border-color: {NEN_CHON}; }}
 QCheckBox, QRadioButton {{ spacing: 8px; border: 2px solid transparent; border-radius: 8px; padding: 2px; }}
 QCheckBox:focus, QRadioButton:focus {{ border-color: {VONG_FOCUS}; }}
-QCheckBox::indicator, QRadioButton::indicator {{ width: 20px; height: 20px; }}
-QCheckBox::indicator:unchecked {{ image: url("O_TICH_TAT"); }}
-QCheckBox::indicator:checked {{ image: url("O_TICH_BAT"); }}
+QCheckBox::indicator, QRadioButton::indicator, QTableView::indicator {{ width: 20px; height: 20px; }}
+QCheckBox::indicator:unchecked, QTableView::indicator:unchecked {{ image: url("O_TICH_TAT"); }}
+QCheckBox::indicator:checked, QTableView::indicator:checked {{ image: url("O_TICH_BAT"); }}
+QCheckBox::indicator:indeterminate {{ image: url("O_TICH_MOT_PHAN"); }}
 QRadioButton::indicator:unchecked {{ image: url("O_TRON_TAT"); }}
 QRadioButton::indicator:checked {{ image: url("O_TRON_BAT"); }}
 QTableWidget, QTreeWidget {{ background: transparent; border: 2px solid transparent; border-radius: 10px; outline: 0; }}
@@ -182,9 +183,9 @@ def _mui_ten() -> str:
     return path.as_posix()
 
 
-def _o_chon(tron: bool, bat: bool) -> str:
-    """Ảnh ô tích và nút tròn: QSS đặt kích thước ::indicator thì Qt không còn tự vẽ ô."""
-    ten = f"{'tron' if tron else 'tich'}_{'bat' if bat else 'tat'}.png"
+def _o_chon(tron: bool, bat: bool | None) -> str:
+    """Ảnh ô tích và nút tròn: QSS đặt kích thước ::indicator thì Qt không còn tự vẽ ô. bat=None: ô tích "một phần" (gạch ngang)."""
+    ten = f"{'tron' if tron else 'tich'}_{'mot_phan' if bat is None else 'bat' if bat else 'tat'}.png"
     path = sub_dir("giao_dien") / ten
     co, ti_le = 20, 2
     pm = QPixmap(co * ti_le, co * ti_le)
@@ -193,7 +194,15 @@ def _o_chon(tron: bool, bat: bool) -> str:
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     r = QRectF(1, 1, 18, 18)
-    if bat and not tron:
+    if bat is None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(NHAN))
+        p.drawRoundedRect(r, 5, 5)
+        but = QPen(QColor(TRANG), 2)
+        but.setCapStyle(Qt.PenCapStyle.RoundCap)
+        p.setPen(but)
+        p.drawLine(QPointF(6, 10), QPointF(14, 10))
+    elif bat and not tron:
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(NHAN))
         p.drawRoundedRect(r, 5, 5)
@@ -306,7 +315,8 @@ def ap_giao_dien(app: QApplication) -> None:
         pal.setColor(vai, QColor(mau))
     app.setPalette(pal)
     qss = QSS.replace("MUI_TEN", _mui_ten())
-    for ten, tron, bat in (("O_TICH_TAT", False, False), ("O_TICH_BAT", False, True), ("O_TRON_TAT", True, False), ("O_TRON_BAT", True, True)):
+    for ten, tron, bat in (("O_TICH_TAT", False, False), ("O_TICH_BAT", False, True), ("O_TRON_TAT", True, False), ("O_TRON_BAT", True, True),
+                           ("O_TICH_MOT_PHAN", False, None)):
         qss = qss.replace(ten, _o_chon(tron, bat))
     app.setStyleSheet(qss)
     app.setWindowIcon(bieu_tuong_app())

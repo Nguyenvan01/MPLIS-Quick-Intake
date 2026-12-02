@@ -85,8 +85,15 @@ def ten_xa(dia_chi: str | None) -> str | None:
     return m.group(1).strip() if m else None
 
 
+_DAU_THANH = "\u0300\u0301\u0303\u0309\u0323"  # huyền, sắc, ngã, hỏi, nặng
+
+
 def chuan_ten(s: str) -> str:
-    return " ".join(unicodedata.normalize("NFC", s).lower().split())
+    """Khoá so sánh tên: bỏ hoa/thường, khoảng trắng thừa; dấu thanh dời về cuối mỗi từ để "Thuỷ" (kiểu cũ) = "Thủy" (kiểu mới)."""
+    tu = []
+    for w in unicodedata.normalize("NFD", s).lower().split():
+        tu.append(unicodedata.normalize("NFC", "".join(c for c in w if c not in _DAU_THANH)) + "".join(c for c in w if c in _DAU_THANH))
+    return " ".join(tu)
 
 
 def nhieu_xa(dia_chi: str | None) -> bool:

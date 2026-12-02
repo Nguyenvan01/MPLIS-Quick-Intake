@@ -140,6 +140,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
 - [x] 6.9 Liền kề: người dùng xác nhận 01/12/2026 là luồng cũ (Lô mới → Kết quả); tab Liền kề dẫn sang đó, không có bước riêng
 - [x] 6.12 Ba tab "thả file là chạy" (02/12/2026): tab Nhà ở liền kề chạy luồng cũ ngay trong tab, hai nút Chạy thử / Chạy thật
   ở cả 3 tab, nút Tải file mẫu ở cả 3 tab (Chung cư, Đất nông nghiệp sinh từ config/luong), bỏ 5 màn của lô; thanh bên còn Tiếp nhận hồ sơ, Lịch sử, Cài đặt (`docs/superpowers/specs/2026-12-02-tab-lien-ke-design.md`)
+- [x] 6.13 Bản 0.6.1 (02/12/2026): tích chọn từng dòng để chạy (Chọn tất cả, Chỉ chọn dòng lỗi; sau chạy thật dòng Lỗi tích sẵn
+  để chạy lại); câu lỗi dễ hiểu thay lỗi Playwright (`core/loi.py`); Lưu xong mà MPLIS còn "Đang xử lý..." lâu vẫn giữ số biên nhận;
+  so tên không phân biệt dấu kiểu cũ/mới (Thuỷ = Thủy)
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

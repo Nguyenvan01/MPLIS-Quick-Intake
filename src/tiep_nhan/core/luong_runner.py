@@ -22,6 +22,7 @@ from ..domain.chuan_hoa import chuan_ma_phat_hanh, to_int
 from ..domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, DongLuong, so_chu
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import KhongDungApi, LuongPort, SoPhatHanhTrung
+from .loi import ly_do_loi
 from .state import StateStore, TrangThai
 
 EventFn = Callable[[str, str, str, str], None]  # (key, trạng thái, ghi chú, mã hồ sơ)
@@ -81,7 +82,7 @@ class LuongRunner:
                 logger.warning(f"Không tra phiếu chuyển trên MPLIS: {e}")
                 self._phieu = {}
             except Exception as e:  # noqa: BLE001 — không biết có trùng hay không thì không tạo; lần sau tra lại
-                return f"Dòng {d.excel_row}: không tra được phiếu chuyển trên MPLIS ({type(e).__name__}: {str(e)[:150]}); chạy lại sau"
+                return f"Dòng {d.excel_row}: không tra được phiếu chuyển trên MPLIS ({ly_do_loi(e)[:150]}); chạy lại sau"
         if ma in self._phieu:
             return (f"Dòng {d.excel_row}: Mã hồ sơ {ma} đã có trên phiếu chuyển của hồ sơ {self._phieu[ma]} (chưa trả kết quả); "
                     "kiểm tra trên MPLIS trước khi chạy")
@@ -97,7 +98,7 @@ class LuongRunner:
             ds = self.port.ho_so_chua_tra(str(self.cfg.hang_so.get("xa", "")), to, thua)
         except Exception as e:  # noqa: BLE001 — không biết có trùng hay không thì không tạo
             return (f"Dòng {d.excel_row}: không tra được hồ sơ của tờ {to} thửa {thua} trên MPLIS "
-                    f"({type(e).__name__}: {str(e)[:150]}); chạy lại sau")
+                    f"({ly_do_loi(e)[:150]}); chạy lại sau")
         if ds:
             return f"Dòng {d.excel_row}: tờ {to} thửa {thua} đang có hồ sơ chưa trả kết quả trên MPLIS: {', '.join(ds)}; kiểm tra trước khi chạy"
         return None
@@ -175,13 +176,7 @@ class LuongRunner:
                 trace = self.port.trace_stop(d.key, keep=True)
             except Exception:  # noqa: BLE001 — Chromium đã đóng thì vẫn phải ghi trạng thái
                 trace = None
-            dong = str(e).splitlines()[0][:200] if str(e) else ""
-            if isinstance(e, SoPhatHanhTrung):
-                ly_do = f'MPLIS báo số phát hành "{e}" đã cấp cho GCN khác'
-            elif isinstance(e, RuntimeError) and dong:
-                ly_do = dong
-            else:
-                ly_do = f"{type(e).__name__}: {dong}"
+            ly_do = f'MPLIS báo số phát hành "{e}" đã cấp cho GCN khác' if isinstance(e, SoPhatHanhTrung) else ly_do_loi(e)
             note = che_so_trong_chu(f"Dòng {d.excel_row}, bước '{ten_buoc(buoc)}': {ly_do}")
             logger.exception(f"{d.key}: lỗi ở bước {buoc} (trace: {trace})")
             if self.dry_run:

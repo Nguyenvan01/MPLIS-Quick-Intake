@@ -156,7 +156,7 @@ def test_kiem_lo_ghi_file_dem_dung_va_dong_loi_tra_khong_dung_ca_file(tmp_path, 
     assert dem == Counter({"khớp": 1, "đã sửa": 1, "cần xem": 1}) and f2.exists() and tien[-1] == (3, 3)
     from openpyxl import load_workbook
     ws = load_workbook(f2)[lo.cfg.sheet]
-    assert ws.cell(r[2], ws.max_column).value == "CẦN XEM: không tra được MPLIS (RuntimeError: mạng)"
+    assert ws.cell(r[2], ws.max_column).value == "CẦN XEM: không tra được MPLIS (mạng)"
 
 
 def test_kiem_lo_het_phien_thi_dung_khong_ghi_file(tmp_path, store):

@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFileDialog, QHBoxLayout, QLabel, QProgressBar, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QProgressBar, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..core.batch import LoLuong, nap_lo_luong
 from ..core.state import TrangThai
@@ -42,6 +42,9 @@ class TabLuong(QWidget):
         self.worker: LuongWorker | None = None
         self.kiem: KiemWorker | None = None
         self.hang: dict[str, int] = {}
+        self.tich: set[str] = set()  # khoá các dòng đang tích để chạy
+        self.chay_keys: list[str] = []
+        self.da_xong: set[str] = set()
         self.loi_chung = ""
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 12, 0, 0)
@@ -133,8 +136,17 @@ class TabLuong(QWidget):
         self.tim = O_TimKiem("Dòng, căn hộ, tờ/thửa, họ tên, mã hồ sơ")
         self.tim.setMaximumWidth(300)
         self.tim.textChanged.connect(lambda _t: self._ap_loc())
+        self.chon_tat_ca = QCheckBox("Chọn tất cả")
+        self.chon_tat_ca.clicked.connect(self._tich_het)
+        self.chon_loi = NutChu("Chỉ chọn dòng lỗi")
+        self.chon_loi.setToolTip("Tích các dòng Lỗi để chạy lại; bỏ tích các dòng khác")
+        self.chon_loi.clicked.connect(self._tich_loi)
+        self.dem_chon = _chu_phu()
         loc = QHBoxLayout()
         loc.setSpacing(12)
+        for x in (self.chon_tat_ca, self.chon_loi, self.dem_chon):
+            loc.addWidget(x)
+        loc.addSpacing(8)
         loc.addLayout(self.hang_chip)
         loc.addStretch(1)
         loc.addWidget(self.tim)
@@ -142,6 +154,7 @@ class TabLuong(QWidget):
         self.bang.setWordWrap(True)
         self.bang.setItemDelegateForColumn(COT_TRANG_THAI, DelegateTrangThai(self.bang))
         self.bang.horizontalHeader().sectionResized.connect(lambda *_: self.bang.resizeRowsToContents())
+        self.bang.itemChanged.connect(self._doi_tich)
         self.rong = _trang_thai_trong("excel", f"Chưa có dữ liệu. Chọn hoặc kéo thả file Excel {ten} ở khung trên.")
         self.rong_loc = _chu_phu("Không có dòng nào khớp bộ lọc.")
         self.rong_loc.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -234,6 +247,10 @@ class TabLuong(QWidget):
         self.p.dang_chay, self.p.tien_do = True, (0, n)  # chặn đóng cửa sổ và chặn chạy song song ở tab khác
         self.p.che_do_chay = "that" if that else "thu"
         self.loi_chung = ""
+        self.da_xong = set()
+        for k in self.chay_keys:
+            self.bang.item(self.hang[k], COT_TRANG_THAI).setText("Chờ")
+        self._lam_chip()
         self._hien_nut_chay(False)
         self.nut_xuat.hide()
         self.dung.show()
@@ -299,7 +316,8 @@ class TabLuong(QWidget):
             hien += ok
         self.trang_bang.setCurrentWidget(self.rong if not self.bang.rowCount() else self.bang if hien else self.rong_loc)
         co = self.bang.rowCount() > 0
-        self.tim.setVisible(co)
+        for x in (self.tim, self.chon_tat_ca, self.chon_loi, self.dem_chon):
+            x.setVisible(co)
         for b in self.chips.values():
             b.setVisible(co)
 
@@ -315,6 +333,7 @@ class TabLuong(QWidget):
 
     def mo_file(self, f: Path) -> None:
         self.lo = lo = nap_lo_luong(f, self.cfg)
+        self.tich = self._mac_dinh()
         self.ten_file.setText(f.name)
         self.trang_file.setCurrentIndex(1)
         self.nut_xuat.hide()
@@ -330,7 +349,7 @@ class TabLuong(QWidget):
             bg = self.p.store.get(key) if key else None
             st = "Lỗi" if not key else TRANG_THAI_THEO_ENUM.get(bg.trang_thai, "Chờ")
             note = "; ".join(loi_dong.get(r, [])) or (bg.ghi_chu if bg and bg.trang_thai is not TrangThai.CHO else "")
-            self._dat(i, r, mo_ta, st, bg.ma_ho_so if bg else "", note)
+            self._dat(i, r, mo_ta, st, bg.ma_ho_so if bg else "", note, key)
             if key:
                 self.hang[key] = i
         self.bang.resizeRowsToContents()
@@ -346,29 +365,65 @@ class TabLuong(QWidget):
             hop_thong_bao(self, "File chưa dùng được", "\n".join(chung), "loi")
         self._cap_nhat_nut()
 
-    def _dat(self, i: int, r: int, mo_ta: str, st: str, ma: str, note: str) -> None:
-        self.bang.setItem(i, 0, QTableWidgetItem(str(r)))
+    def _dat(self, i: int, r: int, mo_ta: str, st: str, ma: str, note: str, key: str = "") -> None:
+        o = QTableWidgetItem(str(r))
+        if key:  # dòng bị chặn (không khoá) không có ô tích
+            o.setData(KHOA, key)
+            o.setCheckState(Qt.CheckState.Checked if key in self.tich else Qt.CheckState.Unchecked)
+        self.bang.setItem(i, 0, o)
         bo = f"Dòng {r}"
         self.bang.setItem(i, 1, QTableWidgetItem(mo_ta.removeprefix(bo).removeprefix(" · ") or "Dòng bị chặn"))
         self.bang.setItem(i, COT_TRANG_THAI, QTableWidgetItem(st))
         self.bang.setItem(i, COT_MA, _o_ma(ma))
         self.bang.setItem(i, COT_GHI_CHU, _o_ghi_chu(che_so_trong_chu(note)))
 
+    # ----- tích chọn dòng để chạy -----
+    def _mac_dinh(self) -> set[str]:
+        """Dòng tích sẵn: chưa chạy hoặc Lỗi lần trước (Runner chạy lại được). Dòng đã xong, đã Lưu dở thì không tích."""
+        return {d.key for d in (self.lo.dong if self.lo else []) if self.p.store.get(d.key).trang_thai in (TrangThai.CHO, TrangThai.LOI)}
+
+    def _ve_tich(self) -> None:
+        for k, i in self.hang.items():
+            self.bang.item(i, 0).setCheckState(Qt.CheckState.Checked if k in self.tich else Qt.CheckState.Unchecked)
+        self._cap_nhat_nut()
+
+    def _doi_tich(self, o: QTableWidgetItem) -> None:
+        k = o.data(KHOA) if o.column() == 0 else None
+        if k:
+            (self.tich.add if o.checkState() == Qt.CheckState.Checked else self.tich.discard)(k)
+            self._cap_nhat_nut()
+
+    def _tich_het(self, on: bool) -> None:
+        self.tich = set(self.hang) if on else set()
+        self._ve_tich()
+
+    def _tich_loi(self) -> None:
+        self.tich = {k for k, i in self.hang.items() if self.bang.item(i, COT_TRANG_THAI).text() == "Lỗi"}
+        self._ve_tich()
+
     # ----- chạy -----
     def _cap_nhat_nut(self) -> None:
         ly_do = self._ly_do_khoa()
+        n, tong = len(self.tich & set(self.hang)), len(self.hang)
+        chay = ly_do or ("" if n else "Chưa chọn dòng nào: tích ô ở cột Dòng")
         self.nut_file.setEnabled(not self.p.dang_chay)
         self.nut_khac.setEnabled(not self.p.dang_chay)
         self.nut_kiem.setEnabled(not ly_do)
         for b in (self.nut_thu, self.nut_that):
-            b.setEnabled(not ly_do)
-            b.setToolTip(ly_do)
+            b.setEnabled(not chay)
+            b.setToolTip(chay)
+        self.dem_chon.setText(f"Đã chọn {n}/{tong}")
+        self.chon_tat_ca.setCheckState(Qt.CheckState.Checked if n and n == tong else Qt.CheckState.PartiallyChecked if n
+                                       else Qt.CheckState.Unchecked)
+        self.chon_loi.setEnabled(any(self.bang.item(i, COT_TRANG_THAI).text() == "Lỗi" for i in self.hang.values()))
 
     def bat_dau(self, that: bool = False) -> None:
         if self.p.dang_chay:
             hop_thong_bao(self, "Đang chạy", "Tool đang chạy một lô khác. Chờ xong rồi chạy.", "canh_bao")
             return
-        dong = self.lo.dong
+        dong = [d for d in self.lo.dong if d.key in self.tich]
+        if not dong:
+            return
         can_bo = self.can_bo.currentText().strip()
         s = self.p.settings
         # chỉ dòng CHO/LOI mới được Lưu; dòng đã xong, Cần kiểm tra hay dở dang thì Runner bỏ qua hoặc ghi Cần kiểm tra
@@ -383,6 +438,7 @@ class TabLuong(QWidget):
         self.worker.event.connect(self._su_kien)
         self.worker.hoi_so.connect(self._hoi_so)
         self.worker.finished.connect(self._xong)
+        self.chay_keys = [d.key for d in dong]
         self._khoa_khi_chay(that, len(dong))
         self.worker.start()
 
@@ -420,8 +476,10 @@ class TabLuong(QWidget):
             self.bang.setItem(i, COT_MA, _o_ma(ma))
         self.bang.setItem(i, COT_GHI_CHU, _o_ghi_chu(che_so_trong_chu(note)))
         self.bang.resizeRowToContents(i)
-        xong = sum(1 for j in self.hang.values() if self.bang.item(j, COT_TRANG_THAI).text() not in ("Chờ", "Đang chạy"))
-        self.p.tien_do = (min(xong + 1, len(self.hang)), len(self.hang))
+        if st != "Đang chạy":
+            self.da_xong.add(k)
+        n, xong = len(self.chay_keys), len(self.da_xong)  # tiến độ chỉ tính dòng của lượt này
+        self.p.tien_do = (min(xong + 1, n), n)
         dat_tien_do(self.tien_do, min(xong, self.tien_do.maximum()))
         if st != "Đang chạy":
             self._lam_chip()
@@ -480,6 +538,9 @@ class TabLuong(QWidget):
         self.doi()
 
     def _xong(self) -> None:
+        if self.p.che_do_chay == "that":  # chạy thử chỉ để soát: giữ dòng đã tích cho lần chạy thật
+            self.tich = self._mac_dinh()
+            self._ve_tich()
         self.p.dang_chay, self.p.che_do_chay, self.p.tien_do = False, None, None
         self.dung.hide()
         self.tien_do.hide()
