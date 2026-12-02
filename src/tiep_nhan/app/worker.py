@@ -52,7 +52,7 @@ class Worker(QThread):
         return self._so_moi or None
 
     def _lay_danh_ba(self, m: MplisPort) -> None:
-        """Làm mới danh sách người xử lý cho ô chọn ở màn Lô mới; lỗi thì bỏ qua, không ảnh hưởng lượt chạy."""
+        """Làm mới danh sách người xử lý cho ô Người xử lý ở tab Nhà ở liền kề; lỗi thì bỏ qua, không ảnh hưởng lượt chạy."""
         try:
             ds = m.ds_nguoi_xu_ly()
         except Exception as e:  # noqa: BLE001

@@ -1,6 +1,6 @@
-"""Màn "Luồng chuyển nhượng": 3 tab Chung cư / Liền kề / Đất nông nghiệp. Mỗi tab một luồng theo config/luong/<mã>.toml:
-chọn file Excel, xem lỗi từng dòng, chạy thử (điền phần tiếp nhận, không Lưu) hoặc chạy thật tới "Cập nhật phiếu chuyển".
-Luồng cũ (mẫu Vinhomes) vẫn ở các màn Lô mới → Kết quả."""
+"""Màn "Tiếp nhận hồ sơ": 3 tab Nhà ở liền kề / Chung cư / Đất nông nghiệp. Chung cư và Đất nông nghiệp chạy theo
+config/luong/<mã>.toml: chọn file Excel, xem lỗi từng dòng, chạy thử (điền phần tiếp nhận, không Lưu) hoặc chạy thật tới
+"Cập nhật phiếu chuyển". Nhà ở liền kề (luồng cũ, mẫu Vinhomes) ở app/tab_lien_ke.py."""
 from __future__ import annotations
 
 import html
@@ -10,8 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QRadioButton,
-                               QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFileDialog, QHBoxLayout, QLabel, QProgressBar, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..core.batch import LoLuong, nap_lo_luong
 from ..core.state import TrangThai
@@ -19,12 +18,13 @@ from ..domain.chuan_hoa import chuan_ma_phat_hanh, so_phat_hanh_hop_le
 from ..domain.luong import THU_TU, CauHinhLuong
 from ..infra.config import config_file, doc_luong
 from ..infra.excel_kiem import co_the_ghi, file_kiem
+from ..infra.excel_luong import ghi_file_mau
 from ..infra.excel_out import KetQuaDong, ghi_ket_qua
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (CHU, CHU_LOI, NEN_KEO, NHAN, VIEN_KEO, ChipLoc, DelegateTrangThai, NhanTrangThai, NutChinh, NutChu, NutPhu,
                         O_TimKiem, The, bo_dau, dat_thuoc_tinh, dat_tien_do, hang_nut, hop_nhap, hop_thong_bao, hop_xac_nhan, mau_nhan, nhan_icon, ve_icon)
-from .screens import (KHOA, LO_MOI, TRANG_THAI_THEO_ENUM, ManHinh, Phien, _bang, _chu_phu, _ghi_chu_the, _mo, _nhom_phan, _o_ma, _o_ghi_chu, _o_nhan,
-                      _tieu_de_the, _trang_thai_trong, _xoa_hang)
+from .screens import (KHOA, TRANG_THAI_THEO_ENUM, ManHinh, Phien, _bang, _chu_phu, _ghi_chu_the, _mo, _nhom_phan, _o_ma, _o_ghi_chu, _o_nhan,
+                      _trang_thai_trong, _xoa_hang)
 from .worker import KiemWorker, LuongWorker
 
 COT_TRANG_THAI, COT_MA, COT_GHI_CHU = 2, 3, 4
@@ -32,7 +32,10 @@ THU_TU_CHIP = ("Lỗi", "Cần kiểm tra", "Chờ", "Đang chạy", "Chạy th�
 
 
 class TabLuong(QWidget):
-    def __init__(self, p: Phien, ma: str, doi: Callable[[], None], di_toi: Callable[[int], None] = lambda _i: None):
+    CO_KIEM = True  # nút Kiểm trên MPLIS
+    NHAN_CAN_BO = "Người nhận bước Thụ lý (Chuyển phân công)"
+
+    def __init__(self, p: Phien, ma: str, doi: Callable[[], None]):
         super().__init__()
         self.p, self.ma, self.doi = p, ma, doi
         self.lo: LoLuong | None = None
@@ -51,20 +54,14 @@ class TabLuong(QWidget):
             lay.addStretch(1)
             return
         self.setAcceptDrops(True)
-        nut_cfg = NutChu("Mở file cấu hình", ve_icon("thu_muc", NHAN))
+        self.nut_cfg = nut_cfg = NutChu("Mở file cấu hình", ve_icon("thu_muc", NHAN))
         nut_cfg.setToolTip(str(config_file(f"luong/{ma}.toml")))
         nut_cfg.clicked.connect(lambda: _mo(config_file(f"luong/{ma}.toml")))
-        if self.cfg.trang_thai == "luong_cu":  # Liền kề: chỉ thẻ dẫn sang luồng cũ; các nút vẫn tạo (ẩn) để mọi tab cùng một kiểu
-            self.nut_sang = sang = NutChinh("Mở Lô mới →")
-            sang.clicked.connect(lambda: di_toi(LO_MOI))
-            lay.addWidget(The(_trang_thai_trong(
-                "excel", "Nhà ở liền kề dùng luồng có sẵn ở thanh bên trái:\n"
-                         "Lô mới → Kiểm tra dữ liệu → Ánh xạ danh mục → Chạy → Kết quả.", sang)), 1)
-        elif not self.cfg.san_sang:
+        if not self._dung_duoc():
             lay.addWidget(The(_trang_thai_trong("dong_ho", f"Luồng {self.cfg.ten} chưa có các bước nên chưa chạy được.", nut_cfg)), 1)
         ten = self.cfg.ten.lower()
 
-        # 1. Khung file: kéo thả hoặc chọn, giống màn Lô mới
+        # 1. Khung file: kéo thả hoặc chọn
         self.nut_file = NutChinh("Chọn file Excel…")
         self.nut_khac = NutPhu("Chọn file khác…")
         self.nut_kiem = NutPhu("Kiểm trên MPLIS")
@@ -83,7 +80,7 @@ class TabLuong(QWidget):
         h.addWidget(_chu_phu("hoặc"))
         h.addWidget(self.nut_file)
         h.addStretch(1)
-        h.addWidget(nut_cfg if self.cfg.san_sang else QWidget())
+        h.addWidget(self._nut_trong())
         co = QWidget()
         h = QHBoxLayout(co)
         h.setContentsMargins(0, 0, 0, 0)
@@ -104,6 +101,7 @@ class TabLuong(QWidget):
         cot.addWidget(self.phu_file)
         h.addLayout(cot, 1)
         h.addWidget(self.nut_kiem)
+        self.nut_kiem.setVisible(self.CO_KIEM)
         h.addWidget(self.nut_khac)
         self.trang_file = QStackedWidget()
         self.trang_file.addWidget(chua)
@@ -115,27 +113,10 @@ class TabLuong(QWidget):
         self.can_bo = QComboBox()
         self.can_bo.setEditable(True)
         self.can_bo.addItems([x for x in dict.fromkeys([str(self.cfg.hang_so.get("can_bo", "")), *p.settings.ds_can_bo]) if x])
-        self.r_thu = QRadioButton("Chạy thử: điền phần tiếp nhận rồi dừng, không Lưu")
-        self.r_that = QRadioButton("Chạy thật: Lưu lên MPLIS, làm tới Cập nhật phiếu chuyển")
-        self.r_thu.setChecked(True)
-        self.r_that.toggled.connect(lambda _c: self._cap_nhat_nut())
-        nhom = QButtonGroup(self)
-        nhom.addButton(self.r_thu)
-        nhom.addButton(self.r_that)
-        che_do = QVBoxLayout()
-        che_do.setSpacing(6)
-        nhan_cd = QLabel("Chế độ")
-        nhan_cd.setObjectName("nhanO")
-        che_do.addWidget(nhan_cd)
-        che_do.addWidget(self.r_thu)
-        che_do.addWidget(self.r_that)
-        luoi = QGridLayout()
-        luoi.setHorizontalSpacing(24)
-        luoi.addLayout(_o_nhan("Người nhận bước Thụ lý (Chuyển phân công)", self.can_bo), 0, 0)
-        luoi.addLayout(che_do, 0, 1)
-        luoi.setColumnStretch(0, 2)
-        luoi.setColumnStretch(1, 3)
-        self.the_lap = The(_tieu_de_the("Thiết lập chạy"), luoi, dem=16)
+        luoi = QHBoxLayout()
+        luoi.addLayout(_o_nhan(self.NHAN_CAN_BO, self.can_bo), 2)
+        luoi.addStretch(3)
+        self.the_lap = The(luoi, dem=14)
 
         # 3. Tiến độ (chỉ hiện khi đang chạy)
         self.tien_do = QProgressBar()
@@ -170,8 +151,13 @@ class TabLuong(QWidget):
         self.the_bang = The(loc, self.trang_bang, dem=12)
 
         # 5. Hàng nút
-        self.chay = NutChinh("Bắt đầu")
-        self.chay.clicked.connect(self.bat_dau)
+        self.nut_thu = NutPhu("Chạy thử")
+        self.nut_thu.setAccessibleDescription("Điền phần tiếp nhận rồi dừng, không Lưu lên MPLIS")
+        self.nut_thu.clicked.connect(lambda: self.bat_dau(that=False))
+        self.nut_that = NutChinh("Chạy thật")
+        self.nut_that.dat_chay_that(True)
+        self.nut_that.setAccessibleDescription("Lưu hồ sơ lên MPLIS; hỏi xác nhận trước")
+        self.nut_that.clicked.connect(lambda: self.bat_dau(that=True))
         self.dung = NutPhu("Dừng sau dòng này")
         self.dung.hide()
         self.dung.clicked.connect(self._dung)
@@ -181,26 +167,89 @@ class TabLuong(QWidget):
         self.tom_tat = _chu_phu("", xuong_dong=True)
         self.tom_tat.setTextFormat(Qt.TextFormat.PlainText)  # lỗi cấp file hiện nguyên văn, kể cả khi có dấu <
 
-        if self.cfg.san_sang:
+        if self._dung_duoc():
             lay.addWidget(self.vung)
             lay.addWidget(self.the_lap)
             lay.addWidget(self.tien_do)
             lay.addWidget(self.the_bang, 1)
-            hang_nut(lay, self.nut_xuat, self.dung, self.chay, trai=(self.tom_tat,))
+            hang_nut(lay, self.nut_xuat, self.dung, self.nut_thu, self.nut_that, trai=(self.tom_tat,))
             lay.itemAt(lay.count() - 1).layout().setStretchFactor(self.tom_tat, 1)  # tóm tắt dài chiếm chỗ trống, không xuống dòng sớm
         else:
-            for w in (self.vung, self.the_lap, self.tien_do, self.the_bang, self.chay, self.dung, self.nut_xuat, self.tom_tat):
+            for w in (self.vung, self.the_lap, self.tien_do, self.the_bang, self.nut_thu, self.nut_that, self.dung, self.nut_xuat, self.tom_tat):
                 w.setParent(self)
                 w.hide()
         self._lam_chip()
         self._cap_nhat_nut()
+
+    def hien(self) -> None:
+        self._cap_nhat_nut()
+
+    # ----- chỗ lớp con thay -----
+    def _dung_duoc(self) -> bool:
+        return self.cfg.san_sang
+
+    def _nut_trong(self) -> QWidget:
+        """Nút bên phải khung file khi chưa có file."""
+        w = QWidget()
+        if self.cfg.san_sang:
+            self.nut_mau = self._tao_nut_mau()
+            h = QHBoxLayout(w)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.setSpacing(8)
+            h.addWidget(self.nut_mau)
+            h.addWidget(self.nut_cfg)
+        return w
+
+    def _tao_nut_mau(self) -> NutChu:
+        b = NutChu("Tải file mẫu", ve_icon("tai_xuong", NHAN))
+        b.setToolTip("File Excel đúng các cột tool đọc; rê chuột vào tên cột để xem ví dụ")
+        b.clicked.connect(self._tai_mau)
+        return b
+
+    def _tai_mau(self) -> None:
+        cfg = self.cfg
+        f, _ = QFileDialog.getSaveFileName(self, "Lưu file mẫu", str(Path.home() / "Downloads" / f"mau_{cfg.ma}.xlsx"), "Excel (*.xlsx)")
+        if not f:
+            return
+        try:
+            ghi_file_mau(f, cfg.sheet, cfg.so_dong_tieu_de, cfg.cot, cfg.bat_buoc)
+        except PermissionError:
+            hop_thong_bao(self, "Không lưu được", "Hãy đóng file đó trong Excel rồi lưu lại.", "canh_bao")
+            return
+        hop_thong_bao(self, "Đã lưu file mẫu", f"{f}\n\nNhập mỗi hồ sơ một dòng, từ dòng {cfg.so_dong_tieu_de + 1}. Rê chuột vào tên cột để xem "
+                                               f"ví dụ; cột ghi \"Bắt buộc\" không được để trống. Xong thì thả file này vào tab {cfg.ten}.")
+
+    def _ly_do_khoa(self) -> str:
+        """Lý do chưa chạy được (hiện ở tooltip hai nút chạy); rỗng = chạy được."""
+        if self.p.dang_chay:
+            return "Tool đang chạy, chờ xong rồi chạy"
+        return "" if self.lo and self.lo.dong else "Chọn file có dòng chạy được trước"
+
+    def _hien_nut_chay(self, hien: bool) -> None:
+        self.nut_thu.setVisible(hien)
+        self.nut_that.setVisible(hien)
+
+    def _khoa_khi_chay(self, that: bool, n: int) -> None:
+        """Giao diện đầu một lượt chạy: khoá mọi tab (p.dang_chay), hiện Dừng và thanh tiến độ."""
+        self.p.dang_chay, self.p.tien_do = True, (0, n)  # chặn đóng cửa sổ và chặn chạy song song ở tab khác
+        self.p.che_do_chay = "that" if that else "thu"
+        self.loi_chung = ""
+        self._hien_nut_chay(False)
+        self.nut_xuat.hide()
+        self.dung.show()
+        self.dung.setEnabled(True)
+        dat_thuoc_tinh(self.tien_do, "cheDo", "that" if that else "thu")
+        self.tien_do.setRange(0, n)
+        self.tien_do.setValue(0)
+        self.tien_do.show()
+        self.doi()
 
     # ----- kéo thả -----
     def _hop_le(self, e) -> list[Path]:
         return [Path(u.toLocalFile()) for u in e.mimeData().urls() if u.toLocalFile().lower().endswith((".xlsx", ".xlsm"))]
 
     def dragEnterEvent(self, e) -> None:
-        if self.cfg.san_sang and not self.p.dang_chay and self._hop_le(e):
+        if self._dung_duoc() and not self.p.dang_chay and self._hop_le(e):
             e.acceptProposedAction()
             self.vung.dat(vien=CHU, dut=False)
 
@@ -307,20 +356,18 @@ class TabLuong(QWidget):
 
     # ----- chạy -----
     def _cap_nhat_nut(self) -> None:
-        ok = bool(self.cfg and self.cfg.san_sang and self.lo and self.lo.dong) and not self.p.dang_chay
+        ly_do = self._ly_do_khoa()
         self.nut_file.setEnabled(not self.p.dang_chay)
         self.nut_khac.setEnabled(not self.p.dang_chay)
-        self.nut_kiem.setEnabled(ok)
-        self.chay.setEnabled(ok)
-        self.chay.dat_chay_that(self.r_that.isChecked())
-        self.chay.setToolTip("" if ok else "Luồng này chạy ở màn Lô mới" if not self.cfg.san_sang else "Chọn file có dòng chạy được trước")
-        self.chay.setText("Bắt đầu chạy thật" if self.r_that.isChecked() else "Bắt đầu chạy thử")
+        self.nut_kiem.setEnabled(not ly_do)
+        for b in (self.nut_thu, self.nut_that):
+            b.setEnabled(not ly_do)
+            b.setToolTip(ly_do)
 
-    def bat_dau(self) -> None:
+    def bat_dau(self, that: bool = False) -> None:
         if self.p.dang_chay:
             hop_thong_bao(self, "Đang chạy", "Tool đang chạy một lô khác. Chờ xong rồi chạy.", "canh_bao")
             return
-        that = self.r_that.isChecked()
         dong = self.lo.dong
         can_bo = self.can_bo.currentText().strip()
         s = self.p.settings
@@ -336,22 +383,11 @@ class TabLuong(QWidget):
         self.worker.event.connect(self._su_kien)
         self.worker.hoi_so.connect(self._hoi_so)
         self.worker.finished.connect(self._xong)
-        self.p.dang_chay, self.p.tien_do = True, (0, len(dong))  # chặn đóng cửa sổ và chặn chạy song song luồng cũ
-        self.p.che_do_chay = "that" if that else "thu"
-        self.loi_chung = ""
-        self.chay.hide()
-        self.nut_xuat.hide()
-        self.dung.show()
-        self.dung.setEnabled(True)
-        dat_thuoc_tinh(self.tien_do, "cheDo", "that" if that else "thu")
-        self.tien_do.setRange(0, len(dong))
-        self.tien_do.setValue(0)
-        self.tien_do.show()
-        self.doi()
+        self._khoa_khi_chay(that, len(dong))
         self.worker.start()
 
     def _hoi_so(self, mo_ta: str, so: str) -> None:
-        """MPLIS báo trùng số phát hành: hỏi số mới ngay (giống màn Chạy). Bỏ qua thì dòng thành Cần kiểm tra."""
+        """MPLIS báo trùng số phát hành: hỏi số mới ngay. Bỏ qua thì dòng thành Cần kiểm tra."""
         cua_so = self.window()
         cua_so.raise_()
         cua_so.activateWindow()
@@ -413,7 +449,7 @@ class TabLuong(QWidget):
         self.tien_do.setValue(0)
         self.tien_do.show()
         self.p.tien_do = (0, len(self.lo.dong))
-        self.chay.hide()
+        self._hien_nut_chay(False)
         self.dung.show()
         self.dung.setEnabled(True)
         self.doi()
@@ -440,14 +476,14 @@ class TabLuong(QWidget):
         self.p.dang_chay, self.p.tien_do = False, None
         self.tien_do.hide()
         self.dung.hide()
-        self.chay.show()
+        self._hien_nut_chay(True)
         self.doi()
 
     def _xong(self) -> None:
         self.p.dang_chay, self.p.che_do_chay, self.p.tien_do = False, None, None
         self.dung.hide()
         self.tien_do.hide()
-        self.chay.show()
+        self._hien_nut_chay(True)
         self.nut_xuat.setVisible(self.bang.rowCount() > 0)
         self._lam_chip()
         dem = Counter(self.bang.item(i, COT_TRANG_THAI).text() for i in range(self.bang.rowCount()))
@@ -459,7 +495,7 @@ class TabLuong(QWidget):
             hop_thong_bao(self, "Dừng do lỗi chung", self.loi_chung, "loi")
 
     def xuat(self) -> None:
-        """Ghi `<file>_ket_qua.xlsx` cạnh file gốc. Không ghi Lịch sử: Lịch sử mở lại theo luồng cũ."""
+        """Ghi `<file>_ket_qua.xlsx` cạnh file gốc. Không ghi Lịch sử: Lịch sử chỉ giữ lô Nhà ở liền kề."""
         b = self.bang
         dong = [KetQuaDong(int(b.item(i, 0).text()), "" if b.item(i, COT_MA).text() == "—" else b.item(i, COT_MA).text(),
                            b.item(i, COT_TRANG_THAI).text(), che_so_trong_chu(b.item(i, COT_GHI_CHU).data(KHOA)))
@@ -474,24 +510,29 @@ class TabLuong(QWidget):
 
 
 class ManLuong(ManHinh):
-    TIEU_DE, MO_TA = "Luồng chuyển nhượng", "Chọn luồng, nạp file Excel, chạy thử để soát phần tiếp nhận rồi chạy thật tới Cập nhật phiếu chuyển."
+    TIEU_DE, MO_TA = "Tiếp nhận hồ sơ", "Chọn loại hồ sơ, thả file Excel vào rồi bấm Chạy thử hoặc Chạy thật."
 
     def __init__(self, p: Phien, di_toi: Callable[[int], None]):
         super().__init__(p, di_toi)
-        self.tabs = {ma: TabLuong(p, ma, self._doi, di_toi) for ma in THU_TU}
+        from .tab_lien_ke import TabLienKe  # tab_lien_ke kế thừa TabLuong ở file này
+        self.tabs = {ma: TabLienKe(p, self._doi) if ma == "lien_ke" else TabLuong(p, ma, self._doi) for ma in THU_TU}
         khung, self.nut_tab = _nhom_phan(*(t.cfg.ten if t.cfg else ma for ma, t in self.tabs.items()))
         self.trang = QStackedWidget()
         for (ma, t), b in zip(self.tabs.items(), self.nut_tab):
             self.trang.addWidget(t)
             b.clicked.connect(lambda _c=False, t=t: self.trang.setCurrentWidget(t))
-            if t.cfg and t.cfg.trang_thai == "luong_cu":
-                b.setToolTip("Chạy ở màn Lô mới (luồng cũ)")
         hang = QHBoxLayout()
         hang.setContentsMargins(0, 4, 0, 0)
         hang.addWidget(khung)
         hang.addStretch(1)
         self.goc.addLayout(hang)
         self.goc.addWidget(self.trang, 1)
+
+    def mo_tab(self, ma: str) -> TabLuong:
+        t = self.tabs[ma]
+        self.trang.setCurrentWidget(t)
+        self.nut_tab[list(self.tabs).index(ma)].setChecked(True)
+        return t
 
     def _doi(self) -> None:
         self.hien()  # một tab chạy thì khoá nút chọn file/chạy của mọi tab
@@ -500,4 +541,4 @@ class ManLuong(ManHinh):
     def hien(self) -> None:
         for t in self.tabs.values():
             if t.cfg:
-                t._cap_nhat_nut()
+                t.hien()

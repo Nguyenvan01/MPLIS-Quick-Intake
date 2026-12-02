@@ -517,3 +517,25 @@ def test_mot_nguoi_khong_ghi_so_giay_to_van_chay(tmp_path):
     lo = nap_lo_luong(tao_file(tmp_path, cfg, [dict(DONG_NN, ben_chuyen="Hộ bà Phạm Thị Thử")]), cfg)
     assert [d.excel_row for d in lo.dong] == [3]
     assert {v.ma for v in lo.van_de} == {"BR-02"} and all(v.muc == "canh_bao" for v in lo.van_de)
+
+
+@pytest.mark.parametrize("ma", ["chung_cu", "dat_nong_nghiep"])
+def test_file_mau_doc_lai_khong_loi_va_khong_co_dong_du_lieu(tmp_path, ma):
+    from openpyxl import load_workbook
+    from tiep_nhan.infra.excel_luong import ghi_file_mau
+    cfg = cau_hinh(ma)
+    f = ghi_file_mau(tmp_path / "mau.xlsx", cfg.sheet, cfg.so_dong_tieu_de, cfg.cot, cfg.bat_buoc)
+    lo = nap_lo_luong(f, cfg)
+    assert lo.dong == [] and lo.van_de == []  # không có dòng ví dụ: file mẫu để trống không chạy nhầm lên MPLIS được
+    ws = load_workbook(f)[cfg.sheet]
+    for ten, c in cfg.cot.items():
+        o = ws[f"{c['cot']}{cfg.so_dong_tieu_de}"]
+        assert o.value and o.comment and f"Ví dụ: {c['vi_du']}" in o.comment.text, ten
+        assert ("Bắt buộc" in o.comment.text) is (ten in cfg.bat_buoc), ten
+
+
+@pytest.mark.parametrize("ma", ["chung_cu", "dat_nong_nghiep"])
+def test_vi_du_cua_moi_cot_dung_dinh_dang_tool_doc(tmp_path, ma):
+    cfg = cau_hinh(ma)
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, [{t: c["vi_du"] for t, c in cfg.cot.items()}]), cfg)
+    assert len(lo.dong) == 1 and [v for v in lo.van_de if v.muc == "loi"] == []

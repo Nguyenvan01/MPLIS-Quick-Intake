@@ -1,7 +1,7 @@
-# Luồng 2 — Nhà ở liền kề: dùng luồng cũ (các màn Lô mới → Kiểm tra dữ liệu → Ánh xạ danh mục → Chạy → Kết quả),
-# có từ trước khi tạo hai luồng Chung cư và Đất nông nghiệp. Tab này chỉ dẫn sang đó, không có bước riêng.
+# Luồng 2 — Nhà ở liền kề: dùng luồng cũ (mẫu phiếu chuyển Vinhomes, đọc bằng nap_lo, chạy bằng Runner), có từ trước khi
+# tạo hai luồng Chung cư và Đất nông nghiệp. File này chỉ đặt tên tab; tab chạy trong app/tab_lien_ke.py, không có bước riêng.
 
-ten = "Liền kề"
+ten = "Nhà ở liền kề"
 trang_thai = "luong_cu"
 sheet = ""
 so_dong_tieu_de = 0
