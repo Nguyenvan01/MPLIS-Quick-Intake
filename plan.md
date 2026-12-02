@@ -145,6 +145,12 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   so tên không phân biệt dấu kiểu cũ/mới (Thuỷ = Thủy)
 - [x] 6.14 Bản 0.6.2 (02/12/2026): Đất nông nghiệp không kiểm tên người nộp / người bán MPLIS lấy từ GCN cũ với cột B
   (người dùng chốt: tên được phép khác); MPLIS không tự điền người nộp thì vẫn dừng trước khi Lưu
+  · Chạy tiếp dòng Cần kiểm tra: tích dòng rồi Chạy thật thì mở đúng hồ sơ đã Lưu và làm lại bước dở (chỉ 5 bước tự mở được:
+  Chuyển phân công, Cập nhật thành phần, Chuyển quyền Bước 1, Nhập đăng ký: chủ sử dụng, Lập phiếu chuyển; bước khác làm tay),
+  `core/luong_runner.py::buoc_lam_tiep` · dòng bị bỏ qua hiện trạng thái thật · "Chỉ chọn dòng lỗi" chọn cả Cần kiểm tra
+  · người nhận Thụ lý mặc định = tài khoản đăng nhập, khác thì không cho chạy thật (MPLIS báo "không có quyền" sau Chuyển phân công)
+  · thả file vào nhầm tab thì hỏi mở ở tab đúng mẫu · báo thiếu cột liền kề bằng tên cột Excel; sửa lỗi đọc file có STT ở dòng 1
+  · câu lỗi bỏ chữ kỹ thuật (Chromium, trace, net::ERR, tên lớp, tên lệnh MPLIS)
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

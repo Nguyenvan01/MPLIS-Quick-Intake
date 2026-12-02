@@ -165,7 +165,7 @@ def chon_tai_khoan(ds: dict[str, str], ten: str) -> str:
     khop = [tk for tk, ho_ten in ds.items() if tk.strip() == ten.strip() or khop_duoi_ten(ho_ten, ten)]
 
     if len(khop) != 1:
-        raise RuntimeError(f"Cán bộ XL '{ten}' khớp {len(khop)} tài khoản nhận bước Thụ lý")
+        raise RuntimeError(f"Cán bộ xử lý '{ten}' khớp {len(khop)} tài khoản nhận bước Thụ lý")
     return khop[0]
 
 

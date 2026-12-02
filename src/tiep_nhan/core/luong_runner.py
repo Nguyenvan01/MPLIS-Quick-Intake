@@ -14,6 +14,7 @@ cũng dừng (MPLIS không phải lúc nào cũng tự chặn thửa đang thụ
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from loguru import logger
@@ -23,13 +24,34 @@ from ..domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, DongLuong, so_chu
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import KhongDungApi, LuongPort, SoPhatHanhTrung
 from .loi import ly_do_loi
-from .state import StateStore, TrangThai
+from .state import BanGhi, StateStore, TrangThai
 
 EventFn = Callable[[str, str, str, str], None]  # (key, trạng thái, ghi chú, mã hồ sơ)
 
 
 def ten_buoc(ten: str) -> str:
     return TEN_BUOC.get(ten, ten)
+
+
+# Bước tự mở hồ sơ / tác vụ của nó nên làm lại riêng được. Bước khác cần hộp bước trước để mở (giữa wizard, giữa phiếu
+# chuyển) hoặc chỉ hiện ngay sau Lưu (chọn GCN): dừng ở đó thì làm tay trên MPLIS.
+LAM_TIEP_DUOC = ("chuyen_phan_cong", "cap_nhat_thanh_phan", "chuyen_quyen_buoc_1", "nhap_chu_su_dung", "lap_phieu_chuyen")
+
+
+def buoc_lam_tiep(cfg: CauHinhLuong, bg: BanGhi) -> int | None:
+    """Vị trí bước để chạy tiếp hồ sơ đã Lưu mà dừng giữa chừng; None = phải làm tay trên MPLIS.
+    Đọc từ ghi chú: "bước 'X': lỗi" thì làm lại X; "Xong bước: X" (tool bị tắt) thì làm từ bước sau X."""
+    if not (bg.ma_ho_so and bg.duong_dan):
+        return None
+    ma = {v: k for k, v in TEN_BUOC.items()}
+    if m := re.search(r"bước '([^']+)'", bg.ghi_chu):
+        i = cfg.buoc.index(ma[m[1]]) if ma.get(m[1]) in cfg.buoc else None
+    elif m := re.search(r"Xong bước: ([^)]+)", bg.ghi_chu):
+        b = ma.get(m[1].strip().rstrip("."))
+        i = cfg.buoc.index(b) + 1 if b in cfg.buoc else None
+    else:
+        return None
+    return i if i is not None and i < len(cfg.buoc) and cfg.buoc[i] in LAM_TIEP_DUOC else None
 
 
 class LuongRunner:
@@ -108,17 +130,20 @@ class LuongRunner:
         if bg.trang_thai.ket_thuc:
             self.emit(d.key, "Bỏ qua", "Đã xong ở lần chạy trước", bg.ma_ho_so)
             return
-        if bg.trang_thai is TrangThai.CAN_KIEM_TRA:
-            self.emit(d.key, "Bỏ qua", f"Cần người kiểm tra: {bg.ghi_chu}", bg.ma_ho_so)
-            return
         if bg.trang_thai not in (TrangThai.CHO, TrangThai.LOI):  # đã bấm Lưu ở lần trước mà chưa xong
             if self.dry_run:
-                self.emit(d.key, "Bỏ qua", "Hồ sơ đã lưu dở trên MPLIS, chạy thử không đụng tới", bg.ma_ho_so)
+                self.emit(d.key, "Bỏ qua", f"Cần người kiểm tra: {bg.ghi_chu}" if bg.trang_thai is TrangThai.CAN_KIEM_TRA
+                          else "Hồ sơ đã lưu dở trên MPLIS, chạy thử không đụng tới", bg.ma_ho_so)
                 return
-            note = (f"Dòng {d.excel_row}: lần trước dừng giữa chừng ({bg.ghi_chu}). Xử lý tiếp tay trên MPLIS; "
-                    "tool không làm lại để khỏi tạo trùng")
-            self.store.mark(d.key, TrangThai.CAN_KIEM_TRA, note, bg.ma_ho_so)
-            self.emit(d.key, "Cần kiểm tra", note, bg.ma_ho_so)
+            tu = buoc_lam_tiep(self.cfg, bg)
+            if tu is None:  # dừng ở Lưu / Chọn GCN hoặc không biết bước dở: không làm lại để khỏi tạo trùng
+                note = bg.ghi_chu if bg.trang_thai is TrangThai.CAN_KIEM_TRA else f"Dòng {d.excel_row}: lần trước dừng giữa chừng ({bg.ghi_chu})"
+                note += ". Không chạy tiếp được: làm tiếp tay trên MPLIS"
+                self.store.mark(d.key, TrangThai.CAN_KIEM_TRA, bg.ghi_chu if bg.trang_thai is TrangThai.CAN_KIEM_TRA else note, bg.ma_ho_so)
+                self.emit(d.key, "Cần kiểm tra", note, bg.ma_ho_so)
+                return
+            self.port.mo_ho_so(bg.duong_dan)
+            self._chay_buoc(d, tu, bg.ma_ho_so)
             return
 
         note = self._can_da_lam(d) or self._da_lap_phieu(d)
@@ -143,12 +168,16 @@ class LuongRunner:
             self.emit(d.key, "Lỗi", note, "")
             return
 
-        self.emit(d.key, "Đang chạy", "", "")
+        self._chay_buoc(d, 0, "")
+
+    def _chay_buoc(self, d: DongLuong, tu: int, ma: str) -> None:
+        """Các bước từ vị trí `tu`; `ma` là số biên nhận khi chạy tiếp hồ sơ đã Lưu."""
+        self.emit(d.key, "Đang chạy", "", ma)
         self.port.trace_start(d.key)
-        buoc, ma = "", ""
-        ctx = {"can_bo": self.can_bo}
+        buoc = ""
+        ctx = {"can_bo": self.can_bo} | ({"ma_ho_so": ma} if ma else {})
         try:
-            for buoc in self.cfg.buoc:
+            for buoc in self.cfg.buoc[tu:]:
                 if buoc == BUOC_LUU and self.dry_run:
                     anh = self.port.chup(d.key)
                     self.port.huy()

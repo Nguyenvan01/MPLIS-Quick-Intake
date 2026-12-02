@@ -213,7 +213,7 @@ def test_e2e_tab_chay_that_het_buoc_va_chay_lai_bo_qua(qtbot, tmp_path, monkeypa
     w.di_toi(S.LUONG)
     t = w.man[S.LUONG].tabs[ma]
     t.mo_file(tao_file(tmp_path, cfg, dong))
-    t.can_bo.setCurrentText("abc.tnmt")
+    assert t.can_bo.currentText() == "toi"  # mặc định người nhận Thụ lý là tài khoản đăng nhập
     t.bat_dau(that=True)
     qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
     tt = [t.bang.item(i, 2).text() for i in range(3)]
@@ -222,12 +222,16 @@ def test_e2e_tab_chay_that_het_buoc_va_chay_lai_bo_qua(qtbot, tmp_path, monkeypa
     assert f"bước '{cfg.buoc[-2]}'" not in t.bang.item(1, 4).data(S.KHOA)  # ghi tên bước tiếng Việt, không phải tên hàm
     assert f"Dòng {cfg.so_dong_tieu_de + 2}, bước" in t.bang.item(1, 4).data(S.KHOA)
     assert [b for r, b in fake.goi if r == cfg.so_dong_tieu_de + 1] == list(cfg.buoc)
-    assert all(c["can_bo"] == "abc.tnmt" for c in fake.ctx_nhan)
+    assert all(c["can_bo"] == "toi" for c in fake.ctx_nhan)
     assert not t.tich and not t.nut_that.isEnabled()  # dòng đã xong / Cần kiểm tra không tích sẵn
+    t.chon_loi.click()  # chọn cả dòng Cần kiểm tra
+    assert t.tich == {t.lo.dong[1].key}
     t.chon_tat_ca.click()
-    t.bat_dau(that=True)  # chạy lại cả file
+    da_goi = len(fake.goi)
+    t.bat_dau(that=True)  # chạy lại cả file: dòng xong giữ Thành công; dòng dừng giữa phiếu chuyển không làm tiếp được
     qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
-    assert fake.so_lan_luu == 3 and [t.bang.item(i, 2).text() for i in range(3)] == ["Bỏ qua"] * 3
+    assert fake.so_lan_luu == 3 and [t.bang.item(i, 2).text() for i in range(3)] == ["Thành công", "Cần kiểm tra", "Thành công"]
+    assert len(fake.goi) == da_goi and "làm tiếp tay trên MPLIS" in t.bang.item(1, 4).data(S.KHOA)
 
 
 def test_tab_luong_tich_chon_dong_chay_lai_dong_loi(qtbot, tmp_path, monkeypatch):
@@ -253,6 +257,44 @@ def test_tab_luong_tich_chon_dong_chay_lai_dong_loi(qtbot, tmp_path, monkeypatch
     assert t.tich == {d.key for d in t.lo.dong}
     t.chon_tat_ca.click()
     assert not t.tich and not t.nut_thu.isEnabled() and t.nut_thu.toolTip().startswith("Chưa chọn")
+
+
+def test_tab_luong_nguoi_nhan_thu_ly_khac_tai_khoan_thi_khong_chay_that(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    fake = FakeLuong()
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(fake))
+    bao = []
+    monkeypatch.setattr(man_luong, "hop_thong_bao", lambda _w, td, nd, *a, **k: bao.append((td, nd)))
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda *a, **k: True)
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    t.mo_file(tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC]))
+    t.can_bo.setCurrentText("ndanh.tnmt")
+    t.bat_dau(that=True)
+    assert not p.dang_chay and fake.so_lan_luu == 0
+    assert bao[0][0] == "Người nhận Thụ lý khác tài khoản đăng nhập" and "không có quyền" in bao[0][1]
+    t.bat_dau()  # chạy thử không chuyển phân công: vẫn chạy được
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert t.bang.item(0, 2).text() == "Chạy thử"
+
+
+def test_tab_luong_xac_nhan_ghi_so_dong_chay_tiep(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, nullcontext)
+    hoi = []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, nd, ct, *a, **k: hoi.append((td, nd)) and False)
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    f = tao_file(tmp_path, cau_hinh("chung_cu"), [dict(DONG_CC, ma_can_ho=f"T1-0{i}", ma_phat_hanh=f"TT 0000000{i}") for i in range(2)])
+    t.mo_file(f)
+    p.store.mark(t.lo.dong[0].key, TrangThai.CAN_KIEM_TRA, "Dòng 4, bước 'Chuyển phân công': x", "BN-1", duong_dan="u")
+    t.mo_file(f)
+    t.chon_tat_ca.click()
+    t.bat_dau(that=True)
+    assert hoi[0][0] == "Chạy thật 2 dòng Chung cư?" and "1 dòng đã Lưu sẽ chạy tiếp từ bước dở" in hoi[0][1]
 
 
 def _man_luong(qtbot, tmp_path, monkeypatch, tao_port):
@@ -640,11 +682,13 @@ def test_lien_ke_file_khong_doc_duoc_bao_trong_khung(cua_so, tmp_path):
 def test_lien_ke_file_sai_mau_bao_loi_cap_file(cua_so, tmp_path, monkeypatch):
     from tiep_nhan.app import tab_lien_ke
     from .test_luong import DONG_CC, cau_hinh, tao_file
+    from tiep_nhan.app import man_luong
     bao = []
     monkeypatch.setattr(tab_lien_ke, "hop_thong_bao", lambda _w, td, nd, *a, **k: bao.append(td))
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda *a, **k: False)  # file Chung cư: hỏi chuyển tab, bấm Thôi
     t = _tab(cua_so)
     t.mo_file(tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC]))
-    assert bao == ["File chưa dùng được"] and "File chưa dùng được" in t.nhan_file.text() and not t.nut_that.isEnabled()
+    assert not bao and "File chưa dùng được" in t.nhan_file.text() and not t.nut_that.isEnabled()
 
 
 def test_lien_ke_ghi_chu_che_so_cccd(cua_so, mau):
@@ -1005,3 +1049,38 @@ def test_tab_luong_tai_file_mau_dung_cot_cua_luong(qtbot, tmp_path, monkeypatch,
     t = w.man[S.LUONG].tabs[ma]
     t.nut_mau.click()
     assert bao == ["Đã lưu file mẫu"] and nap_lo_luong(ra, t.cfg).van_de == []
+
+
+# ----- thả nhầm tab (02/12/2026: khách thả file Chung cư vào tab Nhà ở liền kề) -----
+def test_tha_file_chung_cu_vao_tab_lien_ke_thi_hoi_mo_o_tab_chung_cu(cua_so, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong, tab_lien_ke
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+    hoi, bao = [], []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, nd, ct, nut, **k: hoi.append((td, nut)) or True)
+    monkeypatch.setattr(tab_lien_ke, "hop_thong_bao", lambda _w, td, *a, **k: bao.append(td))
+    f = tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC])
+    _tab(cua_so).mo_file(f)
+    m = cua_so.man[S.LUONG]
+    assert hoi == [("File này là mẫu Chung cư", "Mở ở tab Chung cư")] and not bao
+    assert m.trang.currentWidget() is m.tabs["chung_cu"] and m.tabs["chung_cu"].lo.file == f
+
+
+def test_tha_file_lien_ke_vao_tab_chung_cu_thi_hoi_mo_o_tab_lien_ke(cua_so, mau, monkeypatch):
+    from tiep_nhan.app import man_luong
+    hoi = []
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda _w, td, nd, ct, nut, **k: hoi.append(td) or False)
+    cua_so.man[S.LUONG].tabs["chung_cu"].mo_file(mau)
+    assert hoi == ["File này là mẫu Nhà ở liền kề"] and cua_so.phien.lo is None  # bấm Thôi: không nạp sang tab khác
+
+
+def test_file_khong_dung_mau_nao_bao_ten_cot_excel(cua_so, tmp_path, monkeypatch):
+    from openpyxl import Workbook
+    from tiep_nhan.app import tab_lien_ke
+    bao = []
+    monkeypatch.setattr(tab_lien_ke, "hop_thong_bao", lambda _w, td, nd, *a, **k: bao.append(nd))
+    f = tmp_path / "la.xlsx"
+    wb = Workbook()
+    wb.active.append(["STT", "Họ tên"])
+    wb.save(f)
+    _tab(cua_so).mo_file(f)
+    assert bao and "Mã đầu vào" in bao[0] and "Số tờ" in bao[0] and "ma_dau_vao" not in bao[0]

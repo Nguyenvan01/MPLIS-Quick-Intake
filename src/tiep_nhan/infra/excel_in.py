@@ -60,6 +60,8 @@ COLUMN_MAP: dict[str, str] = {
     "số hợp đồng": "ma_dau_vao",  # mẫu theo đợt không có Mã đầu vào
 }
 REQUIRED = {"stt", "so_thua", "so_to", "ma_dau_vao", "ong_ho_ten", "ba_ho_ten"}
+TEN_COT_BAT_BUOC = {"stt": "STT", "so_thua": "Thửa đất", "so_to": "Số tờ", "ma_dau_vao": "Mã đầu vào (hoặc Số hợp đồng)",
+                    "ong_ho_ten": "Họ và tên (Ông)", "ba_ho_ten": "Họ và tên (Bà)"}  # tên cột trong Excel, để báo người dùng
 
 
 @dataclass
@@ -112,7 +114,7 @@ def read_phieu(path: str | Path, sheet: str | None = None) -> ReadResult:
     columns: dict[str, int] = {}
     unmapped: list[str] = []
     for c in range(1, ws.max_column + 1):
-        upper, lower = header_val(h - 1, c), header_val(h, c)
+        upper, lower = header_val(h - 1, c) if h > 1 else "", header_val(h, c)
         label = lower or upper
         if not label:
             continue
@@ -130,7 +132,8 @@ def read_phieu(path: str | Path, sheet: str | None = None) -> ReadResult:
 
     missing = REQUIRED - columns.keys()
     if missing:
-        raise ExcelFormatError(f"Thiếu cột bắt buộc: {', '.join(sorted(missing))}")
+        raise ExcelFormatError("File không đúng mẫu phiếu chuyển Nhà ở liền kề, thiếu cột: "
+                               + ", ".join(TEN_COT_BAT_BUOC[k] for k in sorted(missing)))
 
     result = ReadResult(
         sheet=ws.title,

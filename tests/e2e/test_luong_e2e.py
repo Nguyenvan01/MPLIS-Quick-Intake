@@ -188,6 +188,21 @@ def test_dat_nong_nghiep_hop_ngoai_y_sau_luu_thi_can_kiem_tra_va_chay_dong_sau(m
     assert bg2.trang_thai is TrangThai.THANH_CONG and gia.ho_so[1]["tiep_nhan"]["thua"]["soThuTuThua"] == 1076
 
 
+def test_dat_nong_nghiep_chay_tiep_tu_buoc_loi_khong_tao_ho_so_moi(mplis, gia, store, tmp_path):
+    """Dòng Cần kiểm tra (đã Lưu, dừng ở bước sau): sửa xong chạy lại thì mở đúng hồ sơ, làm lại bước lỗi rồi đi tiếp."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    gia.hop_ngoai_y[(1, "thanh_phan")] = "Phiên làm việc của bạn đã kết thúc"
+    chay(mplis, cfg, dong, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA and "thanh_phan" not in gia.ho_so[0]["ghi"]
+    gia.hop_ngoai_y.clear()
+    mplis.page.goto("about:blank")  # như mở tool lại: trang đang ở chỗ khác
+    ev = chay(mplis, cfg, dong, store)
+    bg = store.get(dong[0].key)
+    assert ev[-1][1] == "Thành công", ev
+    assert len(gia.ho_so) == 1 and len(gia.da_goi("TiepNhanHoSo")) == 1 and bg.ma_ho_so == gia.ho_so[0]["soBienNhan"]
+    assert gia.ghi(gia.ho_so[0], "vi_tri")["giaDatTheoBangGia"] == "125000" and "phieu_chuyen" in gia.ho_so[0]["ghi"]
+
+
 def test_dat_nong_nghiep_thua_dang_co_ho_so_thi_khong_tao_lai(mplis, gia, store, tmp_path):
     """Chạy lại với bộ trạng thái mới (vd máy khác): thửa đã có hồ sơ chưa trả trên MPLIS thì dừng trước khi tạo."""
     cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])

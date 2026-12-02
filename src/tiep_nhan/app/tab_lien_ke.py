@@ -19,7 +19,7 @@ from ..core.runner import RunOptions
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..infra.config import assets_dir
-from ..infra.excel_in import ten_sheet
+from ..infra.excel_in import read_phieu, ten_sheet
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (NEN_XU_LY_TAY, VIEN_XU_LY_TAY, TRANG_THAI, NutPhu, The, bo_dau, hop_thong_bao,
                         hop_xac_nhan, nhan_icon, ten_ho_so, tep_trong_ghi_chu)
@@ -172,13 +172,21 @@ class TabLienKe(TabLuong):
         self.nut_xuat.setVisible(bool(p.ket_qua))
         self.hien_lo()
         chung = [che_so_trong_chu(v.noi_dung) for v in p.lo.van_de if v.excel_row == 0 and v.muc == "loi"]
-        if chung:
+        if chung and not (self.nham_tab and self.nham_tab(self, f)):
             hop_thong_bao(self, "File chưa dùng được", "\n".join(chung), "loi")
         trung = [v for v in p.lo.van_de if v.ma == "BR-03" and v.muc == "canh_bao"]
         if trung:  # tờ + thửa là duy nhất: báo ngay những dòng đã bị loại khỏi lô
             hop_thong_bao(self, f"Đã loại {len(trung)} dòng trùng tờ/thửa",
                           "\n".join(f"dòng {v.excel_row}: {v.noi_dung}" for v in trung)
                           + "\n\nCác dòng này không được nhập. Kiểm tra lại file Excel nếu cần.", "canh_bao")
+
+    def khop(self, f: Path) -> bool:
+        try:
+            ds = ten_sheet(f)
+            read_phieu(f, next((x for x in ds if bo_dau(x).startswith("phieu chuyen")), ds[0]))
+        except Exception:  # noqa: BLE001 — không đọc được theo mẫu liền kề là không khớp
+            return False
+        return True
 
     def _khong_doc_duoc(self, f: Path, ly_do: str) -> None:
         p = self.p
@@ -358,7 +366,7 @@ class TabLienKe(TabLuong):
         m.addAction("Chép mã hồ sơ", lambda: chep(ma)).setEnabled(ma != "—")
         m.addAction("Chép Tờ/thửa", lambda: chep(ten_ho_so(khoa))).setEnabled(bool(khoa))
         m.addAction("Mở ảnh form", lambda: _mo(anh)).setEnabled(bool(anh))
-        m.addAction("Mở trace", lambda: _mo(trace)).setEnabled(bool(trace))
+        m.addAction("Mở bản ghi thao tác", lambda: _mo(trace)).setEnabled(bool(trace))
         m.addSeparator()
         m.addAction(f"Chạy lại {len(lai)} hồ sơ đã chọn", lambda: self.chay_lai(lai)).setEnabled(bool(lai) and not p.dang_chay)
         m.exec(t.viewport().mapToGlobal(vi_tri))

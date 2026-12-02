@@ -547,9 +547,14 @@ def test_ly_do_loi_doi_loi_ky_thuat_sang_loi_de_hieu():
                                     '  - Expect "to_have_count" with timeout 30000ms')) == \
         'MPLIS vẫn hiện "Đang xử lý..." hoặc còn hộp thông báo chưa đóng sau 30 giây'
     assert ly_do_loi(AssertionError("Locator expected to be visible\nCall log:\n  - Expect \"to_be_visible\" with timeout 5000ms")) == \
-        "MPLIS không hiện màn hình tool đang chờ sau 5 giây"
+        "MPLIS không hiện màn hình cần thao tác sau 5 giây"
     assert ly_do_loi(RuntimeError("Không chọn được quy trình\nchi tiết")) == "Không chọn được quy trình"
-    assert ly_do_loi(ValueError("x")) == "Lỗi ngoài dự kiến (ValueError): x"
+    assert ly_do_loi(ValueError("x")) == "Lỗi chưa rõ nguyên nhân (chi tiết trong nhật ký): x"
+    assert ly_do_loi(AssertionError("Locator expected to be visible\nCall log:\n  - with timeout 5000ms")) == \
+        "MPLIS không hiện màn hình cần thao tác sau 5 giây"
+    from playwright.sync_api import Error as PwError
+    assert ly_do_loi(PwError("Page.goto: net::ERR_INTERNET_DISCONNECTED at https://x")) == "Mất kết nối tới MPLIS, kiểm tra mạng rồi chạy lại"
+    assert ly_do_loi(PwError("Target page, context or browser has been closed")) == "Cửa sổ trình duyệt bị đóng giữa chừng"
 
 
 class _FakeCham(FakeMplis):
