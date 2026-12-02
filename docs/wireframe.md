@@ -3,6 +3,11 @@
 Bản vẽ: https://claude.ai/artifact/QndsfoDxPfkD8YEqkD5LN8 (bấm Play để click qua thanh điều hướng).
 Luồng chính: M2 Lô mới → M3 Kiểm tra → M4 Danh mục → M5 Chạy → M6 Kết quả. Thanh bên trái cố định.
 
+> **Từ 02/12/2026, M2–M6 không còn là màn riêng.** Chúng gộp vào tab **Nhà ở liền kề** của màn Tiếp nhận hồ sơ (3 tab:
+> Nhà ở liền kề, Chung cư, Đất nông nghiệp): thả file → bảng hồ sơ có lỗi → Chạy thử / Chạy thật. Thanh bên chỉ còn
+> Tiếp nhận hồ sơ, Lịch sử, Cài đặt. Chi tiết và số phận từng chức năng cũ: `docs/superpowers/specs/2026-12-02-tab-lien-ke-design.md`.
+> Bảng dưới giữ để tra cứu quy tắc nghiệp vụ của từng phần.
+
 | Mã | Màn hình | Thành phần | Hành động / quy tắc |
 | --- | --- | --- | --- |
 | M1 | Đăng nhập (không làm màn riêng: người dùng tự đăng nhập trong cửa sổ Chromium, tool không lưu mật khẩu) | Địa chỉ MPLIS, tài khoản, mật khẩu, "Nhớ mật khẩu" | Đăng nhập → M2. Có mã xác thực: để người dùng nhập trong cửa sổ Chromium |

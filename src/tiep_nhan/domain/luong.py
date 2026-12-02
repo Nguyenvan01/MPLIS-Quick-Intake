@@ -15,7 +15,7 @@ from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, to_int
 from .models import Nguoi, VanDe
 from .rules import _loi_de_doc, _nguoi
 
-THU_TU = ("chung_cu", "lien_ke", "dat_nong_nghiep")  # thứ tự 3 tab
+THU_TU = ("lien_ke", "chung_cu", "dat_nong_nghiep")  # thứ tự 3 tab
 BUOC_LUU = "luu_ho_so"  # bước tạo hồ sơ trên MPLIS: chạy thử dừng ngay trước bước này
 BUOC_TRUOC_LUU = ("tiep_nhan",)  # các bước chỉ điền form, không ghi gì lên MPLIS: chỉ chúng được đứng trước BUOC_LUU
 
@@ -35,7 +35,7 @@ TEN_BUOC = {
 class CauHinhLuong:
     ma: str
     ten: str
-    trang_thai: str                      # "san_sang" | "luong_cu" (Liền kề: chạy ở màn Lô mới) | "cho_video"
+    trang_thai: str                      # "san_sang" | "luong_cu" (Nhà ở liền kề: app/tab_lien_ke.py) | "cho_video"
     sheet: str
     so_dong_tieu_de: int
     khoa: tuple[str, ...]

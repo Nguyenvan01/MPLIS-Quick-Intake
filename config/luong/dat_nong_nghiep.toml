@@ -30,23 +30,23 @@ ma_vach = "0"
 xoa_so_gcn = false
 
 [cot]
-ben_chuyen = { cot = "B", tieu_de = "Tên người chuyển quyền sử dụng đất" }   # "Hộ ông A, CCCD số: … và bà B, CCCD số: …"
-dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ" }
-so_thua = { cot = "D", tieu_de = "Thửa đất" }
-so_to = { cot = "E", tieu_de = "Tờ bản đồ" }
-dien_tich = { cot = "F", tieu_de = "Diện tích" }          # đối chiếu với thửa trên MPLIS lúc tìm thửa
-loai_dat = { cot = "H", tieu_de = "Loại đất" }
-gia_dat = { cot = "I", tieu_de = "Giá đất" }              # "125.000 đồng" → gõ 125000 như video (cột X = 125)
-thoi_han = { cot = "J", tieu_de = "Thời hạn sử dụng đất" }            # video KHÔNG sửa thời hạn trên MPLIS
-gcn_cu = { cot = "L", tieu_de = "Giấy tờ về quyền sử dụng đất" }      # lấy số phát hành để chọn đúng GCN
-so_phieu_chuyen = { cot = "M", tieu_de = "Số phiếu chuyển" }
-ma_ho_so = { cot = "N", tieu_de = "Mã hồ sơ" }
-ho_so_phap_ly = { cot = "O", tieu_de = "Hồ sơ pháp lý" }
-loai_ho_so = { cot = "P", tieu_de = "Loại hồ sơ" }
-loai_de_nghi = { cot = "Q", tieu_de = "Loại đề nghị" }
-ben_mua_ten = { cot = "R", tieu_de = "Thông tin về bên chuyển nhượng" }
-ben_mua_loai_giay_to = { cot = "S" }
-ben_mua_so_giay_to = { cot = "T", tieu_de = "Giấy tờ" }   # Số giấy tờ và Mã số thuế của bên mua
-ben_mua_dia_chi = { cot = "U", tieu_de = "Địa chỉ" }
-duong = { cot = "V", tieu_de = "Đường" }
-doan_duong = { cot = "W", tieu_de = "Đoạn đường" }
+ben_chuyen = { cot = "B", tieu_de = "Tên người chuyển quyền sử dụng đất", vi_du = "Hộ ông Lê Văn A, CCCD số: 001090000001 và bà Phạm Thị B, CCCD số: 001191000002", mo_ta = "Một hoặc hai người, mỗi người kèm \"CCCD số: …\"" }   # "Hộ ông A, CCCD số: … và bà B, CCCD số: …"
+dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ", vi_du = "Xã A, tỉnh B" }
+so_thua = { cot = "D", tieu_de = "Thửa đất", vi_du = 1075 }
+so_to = { cot = "E", tieu_de = "Tờ bản đồ", vi_du = 57 }
+dien_tich = { cot = "F", tieu_de = "Diện tích", vi_du = 696, mo_ta = "Diện tích (m²), phải khớp thửa trên MPLIS" }          # đối chiếu với thửa trên MPLIS lúc tìm thửa
+loai_dat = { cot = "H", tieu_de = "Loại đất", vi_du = "Đất trồng cây lâu năm" }
+gia_dat = { cot = "I", tieu_de = "Giá đất", vi_du = "125.000 đồng" }              # "125.000 đồng" → gõ 125000 như video (cột X = 125)
+thoi_han = { cot = "J", tieu_de = "Thời hạn sử dụng đất", vi_du = "15/10/2063" }            # video KHÔNG sửa thời hạn trên MPLIS
+gcn_cu = { cot = "L", tieu_de = "Giấy tờ về quyền sử dụng đất", vi_du = "Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000001 được UBND huyện X cấp", mo_ta = "Phải có \"số phát hành: …\" để tool chọn đúng GCN" }      # lấy số phát hành để chọn đúng GCN
+so_phieu_chuyen = { cot = "M", tieu_de = "Số phiếu chuyển", vi_du = 50 }
+ma_ho_so = { cot = "N", tieu_de = "Mã hồ sơ", vi_du = "H00.00-000000-0006" }
+ho_so_phap_ly = { cot = "O", tieu_de = "Hồ sơ pháp lý", vi_du = "Hợp đồng chuyển nhượng" }
+loai_ho_so = { cot = "P", tieu_de = "Loại hồ sơ", vi_du = "Chuyển nhượng quyền sử dụng đất" }
+loai_de_nghi = { cot = "Q", tieu_de = "Loại đề nghị", vi_du = "Chuyển nhượng" }
+ben_mua_ten = { cot = "R", tieu_de = "Thông tin về bên chuyển nhượng", vi_du = "CÔNG TY CỔ PHẦN X", mo_ta = "Tên bên nhận chuyển nhượng" }
+ben_mua_loai_giay_to = { cot = "S", vi_du = "Giấy chứng nhận kinh doanh", mo_ta = "Loại giấy tờ bên nhận chuyển nhượng" }
+ben_mua_so_giay_to = { cot = "T", tieu_de = "Giấy tờ", vi_du = "0000000002", mo_ta = "Số giấy tờ / mã số thuế bên nhận chuyển nhượng" }   # Số giấy tờ và Mã số thuế của bên mua
+ben_mua_dia_chi = { cot = "U", tieu_de = "Địa chỉ", vi_du = "Xã A, tỉnh B" }
+duong = { cot = "V", tieu_de = "Đường", vi_du = "Xã A" }
+doan_duong = { cot = "W", tieu_de = "Đoạn đường", vi_du = "Thuộc địa bàn xã A" }

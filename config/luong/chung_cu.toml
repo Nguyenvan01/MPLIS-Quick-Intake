@@ -3,6 +3,7 @@
 # [cot]: trường = { cot = "chữ cột", tieu_de = "chữ tiêu đề cột" }: ô tiêu đề phải đúng chữ đó, hoặc bắt đầu bằng chữ đó
 # (vd "Địa chỉ" khớp "Địa chỉ thường trú", không khớp "Ghi chú địa chỉ"). Tool đọc theo chữ cột và
 # kiểm tiêu đề, lệch thì báo lỗi BR-10 (chèn/bớt cột trong Excel thì sửa chữ cột ở đây).
+# vi_du, mo_ta: chỉ dùng cho nút "Tải file mẫu" (hiện trong ghi chú ô tiêu đề), tool không đọc khi chạy.
 
 ten = "Chung cư"
 trang_thai = "san_sang"
@@ -33,37 +34,37 @@ ma_vach = "0"
 xoa_so_gcn = true                     # video xóa ô Số giấy chứng nhận của phiếu chuyển
 
 [cot]
-ong_ho_ten = { cot = "B", tieu_de = "Họ và tên" }
-ong_nam_sinh = { cot = "C", tieu_de = "Năm sinh" }
-ong_cccd = { cot = "D", tieu_de = "CMND" }
-ong_dia_chi = { cot = "E", tieu_de = "Địa chỉ thường trú" }
-ba_ho_ten = { cot = "F", tieu_de = "Họ và tên" }
-ba_nam_sinh = { cot = "G", tieu_de = "Năm sinh" }
-ba_cccd = { cot = "H", tieu_de = "CMND" }
-ba_dia_chi = { cot = "I", tieu_de = "Địa chỉ thường trú" }
-so_thua = { cot = "J", tieu_de = "Thửa đất" }          # chỉ để hiển thị; video không nhập thửa lúc tiếp nhận
-so_to = { cot = "K", tieu_de = "Tờ bản đồ" }
-duong = { cot = "M", tieu_de = "Đường, Vị trí thửa đất" }           # Mục đích sử dụng → Đường
-doan_duong = { cot = "N", tieu_de = "Đường, Vị trí thửa đất" }          # Mục đích sử dụng → Đoạn đường
-gia_dat = { cot = "O", tieu_de = "Giá đất theo bảng giá" }           # Vị trí → Giá đất theo bảng giá
-he_so = { cot = "P", tieu_de = "hệ số" }               # Vị trí → Hệ số điều chỉnh
-toa = { cot = "R", tieu_de = "Tòa" }                   # Căn hộ → Thuộc chung cư
-ten_can_ho = { cot = "S", tieu_de = "Loại nhà ở" }     # Căn hộ → Tên căn hộ
-dt_san_can_ho = { cot = "V", tieu_de = "Xây dựng" }    # Căn hộ → Diện tích sàn
-dt_su_dung_can_ho = { cot = "W", tieu_de = "Sử dụng" } # Căn hộ → Diện tích sử dụng
-ma_can_ho = { cot = "Y", tieu_de = "Mã căn hộ" }       # Căn hộ → Số hiệu căn hộ
-ma_phat_hanh = { cot = "Z", tieu_de = "Mã phát hành" } # Giấy chứng nhận → Số phát hành
-loai_ho_so = { cot = "AA", tieu_de = "Loại hồ sơ" }
-loai_de_nghi = { cot = "AB", tieu_de = "Loại đề nghị" }
-ben_ban_ten = { cot = "AC", tieu_de = "Thông tin về bên chuyển nhượng" }
-ben_ban_loai_giay_to = { cot = "AD" }                  # cột không có tiêu đề riêng
-ben_ban_so_giay_to = { cot = "AE" }                    # Số giấy tờ và Mã số thuế của người bán
-ben_ban_dia_chi = { cot = "AF" }
-cap_nha = { cot = "AG", tieu_de = "Cấp nhà ở" }
-loai_nha = { cot = "AH" }
-dt_xay_dung = { cot = "AI", tieu_de = "Diện tích xây dựng" }
-dt_san = { cot = "AJ", tieu_de = "Diện tích sàn" }     # Nhà → Diện tích sàn và Diện tích sở hữu riêng
-nam_hoan_cong = { cot = "AK", tieu_de = "Năm hoàn thành xây dựng" }
-ma_ho_so = { cot = "AL", tieu_de = "Mã hồ sơ" }
-so_phieu_chuyen = { cot = "AM", tieu_de = "Số phiếu chuyển" }
-ho_so_phap_ly = { cot = "AN", tieu_de = "Hồ sơ pháp lý" }
+ong_ho_ten = { cot = "B", tieu_de = "Họ và tên", vi_du = "Nguyễn Văn A", mo_ta = "Người nhận thứ nhất (chồng, hoặc một mình)" }
+ong_nam_sinh = { cot = "C", tieu_de = "Năm sinh", vi_du = 1990 }
+ong_cccd = { cot = "D", tieu_de = "CMND", vi_du = "001090000001", mo_ta = "Số CCCD 12 chữ số" }
+ong_dia_chi = { cot = "E", tieu_de = "Địa chỉ thường trú", vi_du = "Xã A, tỉnh B" }
+ba_ho_ten = { cot = "F", tieu_de = "Họ và tên", vi_du = "Trần Thị B", mo_ta = "Người nhận thứ hai (vợ); để trống nếu chỉ một người" }
+ba_nam_sinh = { cot = "G", tieu_de = "Năm sinh", vi_du = 1991 }
+ba_cccd = { cot = "H", tieu_de = "CMND", vi_du = "001191000002", mo_ta = "Số CCCD 12 chữ số" }
+ba_dia_chi = { cot = "I", tieu_de = "Địa chỉ thường trú", vi_du = "Xã A, tỉnh B" }
+so_thua = { cot = "J", tieu_de = "Thửa đất", vi_du = 999 }          # chỉ để hiển thị; video không nhập thửa lúc tiếp nhận
+so_to = { cot = "K", tieu_de = "Tờ bản đồ", vi_du = 99 }
+duong = { cot = "M", tieu_de = "Đường, Vị trí thửa đất", vi_du = "Khu đô thị X", mo_ta = "Đường (Mục đích sử dụng → Đường)" }           # Mục đích sử dụng → Đường
+doan_duong = { cot = "N", tieu_de = "Đường, Vị trí thửa đất", vi_du = "Đường Y", mo_ta = "Đoạn đường (Mục đích sử dụng → Đoạn đường)" }          # Mục đích sử dụng → Đoạn đường
+gia_dat = { cot = "O", tieu_de = "Giá đất theo bảng giá", vi_du = 25000000 }           # Vị trí → Giá đất theo bảng giá
+he_so = { cot = "P", tieu_de = "hệ số", vi_du = 1.15 }               # Vị trí → Hệ số điều chỉnh
+toa = { cot = "R", tieu_de = "Tòa", vi_du = "T1" }                   # Căn hộ → Thuộc chung cư
+ten_can_ho = { cot = "S", tieu_de = "Loại nhà ở", vi_du = "Căn hộ chung cư số T1-01.01", mo_ta = "Tên căn hộ" }     # Căn hộ → Tên căn hộ
+dt_san_can_ho = { cot = "V", tieu_de = "Xây dựng", vi_du = 46.41, mo_ta = "Diện tích sàn căn hộ (m²)" }    # Căn hộ → Diện tích sàn
+dt_su_dung_can_ho = { cot = "W", tieu_de = "Sử dụng", vi_du = 42.58, mo_ta = "Diện tích sử dụng căn hộ (m²)" } # Căn hộ → Diện tích sử dụng
+ma_can_ho = { cot = "Y", tieu_de = "Mã căn hộ", vi_du = "T1-01.01" }       # Căn hộ → Số hiệu căn hộ
+ma_phat_hanh = { cot = "Z", tieu_de = "Mã phát hành", vi_du = "AA 00000001", mo_ta = "Số phát hành GCN: 2 chữ cái và 8 chữ số" } # Giấy chứng nhận → Số phát hành
+loai_ho_so = { cot = "AA", tieu_de = "Loại hồ sơ", vi_du = "Cấp giấy chứng nhận lần đầu" }
+loai_de_nghi = { cot = "AB", tieu_de = "Loại đề nghị", vi_du = "Cấp GCN quyền sử dụng đất" }
+ben_ban_ten = { cot = "AC", tieu_de = "Thông tin về bên chuyển nhượng", vi_du = "CÔNG TY CỔ PHẦN X", mo_ta = "Tên bên chuyển nhượng (chủ đầu tư)" }
+ben_ban_loai_giay_to = { cot = "AD", vi_du = "Giấy chứng nhận kinh doanh", mo_ta = "Loại giấy tờ bên chuyển nhượng" }                  # cột không có tiêu đề riêng
+ben_ban_so_giay_to = { cot = "AE", vi_du = "0000000001", mo_ta = "Số giấy tờ / mã số thuế bên chuyển nhượng" }                    # Số giấy tờ và Mã số thuế của người bán
+ben_ban_dia_chi = { cot = "AF", vi_du = "Xã A, tỉnh B", mo_ta = "Địa chỉ bên chuyển nhượng" }
+cap_nha = { cot = "AG", tieu_de = "Cấp nhà ở", vi_du = "Nhà chung cư - Cấp II" }
+loai_nha = { cot = "AH", vi_du = "Nhà chung cư 10<số tầng<=15 không có tầng hầm", mo_ta = "Loại nhà" }
+dt_xay_dung = { cot = "AI", tieu_de = "Diện tích xây dựng", vi_du = 46.41 }
+dt_san = { cot = "AJ", tieu_de = "Diện tích sàn", vi_du = 42.58 }     # Nhà → Diện tích sàn và Diện tích sở hữu riêng
+nam_hoan_cong = { cot = "AK", tieu_de = "Năm hoàn thành xây dựng", vi_du = 2025 }
+ma_ho_so = { cot = "AL", tieu_de = "Mã hồ sơ", vi_du = "H00.00-000000-0001" }
+so_phieu_chuyen = { cot = "AM", tieu_de = "Số phiếu chuyển", vi_du = 16 }
+ho_so_phap_ly = { cot = "AN", tieu_de = "Hồ sơ pháp lý", vi_du = "Hợp đồng mua bán căn hộ" }

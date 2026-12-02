@@ -5,7 +5,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
+from openpyxl.styles import Font
 from openpyxl.utils import column_index_from_string
 
 from .excel_in import ExcelFormatError, _merged_lookup, clean, norm
@@ -51,3 +53,24 @@ def doc_file(path: str | Path, sheet: str, so_dong_tieu_de: int, cot: dict[str, 
         if any(x is not None for x in v.values()):
             dong.append((r, v))
     return dong, loi
+
+
+def ghi_file_mau(dich: str | Path, sheet: str, so_dong_tieu_de: int, cot: dict[str, dict[str, Any]], bat_buoc: tuple[str, ...] = ()) -> Path:
+    """File Excel mẫu theo cấu hình luồng: dòng tiêu đề đúng cột tool đọc, ví dụ và mô tả nằm trong ghi chú ô tiêu đề.
+    Cố ý không có dòng dữ liệu: file mẫu để trống thì không có gì để chạy nhầm lên MPLIS."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet or "Sheet1"
+    if so_dong_tieu_de > 1:
+        ws.cell(1, 1, f"Nhập mỗi hồ sơ một dòng, từ dòng {so_dong_tieu_de + 1}. Rê chuột vào tên cột để xem ví dụ.").font = Font(italic=True)
+    for ten, c in cot.items():
+        o = ws.cell(so_dong_tieu_de, column_index_from_string(c["cot"]), c.get("tieu_de") or c.get("mo_ta") or ten)
+        o.font = Font(bold=True)
+        chu = "\n".join(x for x in (c.get("mo_ta", ""), f"Ví dụ: {c['vi_du']}" if "vi_du" in c else "",
+                                     "Bắt buộc" if ten in bat_buoc else "") if x)
+        if chu:
+            o.comment = Comment(chu, "Nhập phiếu MPLIS", width=320, height=110)
+        ws.column_dimensions[c["cot"]].width = max(12, min(40, len(str(o.value)) + 4))
+    ws.freeze_panes = ws.cell(so_dong_tieu_de + 1, 1)
+    wb.save(dich)
+    return Path(dich)

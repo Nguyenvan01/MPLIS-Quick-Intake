@@ -15,11 +15,12 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QListWidget, Q
 from .. import __version__
 from ..infra.logging import che_so_trong_chu
 from . import screens as S
-from .giao_dien import (NEN_CHON, NEN_RE, TRANG, CHE_DO, CHU, CHU_NHAN, CHU_PHU, NHAN, TRANG_THAI, VIEN, VIEN_O, VONG_FOCUS, DaiCheDo, TY_LE, _font, _font_tieu_de,
+from .giao_dien import (NEN_CHON, NEN_RE, CHE_DO, CHU, CHU_PHU, NHAN, VONG_FOCUS, DaiCheDo, TY_LE, _font, _font_tieu_de,
                         ap_giao_dien, chuyen_canh, co_hieu_ung, hop_thong_bao, nap_font, ve_anh, ve_logo)
 from .screens import MAN_HINH, Phien, phien_mac_dinh
+from .tab_lien_ke import doc_che_do
 
-SO_BUOC = 5
+ICON_MUC = ("excel", "dong_ho", "cai_dat")  # Tiếp nhận hồ sơ, Lịch sử, Cài đặt
 TIEU_DE = f"Thêm mới nhanh hồ sơ tiếp nhận MPLIS — v{__version__}"
 DAU_CHAY_THAT = "● CHẠY THẬT – "
 K = 1 / TY_LE  # thanh bên giữ cỡ như trước khi thu nhỏ cả app
@@ -30,30 +31,15 @@ def _k(x: float) -> int:
 
 
 class _DelegateNav(QStyledItemDelegate):
-    """Vẽ mốc tròn, chữ và huy hiệu của từng mục."""
-    CAO, KE = 44, 18  # chiều cao mục; khoảng chừa cho đường kẻ trước mục Lịch sử
+    """Vẽ icon, chữ và huy hiệu của từng mục."""
+    CAO = 44  # chiều cao mục
 
     def __init__(self, cua_so: "MainWindow"):
         super().__init__(cua_so)
         self.w = cua_so
 
     def sizeHint(self, o, i) -> QSize:
-        return QSize(0, _k(self.CAO + (self.KE if i.row() == SO_BUOC else 0)))
-
-    def _ve_moc(self, p: QPainter, tam: QPointF, so: int, trang_thai: str) -> None:
-        if trang_thai == "xong":
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(NHAN))
-            p.drawEllipse(tam, 11, 11)
-            p.drawPixmap(QRectF(tam.x() - 7, tam.y() - 7, 14, 14), ve_anh("xong", TRANG, 14), QRectF(0, 0, 28, 28))
-            return
-        mo = trang_thai == "mo"
-        p.setPen(QPen(QColor(NHAN if mo else VIEN_O), 2 if mo else 1.5))
-        p.setBrush(QColor(TRANG))
-        p.drawEllipse(tam, 10, 10)
-        p.setPen(QColor(NHAN if mo else CHU_NHAN))
-        p.setFont(_font(12, QFont.Weight.DemiBold))
-        p.drawText(QRectF(tam.x() - 11, tam.y() - 11, 22, 22), Qt.AlignmentFlag.AlignCenter, str(so))
+        return QSize(0, _k(self.CAO))
 
     def paint(self, p: QPainter, o, i) -> None:
         r = i.row()
@@ -62,11 +48,6 @@ class _DelegateNav(QStyledItemDelegate):
         p.save()
         p.scale(K, K)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if r == SO_BUOC:
-            y = khung.y() + self.KE // 2
-            p.setPen(QPen(QColor(VIEN), 1))
-            p.drawLine(khung.x() + 8, y, khung.right() - 8, y)
-            khung.setTop(khung.y() + self.KE)
         khung = khung.adjusted(0, 2, 0, -2)
         chon = bool(o.state & QStyle.StateFlag.State_Selected)
         p.setPen(Qt.PenStyle.NoPen)
@@ -86,11 +67,7 @@ class _DelegateNav(QStyledItemDelegate):
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(QRectF(khung).adjusted(1, 1, -1, -1), 10, 10)
         tam = QPointF(khung.x() + 21, khung.center().y() + 0.5)
-        if r < SO_BUOC:
-            self._ve_moc(p, tam, r + 1, "mo" if chon else self.w.trang_thai_buoc[r])
-        else:
-            mau = NHAN if chon else CHU_PHU
-            p.drawPixmap(QRectF(tam.x() - 9, tam.y() - 9, 18, 18), ve_anh(("excel", "dong_ho", "cai_dat")[r - SO_BUOC], mau, 18), QRectF(0, 0, 36, 36))
+        p.drawPixmap(QRectF(tam.x() - 9, tam.y() - 9, 18, 18), ve_anh(ICON_MUC[r], NHAN if chon else CHU_PHU, 18), QRectF(0, 0, 36, 36))
         huy_hieu = self.w.huy_hieu.get(r)
         phai = khung.right() - 8
         if huy_hieu:
@@ -118,7 +95,6 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(_k(1100), _k(700))
         self.resize(_k(1280), _k(820))  # giữ cỡ cửa sổ trên màn hình như trước khi thu nhỏ
         self.phien = phien or phien_mac_dinh()
-        self.trang_thai_buoc = ["chua"] * SO_BUOC
         self.huy_hieu: dict[int, tuple[str, str, str]] = {}
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
@@ -131,6 +107,7 @@ class MainWindow(QMainWindow):
             self.nav.addItem(QListWidgetItem(ten))
             self.stack.addWidget(m)
             m.doi.connect(self._lam_moi)
+        self.man[S.LICH_SU].mo_lo.connect(self._mo_lo)
         self.nav.currentRowChanged.connect(self._doi_man)
         self.y_truot: float | None = None  # vị trí ô chọn trên thanh trái trong lúc trượt; None khi đứng yên
         self.dong_nav = QVariantAnimation(self, duration=180, easingCurve=QEasingCurve.Type.OutCubic)
@@ -174,42 +151,29 @@ class MainWindow(QMainWindow):
         hieu.setSpacing(_k(10))
         hieu.addWidget(logo)
         hieu.addLayout(cot, 1)
-        nhom = QLabel("CÁC BƯỚC CỦA LÔ")
-        nhom.setObjectName("nhanNhom")
-        f = _font(_k(12), QFont.Weight.DemiBold)
-        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.6 * K)
-        nhom.setFont(f)
-        nhom.setContentsMargins(_k(8), 0, 0, _k(6))
         lay.addLayout(hieu)
-        lay.addWidget(nhom)
         lay.addWidget(self.nav, 1)
         return khung
 
     def _lam_moi(self) -> None:
-        """Vẽ lại mọi phần của cửa sổ phụ thuộc trạng thái lô: mốc, huy hiệu, dải chế độ, thẻ đáy."""
+        """Vẽ lại phần phụ thuộc trạng thái chạy: huy hiệu "Đang chạy", dải chế độ, tiêu đề cửa sổ."""
         p = self.phien
-        lo = p.lo
-        thieu = p.dm.chua_anh_xa(lo.ho_so) if lo else {}
-        self.trang_thai_buoc = ["xong" if lo else "chua", "xong" if lo and not lo.co_loi else "chua", "xong" if lo and not thieu else "chua",
-                                "xong" if p.ket_qua and not p.dang_chay else "chua", "chua"]
-        hh: dict[int, tuple[str, str, str]] = {}
-        so_loi = sum(v.muc == "loi" for v in lo.van_de) if lo else 0
-        do, cam = TRANG_THAI["Lỗi"], TRANG_THAI["Cần kiểm tra"]
-        if so_loi:
-            hh[1] = (f"{so_loi} lỗi", do[1], do[0])
-        if thieu:
-            hh[2] = (f"còn {len(thieu)}", cam[1], cam[0])
-        if p.dang_chay and p.tien_do and p.che_do_chay:
+        self.huy_hieu = {}
+        if p.dang_chay and p.che_do_chay:
             cd = CHE_DO[p.che_do_chay]
-            hh[3] = (f"{p.tien_do[0]}/{p.tien_do[1]}", cd["nen_nhan"], cd["chu_nhan"])
-        tay = sum(1 for v in p.ket_qua.values() if v[0] in S.CAN_XU_LY)
-        if tay:
-            hh[4] = (f"{tay} cần xử lý", cam[1], cam[0])
-        self.huy_hieu = hh
+            self.huy_hieu[S.LUONG] = ("Đang chạy", cd["nen_nhan"], cd["chu_nhan"])
         self.nav.viewport().update()
-        dang_o_chay = self.stack.currentIndex() == S.CHAY
-        self.dai.dat(p.che_do_chay or (self.man[S.CHAY].che_do_chon() if dang_o_chay else None))
+        self.dai.dat(p.che_do_chay)
         self.setWindowTitle((DAU_CHAY_THAT if p.che_do_chay == "that" else "") + TIEU_DE)
+
+    def _mo_lo(self, x: dict | None) -> None:
+        """Lịch sử → tab Nhà ở liền kề; x là lô cần nạp lại (None: chỉ mở tab)."""
+        if self.phien.dang_chay:
+            return
+        self.di_toi(S.LUONG)
+        t = self.man[S.LUONG].mo_tab("lien_ke")
+        if x:
+            t.mo_file(Path(x["file"]), sheet=x["sheet"] or None, che_do=doc_che_do(x["che_do_gom"]) if x["che_do_gom"] else None)
 
     def di_toi(self, i: int) -> None:
         self.nav.setCurrentRow(i)
@@ -217,7 +181,7 @@ class MainWindow(QMainWindow):
         self._lam_moi()
 
     def _y_muc(self, i: int) -> float:
-        return self.nav.visualItemRect(self.nav.item(i)).y() + (_k(_DelegateNav.KE) if i == SO_BUOC else 0)
+        return self.nav.visualItemRect(self.nav.item(i)).y()
 
     def _truot(self, y: float | None) -> None:
         self.y_truot = y
