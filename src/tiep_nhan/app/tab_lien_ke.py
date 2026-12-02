@@ -21,9 +21,9 @@ from ..domain.gom_ho_so import CheDoGom
 from ..infra.config import assets_dir
 from ..infra.excel_in import ten_sheet
 from ..infra.logging import che_so_trong_chu
-from .giao_dien import (NEN_XU_LY_TAY, VIEN_XU_LY_TAY, TRANG_THAI, NutPhu, The, bo_dau, dat_tien_do, hop_thong_bao,
+from .giao_dien import (NEN_XU_LY_TAY, VIEN_XU_LY_TAY, TRANG_THAI, NutPhu, The, bo_dau, hop_thong_bao,
                         hop_xac_nhan, nhan_icon, ten_ho_so, tep_trong_ghi_chu)
-from .man_luong import COT_GHI_CHU, COT_MA, COT_TRANG_THAI, TabLuong
+from .man_luong import COT_GHI_CHU, COT_MA, TabLuong
 from .screens import CAN_XU_LY, KHOA, TACH_TEN, TEN_BANG, TRANG_THAI_THEO_ENUM, HopAnhXa, Phien, _mo
 from .worker import Worker
 
@@ -72,8 +72,6 @@ class TabLienKe(TabLuong):
         lay = self.layout()
         lay.insertWidget(lay.indexOf(self.the_lap), self.dai_anh_xa)
         lay.insertWidget(lay.indexOf(self.the_lap), self.dai_chay_lai)
-        self.chay_keys: list[str] = []
-        self.da_xong: set[str] = set()
         self.bang.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.bang.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.bang.customContextMenuRequested.connect(self._menu)
@@ -106,6 +104,13 @@ class TabLienKe(TabLuong):
     def hien(self) -> None:
         self._nap_can_bo()
         self._cap_nhat_nut()
+
+    def _mac_dinh(self) -> set[str]:
+        """Vừa "Chạy lại" thì tích đúng các hồ sơ đã đặt lại; không thì hồ sơ chưa chạy hoặc Lỗi lần trước."""
+        p = self.p
+        if p.can_chay is not None:
+            return {h.key for h in p.can_chay}
+        return {h.key for h in (p.lo.ho_so if p.lo else []) if p.store.get(h.key).trang_thai in (TrangThai.CHO, TrangThai.LOI)}
 
     # ----- người xử lý -----
     def _tai_khoan(self) -> str:
@@ -157,6 +162,7 @@ class TabLienKe(TabLuong):
         p.can_chay, p.da_reset = None, False
         self.dai_chay_lai.hide()
         p.nap()
+        self.tich = self._mac_dinh()
         p.ket_qua = {}
         for hs in p.lo.ho_so:
             bg = p.store.get(hs.key)
@@ -182,7 +188,7 @@ class TabLienKe(TabLuong):
         self.nhan_file.dat("Không đọc được", "Lỗi")
         self.phu_file.setText(ly_do[:120] + ("…" if len(ly_do) > 120 else ""))
         self.phu_file.setToolTip(ly_do)
-        self.hang = {}
+        self.hang, self.tich = {}, set()
         self.bang.setRowCount(0)
         self.dai_anh_xa.hide()
         self.nut_xuat.hide()
@@ -244,7 +250,7 @@ class TabLienKe(TabLuong):
         self.tom_tat.setToolTip("\n".join(cb_file))
 
     def _dat_lk(self, i: int, so_dong: str, ten: str, st: str, ma: str, note: str, key: str) -> None:
-        self._dat(i, 0, "", st, ma, note)
+        self._dat(i, 0, "", st, ma, note, key)
         self.bang.item(i, 0).setText(so_dong)
         o = self.bang.item(i, 1)
         o.setText(ten)
@@ -276,10 +282,12 @@ class TabLienKe(TabLuong):
             self.hien_lo()
             if self._ly_do_khoa():
                 return
+        ho_so = [hs for hs in p.lo.ho_so if hs.key in self.tich]
+        if not ho_so:
+            return
         if tk:
             s.ds_can_bo = [tk] + [x for x in s.ds_can_bo if x != tk]
             s.save()
-        ho_so = p.can_chay if p.can_chay is not None else p.lo.ho_so
         con = [hs for hs in ho_so if p.store.get(hs.key).trang_thai not in BO_QUA]
         if that and not hop_xac_nhan(self, f"Chạy thật {len(con)} hồ sơ?", f"Tool sẽ Lưu {len(con)} hồ sơ lên MPLIS. Hồ sơ đã lưu không xóa được từ tool.",
                                      [("File", p.file.name), ("Hệ thống", urlsplit(s.mplis_url).netloc), ("Tài khoản", s.username or "Chưa khai"),
@@ -287,10 +295,7 @@ class TabLienKe(TabLuong):
                                       ("Tra trùng", "Bật" if s.tim_trung_truoc or p.da_reset else "Tắt")],
                                      f"Chạy thật {len(con)} hồ sơ", kieu="chay_that"):
             return
-        self.chay_keys, self.da_xong = [hs.key for hs in ho_so], set()
-        for k in self.chay_keys:
-            self.bang.item(self.hang[k], COT_TRANG_THAI).setText("Chờ")
-        self._lam_chip()
+        self.chay_keys = [hs.key for hs in ho_so]
         opts = RunOptions(dry_run=not that, tai_khoan=s.username, tim_trung_truoc=s.tim_trung_truoc or p.da_reset)  # đã đặt lại thì buộc tra trùng
         self.worker = Worker(ho_so, p.store, p.tao_port, opts)
         self.worker.event.connect(self._su_kien)
@@ -309,11 +314,7 @@ class TabLienKe(TabLuong):
             st, note, ma = self.p.ket_qua[k][0], self.p.ket_qua[k][1], ma or self.p.ket_qua[k][2]
         if st != "Đang chạy" and k in self.hang:
             self.p.ket_qua[k] = (st, note, ma)
-            self.da_xong.add(k)
         super()._su_kien(k, st, note, ma)
-        n, xong = len(self.chay_keys), len(self.da_xong)  # tiến độ chỉ tính hồ sơ của lượt này
-        self.p.tien_do = (min(xong + 1, n), n)
-        dat_tien_do(self.tien_do, min(xong, self.tien_do.maximum()))
 
     def _xong(self) -> None:
         p = self.p
@@ -388,6 +389,7 @@ class TabLienKe(TabLuong):
         for k in tat_ca:
             p.ket_qua.pop(k, None)
         p.can_chay, p.da_reset = [hs for hs in p.lo.ho_so if hs.key in tat_ca], True
+        self.tich = self._mac_dinh()
         self.hien_lo()
         self.dai_chay_lai_chu.setText(f"Lần chạy tới chỉ chạy lại {len(p.can_chay)} hồ sơ")
         self.dai_chay_lai.show()
@@ -395,3 +397,5 @@ class TabLienKe(TabLuong):
     def bo_chay_lai(self) -> None:
         self.p.can_chay = None  # da_reset giữ tới hết lượt chạy kế tiếp: hồ sơ đã đặt lại vẫn được tra trùng
         self.dai_chay_lai.hide()
+        self.tich = self._mac_dinh()
+        self._ve_tich()

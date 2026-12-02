@@ -16,6 +16,7 @@ from ..infra.excel_kiem import ghi_file_kiem
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import HetPhien, KhongDungApi, LuongPort
 from .batch import LoLuong
+from .loi import ly_do_loi
 from .state import StateStore, TrangThai
 
 NHOM = (("Khớp", "khớp"), ("Đã sửa", "đã sửa"), ("CẦN XEM", "cần xem"), ("Đã chạy", "đã chạy"), ("Đang dở", "đã chạy"))
@@ -49,7 +50,7 @@ def kiem_lo(lo: LoLuong, port: LuongPort, store: StateStore, tien_do: Callable[[
             except (HetPhien, KhongDungApi):  # hết phiên / tắt API: giống nhau cho mọi dòng, dừng cả lượt
                 raise
             except Exception as e:  # noqa: BLE001 — một dòng tra lỗi không dừng cả file
-                ly_do = che_so_trong_chu(f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")[:150]
+                ly_do = che_so_trong_chu(ly_do_loi(e))[:150]
                 kq = KetQuaKiem(d.excel_row, f"CẦN XEM: không tra được MPLIS ({ly_do})")
             else:
                 ma = so_chu(d.gia_tri.get("ma_ho_so")).strip()

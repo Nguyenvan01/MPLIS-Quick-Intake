@@ -11,6 +11,7 @@ from ..domain.chuan_hoa import chuan_ma_phat_hanh
 from ..domain.models import HoSo
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import MplisPort, SoPhatHanhTrung, so_sanh
+from .loi import ly_do_loi
 from .state import StateStore, TrangThai
 
 # on_event(key, trang_thai, ghi_chu, ma_ho_so)
@@ -217,9 +218,7 @@ class Runner:
                 trace = self.port.trace_stop(hs.key, keep=True)
             except Exception:  # noqa: BLE001 — Chromium đã đóng: vẫn ghi lỗi và chạy tiếp lô
                 trace = None
-            dong = str(e).splitlines()[0][:200] if str(e) else ""
-            # RuntimeError là lý do tool/MPLIS viết sẵn bằng tiếng Việt: không kèm tên lớp; lỗi khác giữ tên để dễ tra
-            msg = che_so_trong_chu(dong if isinstance(e, RuntimeError) and dong else f"{type(e).__name__}: {dong}")
+            msg = che_so_trong_chu(ly_do_loi(e))
             # chỉ ghi Lỗi khi chưa bấm Lưu: không đè DANG_TAO, mốc sau Lưu hay trạng thái đã xong
             if not self.opts.dry_run and self.store.get(hs.key).trang_thai in (TrangThai.CHO, TrangThai.LOI):
                 self.store.mark(hs.key, TrangThai.LOI, msg)

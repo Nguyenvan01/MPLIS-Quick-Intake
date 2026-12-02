@@ -139,6 +139,23 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
     assert "nha" not in hs["ghi"]
 
 
+def test_luu_xong_ma_mplis_con_dang_xu_ly_lau_van_giu_so_bien_nhan(mplis, gia, store, tmp_path):
+    """MPLIS báo lưu thành công nhưng "Đang xử lý..." còn hiện lâu hơn thời gian chờ thường: tool phải chờ tiếp và giữ số
+    biên nhận, không báo lỗi bước Lưu (hồ sơ đã có trên MPLIS mà tool mất mã, dòng 11 ngày 02/12/2026)."""
+    mplis.page.add_init_script("""(() => { const f = window.fetch; window.fetch = async (...a) => {
+        const r = await f(...a);
+        if (String(a[0]).includes('/DangKyAjax/TiepNhanHoSo')) {
+            const d = document.createElement('div'); d.textContent = 'Đang xử lý...'; document.body.append(d);
+            setTimeout(() => d.remove(), 6000);
+        }
+        return r; }; })()""")
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    ev = chay(mplis, cfg, dong, store)
+    bg = store.get(dong[0].key)
+    assert ev[-1][1] == "Thành công", ev
+    assert bg.ma_ho_so == gia.ho_so[0]["soBienNhan"]
+
+
 def test_dat_nong_nghiep_chay_thu_khong_luu(mplis, gia, store, tmp_path):
     cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
     ev = chay(mplis, cfg, dong, store, dry=True)

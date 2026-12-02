@@ -218,7 +218,10 @@ class TiepNhanPage(BasePage):
         kq = ri.value.json()
         if not kq.get("success"):
             raise RuntimeError(f"MPLIS không lưu được: {kq.get('message')}")
-        self._cho()
+        try:  # đã lưu trên MPLIS: "Đang xử lý..." còn lâu cũng không được làm mất số biên nhận; bước sau tự chờ tiếp
+            expect(self._hien("overlay")).to_have_count(0, timeout=90_000)
+        except AssertionError:
+            pass
         # trang có thể chưa chuyển sang CapNhatHoSo khi phản hồi về: dựng địa chỉ từ mã hồ sơ như nhánh API
         ma = str((kq.get("value") or {}).get("Id") or "")
         self.url_ho_so = urljoin(self.base_url, DUONG_DAN_HO_SO + ma) if ma else self.page.url

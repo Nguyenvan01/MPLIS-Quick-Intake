@@ -238,3 +238,11 @@ def test_dia_chi_tai_san_luon_co_ten_can():
                                                           "ong_ho_ten": "Người Nhận", "ong_cccd": NAM,
                                                           "dia_chi_thua": "Khu đô thị Đại An, xã Nghĩa Trụ, tỉnh Hưng Yên"}))
     assert thieu.dia_chi_tai_san == "AD9-80, Khu đô thị Đại An, xã Nghĩa Trụ, tỉnh Hưng Yên"
+
+
+def test_chuan_ten_khong_phan_biet_kieu_bo_dau():
+    from tiep_nhan.domain.chuan_hoa import chuan_ten
+    assert chuan_ten("Trần Thị Thuỷ") == chuan_ten("trần  thị THỦY")  # dấu kiểu cũ (uỷ) và kiểu mới (ủy) là một tên
+    assert chuan_ten("Hoà") == chuan_ten("Hòa") and chuan_ten("Khoẻ") == chuan_ten("Khỏe")
+    assert chuan_ten("Thủy") != chuan_ten("Thúy") and chuan_ten("Thuỷ") != chuan_ten("Thuy")
+    assert chuan_ten("Nguyễn Văn Ấn") == chuan_ten("nguyễn văn ấn")

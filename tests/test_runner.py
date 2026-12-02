@@ -533,3 +533,32 @@ def test_bam_dung_khi_dang_quet_thi_khong_quet_tiep(ho_so, store):
     port = _FakeQuet(so_da_cap_san={"AA 1"}, hoi_so_moi=lambda *a: hoi.append(a) or "AB 9")
     Runner([_voi_so(ho_so[0], "AA 1")] + ho_so[1:], port, store, RunOptions(dry_run=False), should_stop=lambda: True).run()
     assert port.da_kiem == [] and hoi == [] and port.so_lan_luu == 0
+
+
+# ----- câu lỗi cho người dùng -----
+def test_ly_do_loi_doi_loi_ky_thuat_sang_loi_de_hieu():
+    from playwright.sync_api import TimeoutError as PwTimeout
+    from tiep_nhan.core.loi import ly_do_loi
+    assert ly_do_loi(PwTimeout('Timeout 30000ms exceeded while waiting for event "response"\n=== logs ===')) == \
+        "MPLIS không trả lời sau 30 giây (mạng chậm hoặc MPLIS đang quá tải)"
+    assert ly_do_loi(PwTimeout("Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(...)")) == \
+        "MPLIS tải chậm: chờ 30 giây chưa thấy ô hoặc nút cần thao tác"
+    assert ly_do_loi(AssertionError("Locator expected to have count '0'\nActual value: 1 \nCall log:\n"
+                                    '  - Expect "to_have_count" with timeout 30000ms')) == \
+        'MPLIS vẫn hiện "Đang xử lý..." hoặc còn hộp thông báo chưa đóng sau 30 giây'
+    assert ly_do_loi(AssertionError("Locator expected to be visible\nCall log:\n  - Expect \"to_be_visible\" with timeout 5000ms")) == \
+        "MPLIS không hiện màn hình tool đang chờ sau 5 giây"
+    assert ly_do_loi(RuntimeError("Không chọn được quy trình\nchi tiết")) == "Không chọn được quy trình"
+    assert ly_do_loi(ValueError("x")) == "Lỗi ngoài dự kiến (ValueError): x"
+
+
+class _FakeCham(FakeMplis):
+    def dien(self, hs):
+        from playwright.sync_api import TimeoutError as PwTimeout
+        raise PwTimeout('Timeout 30000ms exceeded while waiting for event "response"')
+
+
+def test_runner_ghi_loi_de_hieu(ho_so, store):
+    ev = run(ho_so[:1], _FakeCham(), store)
+    assert ev[-1][1] == "Lỗi" and ev[-1][2].startswith("MPLIS không trả lời sau 30 giây")
+    assert "TimeoutError" not in store.get(ho_so[0].key).ghi_chu

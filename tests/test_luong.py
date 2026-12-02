@@ -402,7 +402,7 @@ def test_khong_tra_duoc_phieu_chuyen_thi_dung_tat_api_thi_chay(tmp_path, store):
     from tiep_nhan.mplis.port import KhongDungApi
     cfg, dong = _lo(tmp_path, 1)
     ev = chay(cfg, dong, FakeLuong(loi_tra_phieu=RuntimeError("MPLIS báo gọi quá nhiều lệnh (429)")), store, dry=True)
-    assert ev[0][1] == "Lỗi" and "không tra được phiếu chuyển trên MPLIS (RuntimeError: MPLIS báo gọi quá nhiều lệnh (429))" in ev[0][2]
+    assert ev[0][1] == "Lỗi" and "không tra được phiếu chuyển trên MPLIS (MPLIS báo gọi quá nhiều lệnh (429))" in ev[0][2]
     chay(cfg, dong, FakeLuong(loi_tra_phieu=KhongDungApi("tắt API")), store)
     assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG
 
@@ -428,8 +428,10 @@ def test_trace_hong_van_ghi_trang_thai(tmp_path, store):
 def test_loi_luc_luu_khong_ve_loi(tmp_path, store):
     """Bấm Lưu rồi mới lỗi: hồ sơ có thể đã tạo nên phải Cần kiểm tra, không cho chạy lại tạo trùng."""
     cfg, dong = _lo(tmp_path, 1)
-    chay(cfg, dong, FakeLuong(loi={(dong[0].excel_row, "luu_ho_so"): TimeoutError("hết giờ")}), store)
+    from playwright.sync_api import TimeoutError as PwTimeout
+    ev = chay(cfg, dong, FakeLuong(loi={(dong[0].excel_row, "luu_ho_so"): PwTimeout("Timeout 30000ms exceeded.")}), store)
     assert store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA
+    assert ev[-1][2].startswith(f"Dòng {dong[0].excel_row}, bước 'Lưu hồ sơ': MPLIS tải chậm: chờ 30 giây chưa thấy ô hoặc nút")
 
 
 # ----- thao tác MPLIS: hàm thuần và đối chiếu cấu hình với code -----

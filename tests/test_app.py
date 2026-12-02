@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from openpyxl import load_workbook
-from PySide6.QtCore import QAbstractAnimation
+from PySide6.QtCore import QAbstractAnimation, Qt
 from PySide6.QtWidgets import QLabel
 
 from tiep_nhan.app import screens as S
@@ -223,9 +223,36 @@ def test_e2e_tab_chay_that_het_buoc_va_chay_lai_bo_qua(qtbot, tmp_path, monkeypa
     assert f"Dòng {cfg.so_dong_tieu_de + 2}, bước" in t.bang.item(1, 4).data(S.KHOA)
     assert [b for r, b in fake.goi if r == cfg.so_dong_tieu_de + 1] == list(cfg.buoc)
     assert all(c["can_bo"] == "abc.tnmt" for c in fake.ctx_nhan)
+    assert not t.tich and not t.nut_that.isEnabled()  # dòng đã xong / Cần kiểm tra không tích sẵn
+    t.chon_tat_ca.click()
     t.bat_dau(that=True)  # chạy lại cả file
     qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
     assert fake.so_lan_luu == 3 and [t.bang.item(i, 2).text() for i in range(3)] == ["Bỏ qua"] * 3
+
+
+def test_tab_luong_tich_chon_dong_chay_lai_dong_loi(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    cfg = cau_hinh("chung_cu")
+    dau = cfg.so_dong_tieu_de + 1
+    fake = FakeLuong(loi={(dau, cfg.buoc[0]): RuntimeError("MPLIS không nhận")})
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(fake))
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    t.mo_file(tao_file(tmp_path, cfg, [dict(DONG_CC, ma_can_ho=f"T1-0{i}", ma_phat_hanh=f"TT 0000000{i}") for i in range(3)]))
+    o = lambda i: t.bang.item(i, 0)  # noqa: E731
+    assert all(o(i).checkState() == Qt.CheckState.Checked for i in range(3)) and t.dem_chon.text() == "Đã chọn 3/3"
+    o(1).setCheckState(Qt.CheckState.Unchecked)
+    t.bat_dau()
+    qtbot.waitUntil(lambda: not p.dang_chay, timeout=5000)
+    assert sorted({r for r, _ in fake.goi}) == [dau, dau + 2]
+    assert [t.bang.item(i, 2).text() for i in range(3)] == ["Lỗi", "Chờ", "Chạy thử"] and o(1).checkState() == Qt.CheckState.Unchecked
+    t.chon_loi.click()
+    assert [o(i).checkState() == Qt.CheckState.Checked for i in range(3)] == [True, False, False] and t.dem_chon.text() == "Đã chọn 1/3"
+    t.chon_tat_ca.click()
+    assert t.tich == {d.key for d in t.lo.dong}
+    t.chon_tat_ca.click()
+    assert not t.tich and not t.nut_thu.isEnabled() and t.nut_thu.toolTip().startswith("Chưa chọn")
 
 
 def _man_luong(qtbot, tmp_path, monkeypatch, tao_port):
@@ -268,7 +295,7 @@ def test_tab_luong_chay_that_khoa_file_dem_dung_va_xuat_excel(qtbot, tmp_path, m
     t.xuat()
     ws = load_workbook(f.with_name(f"{f.stem}_ket_qua.xlsx"))[cfg.sheet]
     tt = [ws.cell(cfg.so_dong_tieu_de + 1 + i, ws.max_column - 1).value for i in range(3)]
-    assert tt == ["Bỏ qua", "Cần kiểm tra", "Thành công"]
+    assert tt == ["Thành công", "Cần kiểm tra", "Thành công"]
     assert hoi[-1][0] == "Đã xuất kết quả" and mo == [f.parent]
 
 
@@ -658,6 +685,25 @@ def test_lien_ke_tai_file_mau(cua_so, tmp_path, monkeypatch):
     assert len(rows) == 1 and not [v for v in van_de if v.muc == "loi"]
 
 
+def _chi_tich(t, keys) -> None:
+    """Tích đúng các dòng này trên bảng, bỏ tích dòng khác (như người dùng bấm ô tích)."""
+    for k, i in t.hang.items():
+        t.bang.item(i, 0).setCheckState(Qt.CheckState.Checked if k in keys else Qt.CheckState.Unchecked)
+
+
+def test_lien_ke_tich_chon_ho_so_de_chay_va_chay_thu_giu_lua_chon(cua_so, mau, qtbot, monkeypatch):
+    _nap(cua_so, mau)
+    _het_loi(cua_so)
+    p, t = cua_so.phien, _tab(cua_so)
+    keys = [h.key for h in p.lo.ho_so]
+    assert t.tich == set(keys) and t.chon_tat_ca.checkState() == Qt.CheckState.Checked
+    t.bang.item(t.hang[keys[0]], 0).setCheckState(Qt.CheckState.Unchecked)
+    assert t.chon_tat_ca.checkState() == Qt.CheckState.PartiallyChecked and t.dem_chon.text() == "Đã chọn 2/3"
+    _chay(cua_so, qtbot, monkeypatch)
+    assert t.chay_keys == keys[1:] and t.bang.item(t.hang[keys[0]], 2).text() == "Chờ"
+    assert t.tich == set(keys[1:])  # chạy thử để soát: lần chạy thật dùng đúng các dòng đã tích
+
+
 def _chay(w, qtbot, monkeypatch, that: bool = False):
     from tiep_nhan.app import tab_lien_ke
     monkeypatch.setattr(tab_lien_ke, "hop_xac_nhan", lambda *a, **k: True)
@@ -670,7 +716,7 @@ def _chay_that(w, qtbot, monkeypatch, tra_loi):
     _het_loi(w)
     monkeypatch.setattr(man_luong, "hop_nhap", lambda *a, **k: tra_loi)
     w.fake.so_phat_hanh_trung = {w.phien.lo.ho_so[0].key}
-    w.phien.can_chay = w.phien.lo.ho_so[:1]
+    _chi_tich(_tab(w), [w.phien.lo.ho_so[0].key])
     _chay(w, qtbot, monkeypatch, that=True)
     return w.phien.store.get(_tab(w).chay_keys[0])
 
@@ -711,7 +757,7 @@ def test_lien_ke_doi_nguoi_xu_ly_sau_khi_nap_thi_chay_voi_nguoi_moi(cua_so, mau,
     _het_loi(cua_so)
     p, t = cua_so.phien, _tab(cua_so)
     k = p.lo.ho_so[1].key
-    p.can_chay = [p.lo.ho_so[1]]
+    _chi_tich(t, [k])
     t.can_bo.setCurrentText("moi.tnmt — Nguyễn Văn Mới")
     _chay(cua_so, qtbot, monkeypatch)
     assert p.can_bo == "moi.tnmt" and p.lo.ho_so[0].dau.can_bo == "moi.tnmt"  # dòng 6 để trống cột Cán bộ trong Excel
@@ -941,7 +987,8 @@ def test_lien_ke_chay_lan_hai_khong_doi_trang_thai_thanh_bo_qua(cua_so, mau, qtb
     _chay(cua_so, qtbot, monkeypatch, that=True)
     p, t = cua_so.phien, _tab(cua_so)
     k = p.lo.ho_so[0].key
-    assert p.ket_qua[k][0] == "Thành công"
+    assert p.ket_qua[k][0] == "Thành công" and not t.tich
+    t.chon_tat_ca.click()
     _chay(cua_so, qtbot, monkeypatch)
     assert t.bang.item(t.hang[k], 2).text() == "Thành công" and p.ket_qua[k][0] == "Thành công" and p.ket_qua[k][2]
 
