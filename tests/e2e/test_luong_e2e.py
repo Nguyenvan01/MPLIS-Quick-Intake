@@ -139,6 +139,18 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
     assert "nha" not in hs["ghi"]
 
 
+def test_dat_nong_nghiep_ten_cot_b_khac_mplis_van_chay(mplis, gia, store, tmp_path):
+    """Người dùng chốt 02/12/2026: tên người chuyển nhượng ở cột B được phép khác tên MPLIS lấy từ GCN cũ
+    (người nộp tự điền, người bán trên phiếu chuyển): không kiểm, tool chạy tiếp và giữ tên MPLIS."""
+    khac = DONG_NN["ben_chuyen"].replace("Lê Văn Bán", "Lê Văn Khác").replace("Phạm Thị Bán", "Phạm Thị Khác")
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [dict(DONG_NN, ben_chuyen=khac)])
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    assert ev[-1][1] == "Thành công", ev
+    assert hs["tiep_nhan"]["hoTenNguoiNopHoSo"] == "Lê Văn Bán"
+    assert [x["hoTen"] for x in hs["ghi"]["nguoi_ban"]] == ["Lê Văn Bán", "Phạm Thị Bán"]
+
+
 def test_luu_xong_ma_mplis_con_dang_xu_ly_lau_van_giu_so_bien_nhan(mplis, gia, store, tmp_path):
     """MPLIS báo lưu thành công nhưng "Đang xử lý..." còn hiện lâu hơn thời gian chờ thường: tool phải chờ tiếp và giữ số
     biên nhận, không báo lỗi bước Lưu (hồ sơ đã có trên MPLIS mà tool mất mã, dòng 11 ngày 02/12/2026)."""
