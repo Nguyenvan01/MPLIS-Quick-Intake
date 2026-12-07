@@ -162,6 +162,10 @@ class MplisGia:
         if ten == "tra_cuu_to_chuc":
             tu = str(than.get("tuKhoa") or "").casefold()
             return {"success": True, "data": [x for x in TO_CHUC if tu and tu in x["ten"].casefold()]}
+        if ten == "CheckExistThongTinGiayChungNhan":
+            so = "".join(str(than.get("soPhatHanh") or "").split()).upper()
+            da = {"".join(str(g.get("soPhatHanh") or "").split()).upper() for h in self.ho_so for g in h["ghi"].get("gcn", [])}
+            return {"success": True, "isExistSoPhatHanh": bool(so) and so in da}
         if ten == "GetUserInOuHasPermissionOnActivity":
             if self.ds_can_bo_rong:
                 self.ds_can_bo_rong -= 1

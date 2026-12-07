@@ -36,6 +36,14 @@ Name: "{autodesktop}\Thêm mới nhanh MPLIS"; Filename: "{app}\NhapPhieuMPLIS.e
 
 [Run]
 Filename: "{app}\NhapPhieuMPLIS.exe"; Description: "Mở chương trình"; Flags: nowait postinstall skipifsilent
+; Nút "Kiểm tra bản mới" trong app gọi bộ cài với /SILENT /MOLAI=1: cài xong mở lại app (cài im lặng thường thì không mở)
+Filename: "{app}\NhapPhieuMPLIS.exe"; Flags: nowait; Check: MoLai
 
 ; Cấu hình, log, trạng thái nằm ở %APPDATA%\NhapPhieuMPLIS và được GIỮ LẠI khi gỡ cài đặt
 ; để cài bản mới không mất trạng thái các dòng đã chạy.
+
+[Code]
+function MoLai: Boolean;
+begin
+  Result := ExpandConstant('{param:MOLAI|0}') = '1';
+end;

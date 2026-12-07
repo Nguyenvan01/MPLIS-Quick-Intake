@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import html
 import shutil
+import subprocess
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -12,8 +14,8 @@ from typing import ContextManager
 from loguru import logger
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIntValidator, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QCompleter, QDialog, QFrame,
-                               QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QProgressBar, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QCompleter, QDialog, QFrame,
+                               QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QProgressBar, QProgressDialog, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from .. import __version__
 from ..core.batch import Lo, nap_lo
@@ -21,6 +23,7 @@ from ..core.state import StateStore, TrangThai
 from ..domain.danh_muc import DanhMuc
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.models import HoSo
+from ..infra.cap_nhat import tai_ve, tra_ban_moi
 from ..infra.config import BROWSER_PROFILE, LOG_DIR, STATE_DB, Settings, app_dir, config_file, resource_dir
 from ..mplis.locators import Locators
 from ..mplis.port import MplisPort
@@ -595,6 +598,9 @@ class ManCaiDat(ManHinh):
         bt = QHBoxLayout()
         bt.setSpacing(12)
         bt.addLayout(cot_bt, 1)
+        cn = NutPhu("Kiểm tra bản mới")
+        cn.clicked.connect(self._cap_nhat)
+        bt.addWidget(cn)
         bt.addWidget(tm)
         bt.addWidget(self.nut_xoa)
         the_bt = The(bt, dem=14, bong=False)
@@ -673,6 +679,49 @@ class ManCaiDat(ManHinh):
         if hop_xac_nhan(self, "Xóa phiên đăng nhập Chromium?", "Lần chạy sau bạn phải đăng nhập MPLIS lại. Dữ liệu lô và lịch sử không bị ảnh hưởng.", [],
                         "Xóa phiên", kieu="nguy_hiem"):
             shutil.rmtree(BROWSER_PROFILE, ignore_errors=True)
+
+    def _cap_nhat(self) -> None:
+        """Tải bộ cài bản mới nhất trên GitHub rồi cài đè (Inno Setup chạy im lặng, cài xong tự mở lại phần mềm)."""
+        if self.p.dang_chay:
+            hop_thong_bao(self, "Đang chạy lô", "Chờ lô chạy xong rồi mới cập nhật.", "canh_bao")
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            moi = tra_ban_moi(__version__)
+        except Exception as e:  # noqa: BLE001 — mất mạng, GitHub chặn: chỉ báo, không ảnh hưởng gì
+            logger.warning(f"Kiểm tra bản mới: {type(e).__name__}: {str(e)[:150]}")
+            hop_thong_bao(self, "Không kiểm tra được bản mới", "Không kết nối được GitHub. Kiểm tra mạng rồi thử lại.", "loi")
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not moi:
+            hop_thong_bao(self, "Đang dùng bản mới nhất", f"Phiên bản {__version__} là bản mới nhất.")
+            return
+        so, url, co = moi
+        if not hop_xac_nhan(self, f"Cập nhật lên bản {so}?", f"Tải bộ cài (khoảng {co >> 20} MB) rồi cài đè. Phần mềm sẽ tự đóng, "
+                            "cài xong tự mở lại. Trạng thái các dòng đã chạy và cài đặt được giữ nguyên.", [], "Tải và cài"):
+            return
+        dich = Path(tempfile.gettempdir()) / url.rsplit("/", 1)[-1]
+        hop = QProgressDialog(f"Đang tải bản {so}…", "Hủy", 0, max(co, 1), self)
+        hop.setWindowTitle("Cập nhật")
+        hop.setWindowModality(Qt.WindowModality.WindowModal)
+        hop.setMinimumDuration(0)
+
+        def tien_do(da: int) -> bool:
+            hop.setValue(min(da, max(co, 1)))
+            QApplication.processEvents()
+            return not hop.wasCanceled()
+        try:
+            xong = tai_ve(url, dich, tien_do)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"Tải bản mới: {type(e).__name__}: {str(e)[:150]}")
+            hop_thong_bao(self, "Tải bản mới không được", "Mạng bị ngắt giữa chừng. Thử lại sau.", "loi")
+            return
+        finally:
+            hop.close()
+        if xong:
+            subprocess.Popen([str(dich), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART", "/MOLAI=1"])
+            QApplication.quit()
 
 
 from .man_luong import ManLuong  # noqa: E402 — man_luong dùng lại các lớp ở trên

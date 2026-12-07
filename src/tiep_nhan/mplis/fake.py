@@ -159,9 +159,6 @@ class FakeLuong:
     loi_kiem_so: Exception | None = None                 # lỗi khi tra số phát hành (vd KhongDungApi)
     chua_tra_san: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # (tờ, thửa) -> hồ sơ chưa trả trên MPLIS
     loi_tra_thua: Exception | None = None
-    phieu_san: dict[str, str] = field(default_factory=dict)  # Mã hồ sơ trên phiếu chuyển của hồ sơ chưa trả -> số biên nhận
-    loi_tra_phieu: Exception | None = None
-    so_lan_tra_phieu: int = 0
     tren_mplis_san: dict[int, TrenMplis] = field(default_factory=dict)  # dòng Excel -> dữ liệu MPLIS cho "Kiểm trên MPLIS"
     loi_tra_mplis: dict[int, Exception] = field(default_factory=dict)
     goi_tra: list[int] = field(default_factory=list)
@@ -180,11 +177,6 @@ class FakeLuong:
             raise self.loi_tra_mplis[d.excel_row]
         return self.tren_mplis_san.get(d.excel_row, TrenMplis())
 
-    def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]:
-        self.so_lan_tra_phieu += 1
-        if self.loi_tra_phieu:
-            raise self.loi_tra_phieu
-        return dict(self.phieu_san)
 
     def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]:
         if self.loi_tra_thua:

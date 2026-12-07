@@ -7,11 +7,9 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 from ..domain.kiem_mplis import KetQuaKiem, doi_chieu
-from ..domain.luong import so_chu
 from ..infra.excel_kiem import ghi_file_kiem
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import HetPhien, KhongDungApi, LuongPort
@@ -25,9 +23,6 @@ NHOM = (("Khớp", "khớp"), ("Đã sửa", "đã sửa"), ("CẦN XEM", "cần
 def kiem_lo(lo: LoLuong, port: LuongPort, store: StateStore, tien_do: Callable[[int, int], None] = lambda i, n: None,
             should_stop: Callable[[], bool] = lambda: False) -> tuple[Path, Counter[str]]:
     cfg = lo.cfg
-    phieu: dict[str, str] = {}
-    if cfg.hang_so.get("ma_quy_trinh"):  # chung cư: Mã hồ sơ đã nằm trên phiếu chuyển của hồ sơ chưa trả (tra một lần cả file)
-        phieu = port.ma_ho_so_da_lap_phieu(str(cfg.hang_so.get("xa", "")), str(cfg.hang_so["ma_quy_trinh"]))
     tot = {d.excel_row for d in lo.dong}
     bi_chan: dict[int, str] = {}
     for v in lo.van_de:
@@ -53,9 +48,6 @@ def kiem_lo(lo: LoLuong, port: LuongPort, store: StateStore, tien_do: Callable[[
                 ly_do = che_so_trong_chu(ly_do_loi(e))[:150]
                 kq = KetQuaKiem(d.excel_row, f"CẦN XEM: không tra được MPLIS ({ly_do})")
             else:
-                ma = so_chu(d.gia_tri.get("ma_ho_so")).strip()
-                if ma in phieu:
-                    m = replace(m, ho_so_mo=m.ho_so_mo + (f"phiếu của hồ sơ {phieu[ma]}",))
                 kq = doi_chieu(cfg, d, m)
         ket_qua.append(kq)
         tien_do(i, len(lo.dong))

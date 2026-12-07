@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QProgressBar, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMenu, QProgressBar, QStackedWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..core.batch import LoLuong, nap_lo_luong
 from ..core.state import TrangThai
@@ -30,6 +30,8 @@ from .worker import KiemWorker, LuongWorker
 COT_TRANG_THAI, COT_MA, COT_GHI_CHU = 2, 3, 4
 THU_TU_CHIP = ("Lỗi", "Cần kiểm tra", "Chờ", "Đang chạy", "Chạy thử", "Thành công", "Bỏ qua")  # chip lọc: việc cần làm lên trước
 
+
+GHI_XONG_TAY = "Người dùng đánh dấu đã xong (làm tay trên MPLIS)"
 
 class TabLuong(QWidget):
     CO_KIEM = True  # nút Kiểm trên MPLIS
@@ -157,6 +159,9 @@ class TabLuong(QWidget):
         self.bang.setItemDelegateForColumn(COT_TRANG_THAI, DelegateTrangThai(self.bang))
         self.bang.horizontalHeader().sectionResized.connect(lambda *_: self.bang.resizeRowsToContents())
         self.bang.itemChanged.connect(self._doi_tich)
+        self.bang.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.bang.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.bang.customContextMenuRequested.connect(self._menu)
         self.rong = _trang_thai_trong("excel", f"Chưa có dữ liệu. Chọn hoặc kéo thả file Excel {ten} ở khung trên.")
         self.rong_loc = _chu_phu("Không có dòng nào khớp bộ lọc.")
         self.rong_loc.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -382,6 +387,43 @@ class TabLuong(QWidget):
         self.bang.setItem(i, COT_TRANG_THAI, QTableWidgetItem(st))
         self.bang.setItem(i, COT_MA, _o_ma(ma))
         self.bang.setItem(i, COT_GHI_CHU, _o_ghi_chu(che_so_trong_chu(note)))
+
+    # ----- menu chuột phải: đánh dấu dòng đã làm tay xong trên MPLIS -----
+    def _menu(self, vi_tri) -> None:
+        t = self.bang
+        r = t.rowAt(vi_tri.y())
+        if r < 0:
+            return
+        if not t.item(r, 0).isSelected():
+            t.selectRow(r)
+        m = QMenu(self)
+        self._them_danh_dau(m, [t.item(i.row(), 0).data(KHOA) for i in t.selectionModel().selectedRows() if not t.isRowHidden(i.row())])
+        m.exec(t.viewport().mapToGlobal(vi_tri))
+
+    def _them_danh_dau(self, m: QMenu, keys: list[str]) -> None:
+        xong = [k for k in keys if k and not self.p.store.get(k).trang_thai.ket_thuc]
+        m.addAction(f"Đánh dấu {len(xong)} dòng đã xong (đã làm tay trên MPLIS)",
+                    lambda: self.danh_dau_xong(xong)).setEnabled(bool(xong) and not self.p.dang_chay)
+
+    def danh_dau_xong(self, keys: list[str]) -> None:
+        """Dòng người dùng đã làm tay xong trên MPLIS: ghi Thành công để tool không chạy lại và thôi báo lỗi cũ."""
+        p = self.p
+        if p.dang_chay or not keys or not hop_xac_nhan(
+                self, f"Đánh dấu {len(keys)} dòng đã xong?", "Chỉ làm khi đã hoàn tất các hồ sơ này trên MPLIS. "
+                "Tool sẽ không chạy lại và không báo lỗi cũ cho các dòng này nữa.", [], "Đánh dấu đã xong"):
+            return
+        for k in keys:
+            p.store.mark(k, TrangThai.THANH_CONG, GHI_XONG_TAY)
+            self.tich.discard(k)
+        self._da_danh_dau(keys)
+
+    def _da_danh_dau(self, keys: list[str]) -> None:
+        for k in keys:
+            if k in self.hang:
+                self.bang.item(self.hang[k], COT_TRANG_THAI).setText("Thành công")
+                self.bang.setItem(self.hang[k], COT_GHI_CHU, _o_ghi_chu(GHI_XONG_TAY))
+        self._ve_tich()
+        self._lam_chip()
 
     # ----- tích chọn dòng để chạy -----
     def _mac_dinh(self) -> set[str]:

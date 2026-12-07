@@ -170,15 +170,6 @@ def test_kiem_lo_het_phien_thi_dung_khong_ghi_file(tmp_path, store):
     assert not lo.file.with_name(f"{lo.file.stem}_da_kiem.xlsx").exists()
 
 
-def test_kiem_lo_chung_cu_ma_ho_so_tren_phieu_thi_can_xem(tmp_path, store):
-    from tiep_nhan.core.kiem_mplis import kiem_lo
-    from tiep_nhan.mplis.fake import FakeLuong
-    cfg = cau_hinh("chung_cu")
-    lo = nap_lo_luong(tao_file(tmp_path, cfg, [DONG_CC]), cfg)
-    _f2, dem = kiem_lo(lo, FakeLuong(phieu_san={DONG_CC["ma_ho_so"]: "1210312026003477"}), store)
-    assert dem["cần xem"] == 1
-
-
 def test_kiem_lo_dong_tool_da_chay_khong_tra_mplis(tmp_path, store):
     from tiep_nhan.core.kiem_mplis import kiem_lo
     from tiep_nhan.core.state import TrangThai

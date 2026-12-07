@@ -231,14 +231,15 @@ def test_dat_nong_nghiep_thua_dang_co_ho_so_thi_khong_tao_lai(mplis, gia, store,
     assert f"{gia.ho_so[0]['soBienNhan']} (ThuLyHoSo)" in ev[0][2]
 
 
-def test_chung_cu_ma_ho_so_da_co_tren_phieu_chuyen_thi_khong_tao_lai(mplis, gia, store, tmp_path):
-    """Chạy lại với bộ trạng thái mới: hồ sơ chưa trả đã có phiếu chuyển mang Mã hồ sơ của dòng thì dừng trước khi tạo."""
+def test_chung_cu_can_da_co_gcn_thi_khong_tao_lai(mplis, gia, store, tmp_path):
+    """Chạy lại với bộ trạng thái mới (máy khác): số phát hành của căn đã cấp trên MPLIS thì dừng trước khi tạo.
+    Không chặn theo Mã hồ sơ: một mã có nhiều căn."""
     cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
     assert chay(mplis, cfg, dong, store)[-1][1] == "Thành công"
     from tiep_nhan.core.state import StateStore
     ev = chay(mplis, cfg, dong, StateStore(tmp_path / "moi.sqlite3"))
     assert len(gia.ho_so) == 1 and [e[1] for e in ev] == ["Lỗi"], ev
-    assert f"Mã hồ sơ {DONG_CC['ma_ho_so']} đã có trên phiếu chuyển của hồ sơ {gia.ho_so[0]['soBienNhan']}" in ev[0][2]
+    assert "đã cấp trên MPLIS" in ev[0][2]
 
 
 def test_so_phieu_chuyen_da_dung_thi_lay_so_mplis_va_khong_lap_phieu_lan_hai(mplis, gia, store, tmp_path):

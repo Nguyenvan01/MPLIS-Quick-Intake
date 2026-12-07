@@ -257,22 +257,6 @@ class PlaywrightMplis:
         return chua_tra(doc_het_trang(lambda s, n: self._goi_form(
             API_TRA_HO_SO, tham_so_tra_ho_so(int(v), so_thua=so_thua, so_to=so_to, start=s, length=n))), so_to, so_thua)
 
-    def ma_ho_so_da_lap_phieu(self, xa: str, ma_quy_trinh: str) -> dict[str, str]:
-        """Chỉ đọc: hồ sơ của quy trình trong xã chưa trả kết quả → phiếu chuyển chưa hủy của từng hồ sơ → {Mã hồ sơ trên phiếu
-        (soBienNhanHoSo, cột Mã hồ sơ của Excel): số biên nhận}. Hồ sơ chưa tới bước Lập phiếu thì không có ở đây."""
-        self._can_api()
-        v = self.dm.anh_xa("xa", xa)
-        if not (v and v.isdigit()):
-            raise ValueError(f"Chưa có mã xã cho {xa!r} trong danh_muc.toml")
-        ds = doc_het_trang(lambda s, n: self._goi_form(API_TRA_HO_SO, tham_so_tra_ho_so(int(v), quy_trinh=ma_quy_trinh, start=s, length=n)))
-        kq: dict[str, str] = {}
-        for x in ds:
-            if x.get("daTra") is True or x.get("MaQuyTrinh") != ma_quy_trinh:
-                continue
-            for ma in doc_ds_phieu(self._doc_cho(lambda: self._goi_json(API_DS_PHIEU, {"hoSoTiepNhanId": x["Id"], "getTraCuuBienDong": True}))):
-                kq[ma] = str(x.get("soBienNhan"))
-        return kq
-
     def tra_mplis(self, cfg: CauHinhLuong, d: DongLuong) -> TrenMplis:
         """Chỉ đọc, cho "Kiểm trên MPLIS". Đất NN: thửa (diện tích), GCN hiện hành (chủ, số phát hành), hồ sơ chưa trả trên thửa.
         Chung cư: số phát hành cột Z đã cấp chưa."""

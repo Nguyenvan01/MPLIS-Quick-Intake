@@ -12,7 +12,7 @@ from zipfile import BadZipFile
 from openpyxl.utils.exceptions import InvalidFileException
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QCompleter, QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QCompleter, QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
 from ..core.batch import xuat_ket_qua
 from ..core.runner import RunOptions
@@ -23,7 +23,7 @@ from ..infra.excel_in import read_phieu, ten_sheet
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (NEN_XU_LY_TAY, VIEN_XU_LY_TAY, TRANG_THAI, NutPhu, The, bo_dau, hop_thong_bao,
                         hop_xac_nhan, nhan_icon, ten_ho_so, tep_trong_ghi_chu)
-from .man_luong import COT_GHI_CHU, COT_MA, TabLuong
+from .man_luong import COT_GHI_CHU, COT_MA, GHI_XONG_TAY, TabLuong
 from .screens import CAN_XU_LY, KHOA, TACH_TEN, TEN_BANG, TRANG_THAI_THEO_ENUM, HopAnhXa, Phien, _mo
 from .worker import Worker
 
@@ -72,9 +72,6 @@ class TabLienKe(TabLuong):
         lay = self.layout()
         lay.insertWidget(lay.indexOf(self.the_lap), self.dai_anh_xa)
         lay.insertWidget(lay.indexOf(self.the_lap), self.dai_chay_lai)
-        self.bang.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.bang.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.bang.customContextMenuRequested.connect(self._menu)
         self.can_bo.lineEdit().setPlaceholderText("Để trống thì lấy theo cột Cán bộ trong Excel")
         self._nap_can_bo()
 
@@ -369,7 +366,13 @@ class TabLienKe(TabLuong):
         m.addAction("Mở bản ghi thao tác", lambda: _mo(trace)).setEnabled(bool(trace))
         m.addSeparator()
         m.addAction(f"Chạy lại {len(lai)} hồ sơ đã chọn", lambda: self.chay_lai(lai)).setEnabled(bool(lai) and not p.dang_chay)
+        self._them_danh_dau(m, chon)
         m.exec(t.viewport().mapToGlobal(vi_tri))
+
+    def _da_danh_dau(self, keys: list[str]) -> None:
+        for k in keys:
+            self.p.ket_qua[k] = ("Thành công", GHI_XONG_TAY, self.p.store.get(k).ma_ho_so)
+        self.hien_lo()
 
     def chay_lai(self, keys: list[str]) -> None:
         """Đặt lại các hồ sơ Lỗi/Cần kiểm tra đã chọn để lần bấm chạy tới chỉ chạy chúng, có tra trùng trước."""
