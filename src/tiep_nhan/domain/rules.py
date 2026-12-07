@@ -65,8 +65,8 @@ def kiem_tra_dong(raw: RawRow) -> tuple[DongPhieu | None, list[VanDe]]:
         if val in (None, ""):
             issues.append(VanDe(excel_row=r, muc="canh_bao", ma="BR-06", noi_dung=f"Thiếu {label}"))
     if dong.nguoi_nop_excel and chuan_ten(dong.nguoi_nop_excel) not in {chuan_ten(n.ho_ten) for n in dong.nguoi}:
-        issues.append(VanDe(excel_row=r, muc="loi", ma="BR-09", noi_dung="Cột Người nộp không khớp người nhận nào của dòng"))
-        return None, issues
+        issues.append(VanDe(excel_row=r, muc="canh_bao", ma="BR-09",
+                            noi_dung="Người nộp không phải người nhận: chỉ điền họ tên, không có CCCD và địa chỉ"))
     if dong.la_vo_chong and dong.nguoi[0].gioi_tinh == dong.nguoi[1].gioi_tinh:
         issues.append(VanDe(excel_row=r, muc="loi", ma="BR-09",
                             noi_dung=f"Hai người nhận đều là {dong.nguoi[0].gioi_tinh}, không xác định được vợ/chồng"))

@@ -51,6 +51,8 @@ class MplisGia:
         self.nhan: list[tuple[str, dict]] = []
         self.ho_so: list[dict] = []
         self.hop_ngoai_y: dict[tuple[int, str], str] = {}  # (thứ tự hồ sơ từ 1, hanh_dong) -> lời MPLIS hiện trong hộp jconfirm
+        self.hop_trong: set[tuple[int, str]] = set()        # làm xong hành động này thì hiện thêm hộp THÔNG BÁO trống (☹ + Đồng ý)
+        self.ds_can_bo_rong: int = 0                       # số lần đầu MPLIS trả danh sách người xử lý rỗng (phải Tải lại)
         self.so_phieu_da_dung: set[str] = set()             # số phiếu chuyển đã có trên MPLIS: Cập nhật phiếu bị từ chối
         self.loi_lay_so: str | None = None                  # MPLIS từ chối "Lấy số phiếu chuyển" với lời này
         self.ca_nhan_co_san: set[str] = {VO}                # số giấy tờ đã có trong danh bạ: hỏi "Giấy tờ tùy thân đã tồn tại"
@@ -161,6 +163,9 @@ class MplisGia:
             tu = str(than.get("tuKhoa") or "").casefold()
             return {"success": True, "data": [x for x in TO_CHUC if tu and tu in x["ten"].casefold()]}
         if ten == "GetUserInOuHasPermissionOnActivity":
+            if self.ds_can_bo_rong:
+                self.ds_can_bo_rong -= 1
+                return {"success": True, "value": []}
             return {"success": True, "value": CAN_BO}
         hs = self._hs(than.get("id"))
         if hs is None:
@@ -184,7 +189,7 @@ class MplisGia:
         if ten == "ChuyenQuyenTronGiayBuoc1" and not (than.get("toChucId") and than.get("kieuChuyenQuyen")):
             return {"success": False, "Error": "Chưa chọn chủ sử dụng mới hoặc kiểu chuyển quyền"}
         hs["ghi"].setdefault(hd, []).append(than)
-        return {"success": True, "value": True}
+        return {"success": True, "value": True, **({"hop_trong": True} if (hs["stt"], hd) in self.hop_trong else {})}
 
     def _tao_ho_so(self, than: dict) -> dict:
         n = len(self.ho_so) + 1

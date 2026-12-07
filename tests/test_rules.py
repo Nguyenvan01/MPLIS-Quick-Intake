@@ -163,10 +163,13 @@ def test_cot_nguoi_nop_chon_dung_nguoi_nhan():
     assert not [i for i in issues if i.muc == "loi"]
 
 
-def test_cot_nguoi_nop_khong_khop_nguoi_nhan_thi_chan():
-    dong, issues = kiem_tra_dong(_raw(6, nguoi_nop="Người Lạ"))
-    assert dong is None and [(i.ma, i.muc) for i in issues if i.muc == "loi"] == [("BR-09", "loi")]
-    assert "Người Lạ" not in issues[-1].noi_dung
+def test_cot_nguoi_nop_khac_nguoi_nhan_van_chay_chi_go_ho_ten():
+    dong, issues = kiem_tra_dong(_raw(6, nguoi_nop=" Người  Lạ "))
+    assert dong is not None and not [i for i in issues if i.muc == "loi"]
+    n = dong.nguoi_nop
+    assert (n.ho_ten, n.cccd, n.dia_chi) == ("Người Lạ", None, None)
+    canh_bao = [i for i in issues if i.ma == "BR-09"]
+    assert [i.muc for i in canh_bao] == ["canh_bao"] and "Người Lạ" not in canh_bao[0].noi_dung
 
 
 def test_cot_nguoi_nop_trong_thi_giu_mac_dinh():

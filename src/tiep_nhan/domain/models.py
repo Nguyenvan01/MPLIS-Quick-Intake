@@ -110,7 +110,7 @@ class DongPhieu(_Base):
     mau_nha: str | None = None
     phan_loai_duong: str | None = None
     can_bo: str | None = None
-    nguoi_nop_excel: str | None = None  # họ tên trong cột Người nộp, là một trong các người nhận (BR-09)
+    nguoi_nop_excel: str | None = None  # họ tên trong cột Người nộp, có thể không phải người nhận (BR-09)
 
     @field_validator("stt", mode="before")
     @classmethod
@@ -148,7 +148,8 @@ class DongPhieu(_Base):
     @property
     def nguoi_nop(self) -> Nguoi:
         if self.nguoi_nop_excel:
-            return next(n for n in self.nguoi if chuan_ten(n.ho_ten) == chuan_ten(self.nguoi_nop_excel))
+            ten = " ".join(self.nguoi_nop_excel.split())
+            return next((n for n in self.nguoi if chuan_ten(n.ho_ten) == chuan_ten(ten)), Nguoi(vai_tro="Ông", ho_ten=ten))
         return self.chong_vo[0] if self.la_vo_chong else self.nguoi[0]
 
     @property

@@ -55,6 +55,7 @@ function ghi(url, than, tb, xong) {
     if (!kq.success) { hop('Thông báo', kq.message || kq.Error || 'Có lỗi xảy ra'); return null; }
     if (xong) xong(kq);
     if (tb) toast(tb);
+    if (kq.hop_trong) hop('THÔNG BÁO', '');  // MPLIS thật hiện hộp trống khi thao tác lúc trang chưa tải xong
     return kq;
   });
 }

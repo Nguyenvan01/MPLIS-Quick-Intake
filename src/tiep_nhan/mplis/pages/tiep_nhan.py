@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin, urlparse
 
+from loguru import logger
 from playwright.sync_api import Locator, TimeoutError as PwTimeout, expect
 
 from ...domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa
@@ -76,8 +77,19 @@ class TiepNhanPage(BasePage):
 
     def _khong_co_hop(self, buoc: str) -> None:
         hop = self._hien("hop")
-        if hop.count():
-            raise RuntimeError(f"MPLIS thông báo ở bước {buoc}: {' '.join(hop.first.inner_text().split())[:200]}")
+        for _ in range(5):
+            n = hop.count()
+            if not n:
+                return
+            for i in range(n):
+                if re.search(r"\w", " ".join(self.el("tiep_nhan.hop_noi_dung", hop.nth(i)).all_inner_texts())):
+                    raise RuntimeError(f"MPLIS thông báo ở bước {buoc}: {' '.join(hop.nth(i).inner_text().split())[:200]}")
+            # hộp THÔNG BÁO trống (☹ + Đồng ý) MPLIS hiện khi thao tác lúc trang chưa tải xong: bấm Đồng ý rồi chạy tiếp
+            logger.info(f"Bấm Đồng ý ở hộp thông báo trống ({buoc})")
+            self.el("tiep_nhan.hop_dong_y", hop.last).filter(visible=True).click()
+            expect(hop).to_have_count(n - 1)
+            self._cho()
+        raise RuntimeError(f"MPLIS hiện hộp thông báo trống liên tục ở bước {buoc}")
 
     def _select2(self, o: str, tim: str, khop: str | re.Pattern) -> None:
         self._el(o).click()
@@ -305,7 +317,9 @@ class TiepNhanPage(BasePage):
         if not buoc.strip().startswith(self.L.data[self.P]["buoc_chuyen"]):
             raise RuntimeError(f"Bước kế tiếp không như dự kiến: {buoc}")
         khop = self._dong_can_bo(m, ten)
-        if not khop:  # MPLIS có thể trả danh sách cũ rút gọn (forceReload: false)
+        for _ in range(3):  # MPLIS có lúc trả danh sách rỗng hoặc rút gọn: bấm Tải lại danh sách tài khoản như người dùng
+            if khop:
+                break
             with self.page.expect_response(lambda r: "GetUserInOuHasPermissionOnActivity" in r.url):
                 self._el("tai_lai_can_bo", m).first.click()
             self._cho()
@@ -315,7 +329,8 @@ class TiepNhanPage(BasePage):
             expect(self._el("dong_can_bo", m).filter(visible=True)).to_have_count(1)
             khop = self._dong_can_bo(m, ten)
         if len(khop) != 1:
-            raise RuntimeError(f"Tìm thấy {len(khop)} cán bộ khớp '{ten}'")
+            raise RuntimeError(f"Danh sách người xử lý của MPLIS có {len(khop)} người khớp '{ten}' (đã tải lại 3 lần)" if not khop
+                               else f"Danh sách người xử lý của MPLIS có {len(khop)} người khớp '{ten}', không biết chọn ai")
         nhan = self._el("o_bang", khop[0]).all_inner_texts()[1].strip()
         self._chon_dong(khop[0])
         nut = self._el("nut_thuc_thi", m)
