@@ -150,6 +150,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   `core/luong_runner.py::buoc_lam_tiep` · dòng bị bỏ qua hiện trạng thái thật · "Chỉ chọn dòng lỗi" chọn cả Cần kiểm tra
   · người nhận Thụ lý mặc định = tài khoản đăng nhập, khác thì không cho chạy thật (MPLIS báo "không có quyền" sau Chuyển phân công)
   · thả file vào nhầm tab thì hỏi mở ở tab đúng mẫu · báo thiếu cột liền kề bằng tên cột Excel; sửa lỗi đọc file có STT ở dòng 1
+- [x] 6.15 Bản 0.6.3 (07/12/2026): cột Người nộp không bắt buộc là người nhận (BR-09 thành cảnh báo; người khác thì chỉ
+  điền họ tên) · hộp THÔNG BÁO trống của MPLIS (☹ + Đồng ý, hiện khi trang chưa tải xong) tự bấm Đồng ý rồi chạy tiếp, mọi tab
+  · danh sách người xử lý rỗng/thiếu người thì bấm "Tải lại danh sách tài khoản" tối đa 3 lần (trước 1 lần)
   · câu lỗi bỏ chữ kỹ thuật (Chromium, trace, net::ERR, tên lớp, tên lệnh MPLIS)
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):

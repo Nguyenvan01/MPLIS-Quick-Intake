@@ -188,6 +188,24 @@ def test_dat_nong_nghiep_hop_ngoai_y_sau_luu_thi_can_kiem_tra_va_chay_dong_sau(m
     assert bg2.trang_thai is TrangThai.THANH_CONG and gia.ho_so[1]["tiep_nhan"]["thua"]["soThuTuThua"] == 1076
 
 
+def test_danh_sach_nguoi_xu_ly_rong_thi_tai_lai_nhieu_lan(mplis, gia, store, tmp_path):
+    """MPLIS thỉnh thoảng trả danh sách người xử lý rỗng: bấm Tải lại danh sách tài khoản (tối đa 3 lần) như người dùng."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    gia.ds_can_bo_rong = 3  # lần mở hộp + 2 lần tải lại đầu đều rỗng
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.ds_can_bo_rong == 0 and gia.ho_so[0]["can_bo"]
+
+
+def test_hop_thong_bao_trong_thi_bam_dong_y_roi_chay_tiep(mplis, gia, store, tmp_path):
+    """Hộp THÔNG BÁO không có nội dung (MPLIS hiện khi trang chưa tải xong): bấm Đồng ý rồi chạy tiếp, không dừng dòng."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    gia.hop_trong.add((1, "thanh_phan"))
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+    assert "phieu_chuyen" in gia.ho_so[0]["ghi"]
+
+
 def test_dat_nong_nghiep_chay_tiep_tu_buoc_loi_khong_tao_ho_so_moi(mplis, gia, store, tmp_path):
     """Dòng Cần kiểm tra (đã Lưu, dừng ở bước sau): sửa xong chạy lại thì mở đúng hồ sơ, làm lại bước lỗi rồi đi tiếp."""
     cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
