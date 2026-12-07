@@ -1084,3 +1084,60 @@ def test_file_khong_dung_mau_nao_bao_ten_cot_excel(cua_so, tmp_path, monkeypatch
     wb.save(f)
     _tab(cua_so).mo_file(f)
     assert bao and "Mã đầu vào" in bao[0] and "Số tờ" in bao[0] and "ma_dau_vao" not in bao[0]
+
+
+def test_cap_nhat_tai_bo_cai_chay_im_lang_roi_dong(cua_so, monkeypatch, tmp_path):
+    m, chay, thoat = cua_so.man[S.CAI_DAT], [], []
+    monkeypatch.setattr(S, "tra_ban_moi", lambda v: ("9.9.9", "https://x/NhapPhieuMPLIS-Setup-9.9.9.exe", 3))
+    monkeypatch.setattr(S, "hop_xac_nhan", lambda *a, **k: True)
+    monkeypatch.setattr(S.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(S, "tai_ve", lambda url, dich, td: td(3) and dich.write_bytes(b"exe") > 0)
+    monkeypatch.setattr(S.subprocess, "Popen", lambda a: chay.append(a))
+    monkeypatch.setattr(S.QApplication, "quit", lambda: thoat.append(1))
+    m._cap_nhat()
+    assert chay == [[str(tmp_path / "NhapPhieuMPLIS-Setup-9.9.9.exe"), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART"]]
+    assert thoat == [1]
+
+
+def test_cap_nhat_khong_lam_khi_dang_chay_lo(cua_so, monkeypatch):
+    m, bao = cua_so.man[S.CAI_DAT], []
+    cua_so.phien.dang_chay = True
+    monkeypatch.setattr(S, "tra_ban_moi", lambda v: pytest.fail("không được tra khi đang chạy"))
+    monkeypatch.setattr(S, "hop_thong_bao", lambda *a, **k: bao.append(a[1]))
+    m._cap_nhat()
+    cua_so.phien.dang_chay = False  # để đóng cửa sổ cuối test không hiện hộp "Đang chạy"
+    assert bao == ["Đang chạy lô"]
+
+
+def test_tab_luong_danh_dau_da_xong_thi_thoi_bao_loi_cu_va_khong_chay_lai(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DONG_CC, cau_hinh, tao_file
+
+    fake = FakeLuong()
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(fake))
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda *a, **k: True)
+    t = w.man[S.LUONG].tabs["chung_cu"]
+    f = tao_file(tmp_path, cau_hinh("chung_cu"), [DONG_CC])
+    t.mo_file(f)
+    k = t.lo.dong[0].key
+    p.store.mark(k, TrangThai.CAN_KIEM_TRA, "Dòng 4, bước 'Thêm GCN': lỗi cũ", "BN-1")
+    t.mo_file(f)
+    t.danh_dau_xong([k])
+    assert p.store.get(k).trang_thai is TrangThai.THANH_CONG and p.store.get(k).ma_ho_so == "BN-1"
+    assert t.bang.item(0, 2).text() == "Thành công" and "lỗi cũ" not in t.bang.item(0, 4).text() and k not in t.tich
+    t.mo_file(f)  # mở lại file: vẫn Thành công, không tích để chạy
+    assert t.bang.item(0, 2).text() == "Thành công" and k not in t.tich
+
+
+def test_lien_ke_danh_dau_da_xong(cua_so, mau, monkeypatch):
+    from tiep_nhan.app import man_luong
+    _nap(cua_so, mau)
+    _het_loi(cua_so)
+    p, t = cua_so.phien, _tab(cua_so)
+    k = p.lo.ho_so[0].key
+    p.store.mark(k, TrangThai.CAN_KIEM_TRA, "lỗi cũ", "BN-2")
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda *a, **k: True)
+    t.danh_dau_xong([k])
+    assert p.store.get(k).trang_thai is TrangThai.THANH_CONG and p.ket_qua[k][0] == "Thành công"
+    assert t.bang.item(t.hang[k], 2).text() == "Thành công"

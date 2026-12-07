@@ -386,25 +386,12 @@ def test_can_ho_chi_loi_truoc_luu_thi_van_chay_voi_ma_ho_so_moi(tmp_path, store)
     assert store.get(moi[0].key).trang_thai is TrangThai.THANH_CONG
 
 
-def test_ma_ho_so_da_co_tren_phieu_chuyen_thi_dung_va_chi_tra_mot_lan(tmp_path, store):
+def test_nhieu_can_chung_mot_ma_ho_so_deu_chay(tmp_path, store):
+    """Một Mã hồ sơ (cột AL) có nhiều căn: căn này đã lập phiếu chuyển không chặn các căn khác cùng mã."""
     cfg, dong = _lo(tmp_path, 3)
-    ma = dong[0].gia_tri["ma_ho_so"]
-    assert [d.gia_tri["ma_ho_so"] for d in dong] == [ma] * 3  # _lo: cùng Mã hồ sơ, khác căn: dòng nào cũng trùng
-    port = FakeLuong(phieu_san={ma: "1210312026003477"})
-    ev = chay(cfg, dong, port, store)
-    assert port.so_lan_tra_phieu == 1 and port.goi == [] and port.so_lan_luu == 0
-    assert [e[1] for e in ev] == ["Lỗi"] * 3
-    assert f"Mã hồ sơ {ma} đã có trên phiếu chuyển của hồ sơ 1210312026003477 (chưa trả kết quả)" in ev[0][2]
-    assert store.get(dong[0].key).trang_thai is TrangThai.LOI
-
-
-def test_khong_tra_duoc_phieu_chuyen_thi_dung_tat_api_thi_chay(tmp_path, store):
-    from tiep_nhan.mplis.port import KhongDungApi
-    cfg, dong = _lo(tmp_path, 1)
-    ev = chay(cfg, dong, FakeLuong(loi_tra_phieu=RuntimeError("MPLIS báo gọi quá nhiều lệnh (429)")), store, dry=True)
-    assert ev[0][1] == "Lỗi" and "không tra được phiếu chuyển trên MPLIS (MPLIS báo gọi quá nhiều lệnh (429))" in ev[0][2]
-    chay(cfg, dong, FakeLuong(loi_tra_phieu=KhongDungApi("tắt API")), store)
-    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG
+    assert len({d.gia_tri["ma_ho_so"] for d in dong}) == 1 and len({d.key for d in dong}) == 3
+    ev = chay(cfg, dong, FakeLuong(), store)
+    assert [e[1] for e in ev if e[1] in ("Thành công", "Lỗi")] == ["Thành công"] * 3, ev
 
 
 def test_chung_cu_khong_tra_ho_so_theo_thua(tmp_path, store):

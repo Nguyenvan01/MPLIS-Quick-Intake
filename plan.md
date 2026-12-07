@@ -153,6 +153,10 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
 - [x] 6.15 Bản 0.6.3 (07/12/2026): cột Người nộp không bắt buộc là người nhận (BR-09 thành cảnh báo; người khác thì chỉ
   điền họ tên) · hộp THÔNG BÁO trống của MPLIS (☹ + Đồng ý, hiện khi trang chưa tải xong) tự bấm Đồng ý rồi chạy tiếp, mọi tab
   · danh sách người xử lý rỗng/thiếu người thì bấm "Tải lại danh sách tài khoản" tối đa 3 lần (trước 1 lần)
+- [x] 6.16 Bản 0.6.4 (07/12/2026): Chung cư bỏ chặn theo Mã hồ sơ trên phiếu chuyển (một mã nhiều căn, người dùng báo
+  chặn oan cả lô); còn chống trùng bằng trạng thái tool, căn đã có hồ sơ mã khác, số phát hành đã cấp · menu chuột phải
+  "Đánh dấu đã xong" (làm tay trên MPLIS) cho cả 3 tab · nút "Kiểm tra bản mới" ở Cài đặt: tải bộ cài từ GitHub Releases,
+  cài im lặng rồi mở lại (`infra/cap_nhat.py`, setup.iss bỏ skipifsilent)
   · câu lỗi bỏ chữ kỹ thuật (Chromium, trace, net::ERR, tên lớp, tên lệnh MPLIS)
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):

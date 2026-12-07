@@ -35,7 +35,7 @@ Name: "{group}\Gỡ cài đặt"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Thêm mới nhanh MPLIS"; Filename: "{app}\NhapPhieuMPLIS.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\NhapPhieuMPLIS.exe"; Description: "Mở chương trình"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NhapPhieuMPLIS.exe"; Description: "Mở chương trình"; Flags: nowait postinstall
 
 ; Cấu hình, log, trạng thái nằm ở %APPDATA%\NhapPhieuMPLIS và được GIỮ LẠI khi gỡ cài đặt
 ; để cài bản mới không mất trạng thái các dòng đã chạy.

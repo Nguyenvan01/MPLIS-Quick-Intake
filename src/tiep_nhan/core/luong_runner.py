@@ -22,7 +22,7 @@ from loguru import logger
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, to_int
 from ..domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, DongLuong, so_chu
 from ..infra.logging import che_so_trong_chu
-from ..mplis.port import KhongDungApi, LuongPort, SoPhatHanhTrung
+from ..mplis.port import LuongPort, SoPhatHanhTrung
 from .loi import ly_do_loi
 from .state import BanGhi, StateStore, TrangThai
 
@@ -63,7 +63,6 @@ class LuongRunner:
         self.dry_run, self.can_bo = dry_run, can_bo or str(cfg.hang_so.get("can_bo", ""))
         self.emit = on_event or (lambda *a: None)
         self.should_stop = should_stop
-        self._phieu: dict[str, str] | None = None  # Mã hồ sơ trên phiếu chuyển của hồ sơ chưa trả -> số biên nhận; tra một lần mỗi lượt
 
     def run(self) -> None:
         for d in self.dong:
@@ -89,25 +88,6 @@ class LuongRunner:
             if bg.key != d.key and len(p) > i and p[i] == can and bg.trang_thai not in (TrangThai.CHO, TrangThai.LOI):
                 return (f"Dòng {d.excel_row}: căn {can} đã có hồ sơ {bg.ma_ho_so or '(chưa rõ số biên nhận)'} từ lần chạy trước "
                         f"với Mã hồ sơ khác ({p[1] if len(p) > 1 else bg.key}); kiểm tra trên MPLIS trước khi chạy")
-        return None
-
-    def _da_lap_phieu(self, d: DongLuong) -> str | None:
-        """Ghi chú chặn dòng nếu Mã hồ sơ đã nằm trên phiếu chuyển của hồ sơ chưa trả, hoặc không tra được; None là chạy được."""
-        qt = str(self.cfg.hang_so.get("ma_quy_trinh", ""))
-        ma = so_chu(d.gia_tri.get("ma_ho_so")).strip()
-        if not qt or not ma:
-            return None
-        if self._phieu is None:
-            try:
-                self._phieu = self.port.ma_ho_so_da_lap_phieu(str(self.cfg.hang_so.get("xa", "")), qt)
-            except KhongDungApi as e:  # người dùng tắt API: còn chặn bằng số phát hành và trạng thái tool ghi
-                logger.warning(f"Không tra phiếu chuyển trên MPLIS: {e}")
-                self._phieu = {}
-            except Exception as e:  # noqa: BLE001 — không biết có trùng hay không thì không tạo; lần sau tra lại
-                return f"Dòng {d.excel_row}: không tra được phiếu chuyển trên MPLIS ({ly_do_loi(e)[:150]}); chạy lại sau"
-        if ma in self._phieu:
-            return (f"Dòng {d.excel_row}: Mã hồ sơ {ma} đã có trên phiếu chuyển của hồ sơ {self._phieu[ma]} (chưa trả kết quả); "
-                    "kiểm tra trên MPLIS trước khi chạy")
         return None
 
     def _thua_chua_tra(self, d: DongLuong) -> str | None:
@@ -146,7 +126,7 @@ class LuongRunner:
             self._chay_buoc(d, tu, bg.ma_ho_so)
             return
 
-        note = self._can_da_lam(d) or self._da_lap_phieu(d)
+        note = self._can_da_lam(d)
         if note:
             if not self.dry_run:
                 self.store.mark(d.key, TrangThai.LOI, note)
