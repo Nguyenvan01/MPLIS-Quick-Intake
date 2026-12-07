@@ -720,7 +720,7 @@ class ManCaiDat(ManHinh):
         finally:
             hop.close()
         if xong:
-            subprocess.Popen([str(dich), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART"])
+            subprocess.Popen([str(dich), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART", "/MOLAI=1"])
             QApplication.quit()
 
 

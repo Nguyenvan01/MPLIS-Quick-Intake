@@ -1095,7 +1095,7 @@ def test_cap_nhat_tai_bo_cai_chay_im_lang_roi_dong(cua_so, monkeypatch, tmp_path
     monkeypatch.setattr(S.subprocess, "Popen", lambda a: chay.append(a))
     monkeypatch.setattr(S.QApplication, "quit", lambda: thoat.append(1))
     m._cap_nhat()
-    assert chay == [[str(tmp_path / "NhapPhieuMPLIS-Setup-9.9.9.exe"), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART"]]
+    assert chay == [[str(tmp_path / "NhapPhieuMPLIS-Setup-9.9.9.exe"), "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/NORESTART", "/MOLAI=1"]]
     assert thoat == [1]
 
 
