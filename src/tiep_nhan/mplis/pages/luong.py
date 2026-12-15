@@ -201,10 +201,9 @@ class LuongPage(ChuyenQuyenPage):
         expect(hop).to_be_hidden()
 
     # ----- các bước chung -----
-    def _tiep_nhan_chung(self) -> None:
+    def _tiep_nhan_chung(self, xa: str) -> None:
         """Mở form tiếp nhận, chọn Phường/Xã và đúng biến thể quy trình như video."""
         self.tn.mo()
-        xa = self.hs["xa"]
         self.tn._select2("select2_xa", xa, khop_ten_xa(xa))
         self.tn._select2("select2_quy_trinh", self.hs["quy_trinh_tim"], self.hs["quy_trinh_khop"])
         self.tn._khong_co_hop("chọn quy trình")

@@ -15,7 +15,7 @@ class ChungCuPage(LuongPage):
     # ----- A. Tiếp nhận -----
     def tiep_nhan(self, d: DongLuong, ctx: dict[str, str]) -> None:
         """Phường Mỹ Hào → quy trình 1.012787 (dưới 30 hồ sơ) → gõ thẳng Người nộp hồ sơ (video: "lhp"). Không thêm thửa đất."""
-        self._tiep_nhan_chung()
+        self._tiep_nhan_chung(ctx["xa"])
         o = self.tn._el("o_ten_nop")
         o.fill(self.hs["nguoi_nop"])
         expect(o).to_have_value(self.hs["nguoi_nop"])

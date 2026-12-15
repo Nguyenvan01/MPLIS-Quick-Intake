@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, to_int
+from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, ten_xa, to_int
 from .models import Nguoi, VanDe
 from .rules import _loi_de_doc, _nguoi
 
@@ -44,6 +44,16 @@ class CauHinhLuong:
     hang_so: dict[str, Any]
     cot: dict[str, dict[str, str]]       # trường -> {"cot": "B", "tieu_de": "Họ và tên"}
     khac_nhau: tuple[tuple[str, str], ...] = ()
+
+    def xa(self, d: DongLuong | None) -> str:
+        """Xã của thửa. Có cột Địa chỉ bên chuyển (Đất NN) thì lấy tên xã trong cột đó (người dùng chốt 15/12/2026);
+        không ghi xã thì lỗi, không đoán. Luồng không có cột này (Chung cư) dùng hang_so.xa."""
+        if "dia_chi_ben_chuyen" not in self.cot:
+            return str(self.hang_so.get("xa", ""))
+        xa = ten_xa(d.chu("dia_chi_ben_chuyen") if d else "")
+        if not xa:
+            raise ValueError("Cột Địa chỉ không ghi xã (vd 'Xã Như Quỳnh, tỉnh Hưng Yên'): không biết thửa ở xã nào")
+        return xa
 
     @classmethod
     def tu_dict(cls, ma: str, d: dict[str, Any]) -> "CauHinhLuong":

@@ -273,7 +273,7 @@ class PlaywrightMplis:
                 logger.warning(f"Kiểm tra số phát hành: {kq}")
                 raise RuntimeError("MPLIS không trả lời khi kiểm tra số phát hành")
             return TrenMplis(so_ph_moi_da_cap=bool(kq.get("isExistSoPhatHanh")))
-        ten_xa_ = str(cfg.hang_so.get("xa", ""))
+        ten_xa_ = cfg.xa(d)
         v = self.dm.anh_xa("xa", ten_xa_)
         if not (v and v.isdigit()):
             raise ValueError(f"Chưa có mã xã cho {ten_xa_!r} trong danh_muc.toml")

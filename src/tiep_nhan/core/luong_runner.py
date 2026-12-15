@@ -97,7 +97,7 @@ class LuongRunner:
         to, thua = d.gia_tri.get("so_to"), d.gia_tri.get("so_thua")
         try:
             to, thua = str(to_int(to)), str(to_int(thua))
-            ds = self.port.ho_so_chua_tra(str(self.cfg.hang_so.get("xa", "")), to, thua)
+            ds = self.port.ho_so_chua_tra(self.cfg.xa(d), to, thua)
         except Exception as e:  # noqa: BLE001 — không biết có trùng hay không thì không tạo
             return (f"Dòng {d.excel_row}: không tra được hồ sơ của tờ {to} thửa {thua} trên MPLIS "
                     f"({ly_do_loi(e)[:150]}); chạy lại sau")
@@ -157,6 +157,7 @@ class LuongRunner:
         buoc = ""
         ctx = {"can_bo": self.can_bo} | ({"ma_ho_so": ma} if ma else {})
         try:
+            ctx["xa"] = self.cfg.xa(d)
             for buoc in self.cfg.buoc[tu:]:
                 if buoc == BUOC_LUU and self.dry_run:
                     anh = self.port.chup(d.key)

@@ -17,7 +17,7 @@ buoc = ["tiep_nhan", "luu_ho_so", "chon_gcn", "chuyen_phan_cong", "cap_nhat_than
         "nguoi_mua", "nguoi_ban", "thua_dat", "cap_nhat_phieu_chuyen"]
 
 [hang_so]
-xa = "Mễ Sở"                          # "xã Mễ Sở (huyện Văn Giang cũ)"
+# Xã của thửa: tool lấy tên xã trong cột C Địa chỉ của từng dòng (vd "Xã Như Quỳnh, tỉnh Hưng Yên")
 quy_trinh_tim = "1.012765"
 quy_trinh_khop = "_đối với thủ tục chuyển đổi"   # biến thể còn lại là "..._đối với thủ tục cho thuê, cho thuê lại..."
 can_bo = "ndanh.tnmt"
@@ -31,7 +31,7 @@ xoa_so_gcn = false
 
 [cot]
 ben_chuyen = { cot = "B", tieu_de = "Tên người chuyển quyền sử dụng đất", vi_du = "Hộ ông Lê Văn A, CCCD số: 001090000001 và bà Phạm Thị B, CCCD số: 001191000002", mo_ta = "Một hoặc hai người, mỗi người kèm \"CCCD số: …\"" }   # "Hộ ông A, CCCD số: … và bà B, CCCD số: …"
-dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ", vi_du = "Xã A, tỉnh B" }
+dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ", vi_du = "Xã Mễ Sở, tỉnh Hưng Yên", mo_ta = "Phải ghi xã: tool tìm thửa ở xã này" }
 so_thua = { cot = "D", tieu_de = "Thửa đất", vi_du = 1075 }
 so_to = { cot = "E", tieu_de = "Tờ bản đồ", vi_du = 57 }
 dien_tich = { cot = "F", tieu_de = "Diện tích", vi_du = 696, mo_ta = "Diện tích (m²), phải khớp thửa trên MPLIS" }          # đối chiếu với thửa trên MPLIS lúc tìm thửa

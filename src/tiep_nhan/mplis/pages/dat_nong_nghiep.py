@@ -15,9 +15,9 @@ from .luong import LuongPage, chon_to_chuc, khop_chu
 class DatNongNghiepPage(LuongPage):
     # ----- A. Tiếp nhận -----
     def tiep_nhan(self, d: DongLuong, ctx: dict[str, str]) -> None:
-        """Xã Mễ Sở → quy trình 1.012765 → Tìm thửa đất (đối chiếu diện tích) → "Cập nhật địa chỉ tài sản": Đồng ý.
+        """Xã của thửa (cột Địa chỉ) → quy trình 1.012765 → Tìm thửa đất (đối chiếu diện tích) → "Cập nhật địa chỉ tài sản": Đồng ý.
         MPLIS tự điền người nộp là chủ GCN cũ; tên đó được phép khác cột B (người dùng chốt 02/12/2026), tool không kiểm."""
-        self._tiep_nhan_chung()
+        self._tiep_nhan_chung(ctx["xa"])
         thua = SimpleNamespace(so_thua=to_int(d.gia_tri["so_thua"]), so_to=to_int(d.gia_tri["so_to"]),
                                dien_tich=to_decimal(d.gia_tri.get("dien_tich")))
         self.tn._chon_thua(SimpleNamespace(thua=thua))
