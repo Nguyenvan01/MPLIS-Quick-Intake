@@ -1,14 +1,41 @@
-# Luồng 2 — Nhà ở liền kề: dùng luồng cũ (mẫu phiếu chuyển Vinhomes, đọc bằng nap_lo, chạy bằng Runner), có từ trước khi
-# tạo hai luồng Chung cư và Đất nông nghiệp. File này chỉ đặt tên tab; tab chạy trong app/tab_lien_ke.py, không có bước riêng.
+# Luồng 2 — Nhà ở liền kề, chạy hai lần trên cùng file Excel (mẫu phiếu chuyển Vinhomes):
+#  Lần 1 (Chạy thật): tạo hồ sơ bằng luồng cũ (đọc bằng nap_lo, chạy bằng Runner trong app/tab_lien_ke.py), không dùng file này.
+#  Lần 2 (nút "Chuyển thuế"): mở lại hồ sơ lần 1 đã tạo, lập và điền phiếu chuyển thuế theo nhóm cột "Thuế" (AA–AT) bên dưới.
+#    Viết theo video "Screen Recording 2026-12-15 095055.mp4". Không Trình ký, không Chuyển.
+# Người dùng sửa được: bản trong %APPDATA%\NhapPhieuMPLIS\luong\lien_ke.toml được ưu tiên.
 
 ten = "Nhà ở liền kề"
 trang_thai = "luong_cu"
-sheet = ""
-so_dong_tieu_de = 0
-khoa = []
-bat_buoc = []
-buoc = []
+sheet = ""                   # tab tự chọn sheet "Phieu chuyen"
+so_dong_tieu_de = 4          # dòng 3 ghi nhóm "Thuế", dòng 4 là tiêu đề cột
+khoa = ["ma_ho_so", "so_phieu_chuyen"]
+bat_buoc = ["ma_ho_so", "so_phieu_chuyen", "loai_de_nghi", "ben_ban_loai_giay_to", "ben_ban_so_giay_to", "duong", "doan_duong",
+            "gia_dat", "cap_nha", "loai_nha"]
+
+# Các bước của lần 2 (tên hàm trong mplis/pages/lien_ke.py). Bước đầu đã ghi lên MPLIS nên lần 2 không có chạy thử.
+buoc = ["lap_phieu_chuyen", "phieu_chuyen_chung", "nguoi_ban", "thua_dat", "nha", "cap_nhat_phieu_chuyen"]
 
 [hang_so]
+ma_vach = "0"                         # cột Mã vạch trống thì dùng số này
 
 [cot]
+ma_ho_so = { cot = "AA", tieu_de = "Mã đầu vào", vi_du = "H00.00-000000-0001", mo_ta = "Mã hồ sơ trên phiếu chuyển" }
+so_phieu_chuyen = { cot = "AB", tieu_de = "Số phiếu chuyển thuế", vi_du = 1230 }
+ma_vach = { cot = "AC", tieu_de = "Mã vạch", vi_du = 0 }
+so_gcn = { cot = "AD", tieu_de = "Mã phát hành GCN chủ đầu tư", vi_du = "AA 00000001", mo_ta = "Phiếu chuyển → Số giấy chứng nhận" }
+ngay_cap_gcn = { cot = "AE", tieu_de = "Ngày cấp", vi_du = "02/10/2026", mo_ta = "Phiếu chuyển → Ngày cấp giấy chứng nhận" }
+loai_ho_so = { cot = "AF", tieu_de = "Loại hồ sơ", vi_du = "Chuyển nhượng nhà" }
+loai_de_nghi = { cot = "AG", tieu_de = "Loại đề nghị", vi_du = "Chuyển nhượng" }
+hinh_thuc = { cot = "AH", tieu_de = "Hình thức Sử dụng/Sở hữu", vi_du = "Sử dụng/sở hữu riêng" }
+ho_so_phap_ly = { cot = "AI", tieu_de = "Hồ sơ pháp lý", vi_du = "Hợp đồng mua bán nhà ở" }
+ben_ban_ten = { cot = "AJ", tieu_de = "Tên chủ đầu tư", vi_du = "CÔNG TY CỔ PHẦN X", mo_ta = "Người bán có sẵn trên phiếu; tool đối chiếu tên" }
+ben_ban_loai_giay_to = { cot = "AK", tieu_de = "Loại giấy tờ", vi_du = "Giấy chứng nhận kinh doanh" }
+ben_ban_so_giay_to = { cot = "AL", tieu_de = "Số giấy tờ DKKD", vi_du = "0000000001" }
+duong = { cot = "AM", tieu_de = "Đường", vi_du = "Khu nhà ở X", mo_ta = "Mục đích sử dụng → Đường" }
+doan_duong = { cot = "AN", tieu_de = "Đoạn Đường", vi_du = "Đường Y", mo_ta = "Mục đích sử dụng → Đoạn đường" }
+vi_tri = { cot = "AO", tieu_de = "Vị trí", vi_du = "vitri_1" }
+gia_dat = { cot = "AP", tieu_de = "Đơn giá đất theo bảng giá", vi_du = 35000000 }
+he_so = { cot = "AQ", tieu_de = "hệ số", vi_du = 1.15 }
+cap_nha = { cot = "AR", tieu_de = "Cấp nhà", vi_du = "Nhà ở riêng lẻ - Cấp III" }
+loai_nha = { cot = "AS", tieu_de = "Loại nhà", vi_du = "Nhà từ 4 đến 5 tầng,kết cấu khung chịu lực bê tông cốt thép" }
+nguon_goc_nha = { cot = "AT", tieu_de = "Nguồn gốc nhà", vi_du = "Nhà dự án" }

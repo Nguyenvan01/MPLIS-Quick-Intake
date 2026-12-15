@@ -49,6 +49,7 @@ def mplis(chromium, gia, tmp_path, monkeypatch):
     m = PlaywrightMplis(s, Locators.doc(CONFIG / "locators.toml"), DanhMuc.doc(CONFIG / "danh_muc.toml"))
     m.page, m.ctx = page, ctx
     m.form = TiepNhanPage(page, m.L, s.mplis_url)
+    m.form.dm = m.dm
     m.trace_start = lambda k: None
     m.trace_stop = lambda k, keep: None
     m.chup = lambda k: ""

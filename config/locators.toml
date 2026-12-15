@@ -236,6 +236,9 @@ pc_loai_ho_so  = { by = "css", value = "select[name=loaiBienDong] ~ .select2 .se
 pc_loai_de_nghi = { by = "css", value = "select[name=loaiHoSo] ~ .select2 .select2-selection" }    # nhãn "Loại đề nghị*"
 pc_ho_so_phap_ly = { by = "css", value = "textarea[name=hoSoPhapLy]" }
 pc_so_gcn      = { by = "css", value = "[name=soVaoSoGCN]" }   # nhãn "Số giấy chứng nhận"
+# Ba ô dưới lấy từ DOM thật đã lưu (harvest, hộp "Xử lý phiếu chuyển" và "Thông tin nhà"), đối chiếu nhãn 15/12/2026 cho luồng Liền kề
+pc_ngay_cap_gcn = { by = "css", value = "input[name=ngayVaoSo]" }   # nhãn "Ngày cấp giấy chứng nhận", ô ngày jQuery UI dd/mm/yyyy
+pc_hinh_thuc   = { by = "css", value = "select[name=hinhThucSuDungSoHuu] ~ .select2 .select2-selection" }   # nhãn "Hình thức Sử dụng/Sở hữu"
 nut_cap_nhat_pc = { by = "css", value = "#btnCapNhatPhieuChuyen" }
 pc_nut_lay_so  = { by = "css", value = "#btnLaySoPC" }   # nút "..." cạnh Số phiếu chuyển, tiêu đề "Lấy số phiếu chuyển" (DOM thật 01/12/2026)
 chu_so_phieu_trung = "Số phiếu chuyển ĐÃ TỒN TẠI"         # hộp khi Cập nhật phiếu với số đã dùng; chỉ có nút Đồng ý
@@ -270,6 +273,7 @@ khung_nha      = { by = "css", value = "#frmPhieuChuyenThueNha" }
 modal_nha      = { by = "css", value = "[id^=mdlChiTietNha]" }
 nha_cap        = { by = "css", value = "select[name=capNha] ~ .select2 .select2-selection" }
 nha_loai       = { by = "css", value = "select[name=loaiNha] ~ .select2 .select2-selection" }   # danh sách đổi theo Cấp nhà
+nha_nguon_goc  = { by = "css", value = "select[name=nguonGocNha] ~ .select2 .select2-selection" }   # nhãn "Nguồn gốc nhà"
 nha_nam_hoan_cong = { by = "css", value = "[name=namHoanCong]" }
 nha_dt_xay_dung = { by = "css", value = "[name=dienTichXayDung]" }
 nha_dt_san     = { by = "css", value = "[name=dienTichSan]" }

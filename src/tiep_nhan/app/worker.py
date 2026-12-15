@@ -81,12 +81,14 @@ class LuongWorker(QThread):
     hoi_so = Signal(str, str)           # mô tả, số phát hành MPLIS báo trùng
 
     def __init__(self, cfg: CauHinhLuong, dong: list[DongLuong], store: StateStore, tao_port: Callable[[], ContextManager[LuongPort]],
-                 dry_run: bool, can_bo: str):
+                 dry_run: bool, can_bo: str, co_san: list[tuple[DongLuong, str, str]] | None = None):
+        """co_san: chạy trên hồ sơ đã tạo (Liền kề → Chuyển thuế), mỗi việc là (dòng, địa chỉ hồ sơ, số biên nhận)."""
         super().__init__()
         self._stop = False
         self._co_tra_loi = threading.Event()
         self._so_moi = ""
         self.cfg, self.dong, self.store, self.tao_port, self.dry_run, self.can_bo = cfg, dong, store, tao_port, dry_run, can_bo
+        self.co_san = co_san
 
     def stop(self) -> None:
         self._stop = True
@@ -108,8 +110,12 @@ class LuongWorker(QThread):
             with self.tao_port() as m:
                 m.hoi_so_moi = self._hoi_so  # MPLIS báo trùng số phát hành: hỏi số mới, hộp GCN vẫn mở
                 m.cho_dang_nhap()
-                LuongRunner(self.cfg, self.dong, m, self.store, dry_run=self.dry_run, can_bo=self.can_bo,
-                            on_event=self.event.emit, should_stop=lambda: self._stop).run()
+                r = LuongRunner(self.cfg, self.dong, m, self.store, dry_run=self.dry_run, can_bo=self.can_bo,
+                                on_event=self.event.emit, should_stop=lambda: self._stop)
+                if self.co_san is not None:
+                    r.chay_ho_so_co_san(self.co_san)
+                else:
+                    r.run()
         except Exception as e:  # noqa: BLE001
             logger.exception("Dừng do lỗi chung")
             self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {e}", "")

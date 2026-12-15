@@ -8,6 +8,7 @@ from loguru import logger
 from playwright.sync_api import Locator, TimeoutError as PwTimeout, expect
 
 from ...domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa
+from ...domain.danh_muc import DanhMuc
 from ...domain.models import DongPhieu, HoSo, Nguoi
 from ..api_ghi import DUONG_DAN_HO_SO, khop_duoi_ten
 from ..port import HetPhien, so
@@ -60,6 +61,7 @@ def chu_khop_quy_trinh(cfg: dict, quy_trinh: str) -> str:
 class TiepNhanPage(BasePage):
     P = "tiep_nhan"
     quy_trinh = "2"  # PlaywrightMplis gán theo Cài đặt trước khi mở form
+    dm: DanhMuc | None = None  # bảng [xa] tên -> mã xã; PlaywrightMplis gán
 
     def __init__(self, page, L, base_url: str):
         super().__init__(page, L)
@@ -90,6 +92,25 @@ class TiepNhanPage(BasePage):
             expect(hop).to_have_count(n - 1)
             self._cho()
         raise RuntimeError(f"MPLIS hiện hộp thông báo trống liên tục ở bước {buoc}")
+
+    def _chon_xa(self, xa: str) -> None:
+        """Ô Phường/Xã có cả xã 2 cấp và xã/thị trấn cũ cùng tên ('xã Như Quỳnh (xã Đình Dù…)' 12004 và 'TT Như Quỳnh' 11986).
+        Có mã trong danh_muc.toml [xa] thì chọn đúng mục mang mã đó (id kết quả select2 kết thúc bằng '-<mã>', như MPLIS thật
+        15/12/2026); không có mã thì chọn theo tên, phải khớp đúng một mục."""
+        ma = self.dm.anh_xa("xa", xa) if self.dm else None
+        if not ma:
+            self._select2("select2_xa", xa, khop_ten_xa(xa))
+            return
+        self._el("select2_xa").click()
+        self._el("select2_tim").fill(xa)
+        ds = self._el("select2_lua_chon").filter(has_text=khop_ten_xa(xa))
+        expect(ds.first).to_be_visible()
+        hop = [i for i in range(ds.count()) if (ds.nth(i).get_attribute("id") or "").endswith(f"-{ma}")]
+        if len(hop) != 1:
+            co = "; ".join(f"{(ds.nth(i).get_attribute('id') or '').rsplit('-', 1)[-1]} {ds.nth(i).inner_text().strip()}" for i in range(ds.count()))
+            raise RuntimeError(f"Ô Phường/Xã MPLIS không có mục mã {ma} cho '{xa}' (đang có: {co}): sửa mã trong danh_muc.toml [xa]")
+        ds.nth(hop[0]).click()
+        self._cho()
 
     def _select2(self, o: str, tim: str, khop: str | re.Pattern) -> None:
         self._el(o).click()
@@ -135,7 +156,7 @@ class TiepNhanPage(BasePage):
         if not xa:
             raise ValueError(f"Không tách được tên xã từ địa chỉ: {d.thua.dia_chi!r}")
         cfg = self.L.data[self.P]
-        self._select2("select2_xa", xa, khop_ten_xa(xa))
+        self._chon_xa(xa)
         self._select2("select2_quy_trinh", cfg["quy_trinh_tim"], chu_khop_quy_trinh(cfg, self.quy_trinh))
         self._khong_co_hop("chọn quy trình")
         self._chon_thua(d)

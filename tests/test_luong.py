@@ -1,6 +1,8 @@
 """Các luồng mới (config/luong): đọc Excel, kiểm tra, tách người, chạy từng bước với MPLIS giả. Dữ liệu đều là giả."""
 import re
 import tomllib
+from dataclasses import replace
+from datetime import datetime
 
 import pytest
 from openpyxl import Workbook
@@ -9,7 +11,7 @@ from openpyxl.utils import column_index_from_string
 from tiep_nhan.core.batch import nap_lo_luong
 from tiep_nhan.core.luong_runner import LuongRunner
 from tiep_nhan.core.state import StateStore, TrangThai
-from tiep_nhan.domain.luong import BUOC_LUU, CauHinhLuong, chu_so, so_chu, so_phat_hanh_trong, tach_nguoi
+from tiep_nhan.domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, chu_so, so_chu, so_phat_hanh_trong, tach_nguoi
 from tiep_nhan.infra.excel_luong import khop_tieu_de, lam_sach
 from tiep_nhan.mplis.fake import FakeLuong
 from tiep_nhan.mplis.port import SoPhatHanhTrung
@@ -221,10 +223,11 @@ def test_nong_nghiep_duong_mang_gia_tri_loai_dat(tmp_path):
 
 
 def test_lien_ke_dung_luong_cu():
+    """Lần 1 (tạo hồ sơ) vẫn chạy bằng Runner cũ; config chỉ khai các bước Chuyển thuế (lần 2)."""
     cfg = cau_hinh("lien_ke")
-    assert cfg.trang_thai == "luong_cu" and not cfg.san_sang and cfg.buoc == ()
+    assert cfg.trang_thai == "luong_cu" and not cfg.san_sang and BUOC_LUU not in cfg.buoc
     with pytest.raises(ValueError, match="không chạy ở màn Luồng"):
-        LuongRunner(cfg, [], FakeLuong(), None)
+        LuongRunner(cfg, [], FakeLuong(), None).run()
 
 
 @pytest.mark.parametrize("buoc, chu", [
@@ -476,17 +479,17 @@ def test_buoc_chi_goi_ham_cua_luong():
             ad.buoc("chung_cu", ten, None, {})
 
 
-@pytest.mark.parametrize("ma", ["chung_cu", "dat_nong_nghiep"])
+@pytest.mark.parametrize("ma", ["chung_cu", "dat_nong_nghiep", "lien_ke"])
 def test_moi_buoc_trong_cau_hinh_co_ham(ma):
     cfg, lop = cau_hinh(ma), TRANG_LUONG[ma]
-    assert cfg.san_sang and not [b for b in cfg.buoc if not callable(getattr(lop, b, None))]
+    assert cfg.buoc and not [b for b in cfg.buoc if b not in TEN_BUOC or not callable(getattr(lop, b, None))]
 
 
 def test_moi_locator_code_goi_deu_co_trong_toml():
     L = Locators.doc(CONFIG / "locators.toml")
     nguon = "".join((Path(__file__).parents[1] / "src/tiep_nhan/mplis/pages" / f).read_text(encoding="utf-8")
-                    for f in ("luong.py", "chung_cu.py", "dat_nong_nghiep.py"))
-    ten = set(re.findall(r'_(?:l|lh|thay|tab|chon|dien|go|tick)\("(\w+)"', nguon))
+                    for f in ("luong.py", "chung_cu.py", "dat_nong_nghiep.py", "lien_ke.py"))
+    ten = set(re.findall(r'_(?:l|lh|thay|tab|chon|dien|dien_ngay|go|tick)\("(\w+)"', nguon))
     ten |= set(re.findall(r'_(?:bam|cap_nhat)\([^"\n]*"(tb_\w+)"', nguon))
     ten |= {x for m in re.findall(r'_sua\("(\w+)", "(\w+)", "(\w+)"', nguon) for x in m}
     assert len(ten) > 40
@@ -615,3 +618,79 @@ def test_dat_nong_nghiep_cot_dia_chi_khong_ghi_xa_thi_loi_khong_lay_xa_mac_dinh(
 def test_chung_cu_xa_theo_cau_hinh():
     cfg = cau_hinh("chung_cu")
     assert cfg.xa(None) == "Mỹ Hào"
+
+
+# ----- Liền kề lần 2: Chuyển thuế trên hồ sơ đã tạo ở lần 1 (người dùng gửi video 15/12/2026) -----
+DONG_LK_THUE = {
+    "ma_ho_so": "H00.00-000000-0009", "so_phieu_chuyen": 1230, "ma_vach": 0, "so_gcn": "AA 00000009",
+    "ngay_cap_gcn": datetime(2026, 10, 2), "loai_ho_so": "Chuyển nhượng nhà", "loai_de_nghi": "Chuyển nhượng",
+    "hinh_thuc": "Sử dụng/sở hữu riêng", "ho_so_phap_ly": "Hợp đồng mua bán nhà ở", "ben_ban_ten": "CÔNG TY THỬ",
+    "ben_ban_loai_giay_to": "Giấy chứng nhận kinh doanh", "ben_ban_so_giay_to": "0000000001", "duong": "Khu nhà ở thử",
+    "doan_duong": "Đường Thử", "vi_tri": "vitri_1", "gia_dat": 35000000, "he_so": 1.15, "cap_nha": "Nhà ở riêng lẻ - Cấp III",
+    "loai_nha": "Nhà từ 4 đến 5 tầng,kết cấu khung", "nguon_goc_nha": "Nhà dự án",
+}
+URL_LK = "https://x/CapNhatHoSo?id=lk1"
+
+
+def _lo_thue(tmp_path):
+    cfg = cau_hinh("lien_ke")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, [DONG_LK_THUE]), cfg)
+    assert [v for v in lo.van_de if v.muc == "loi"] == [] and len(lo.dong) == 1
+    return cfg, replace(lo.dong[0], key="thue|lien_ke|99|999")
+
+
+def chay_thue(cfg, d, port, store, dry=False):
+    ev = []
+    LuongRunner(cfg, [], port, store, dry_run=dry, on_event=lambda *e: ev.append(e)).chay_ho_so_co_san([(d, URL_LK, "BN-9")])
+    return ev
+
+
+def test_lien_ke_doc_cot_thue(tmp_path):
+    cfg, d = _lo_thue(tmp_path)
+    assert cfg.so_dong_tieu_de == 4 and cfg.cot["ma_ho_so"]["cot"] == "AA" and cfg.cot["nguon_goc_nha"]["cot"] == "AT"
+    assert (d.chu("so_phieu_chuyen"), d.chu("ma_vach"), d.gia_tri["ngay_cap_gcn"]) == ("1230", "0", datetime(2026, 10, 2))
+
+
+def test_chuyen_thue_mo_ho_so_lan_1_roi_lam_het_buoc(tmp_path, store):
+    cfg, d = _lo_thue(tmp_path)
+    port = FakeLuong()
+    ev = chay_thue(cfg, d, port, store)
+    assert port.mo == [URL_LK] and port.so_lan_luu == 0
+    assert [b for _, b in port.goi] == list(cfg.buoc) == ["lap_phieu_chuyen", "phieu_chuyen_chung", "nguoi_ban", "thua_dat", "nha",
+                                                          "cap_nhat_phieu_chuyen"]
+    bg = store.get(d.key)
+    assert (bg.trang_thai, bg.ma_ho_so) == (TrangThai.THANH_CONG, "BN-9") and ev[-1][1:] == ("Thành công", ev[-1][2], "BN-9")
+
+
+def test_chuyen_thue_loi_khi_lap_phieu_thi_loi_va_chay_lai_duoc(tmp_path, store):
+    """Bước Lập phiếu tự dừng nếu hồ sơ đã có phiếu (ui_adapter), nên lỗi ở bước này chạy lại không lập trùng."""
+    cfg, d = _lo_thue(tmp_path)
+    port = FakeLuong(loi={(d.excel_row, "lap_phieu_chuyen"): RuntimeError("x")})
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Lỗi" and store.get(d.key).trang_thai is TrangThai.LOI
+    port.loi.clear()
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Thành công"
+
+
+def test_chuyen_thue_loi_sau_khi_lap_phieu_thi_can_kiem_tra_va_khong_lam_lai(tmp_path, store):
+    cfg, d = _lo_thue(tmp_path)
+    port = FakeLuong(loi={(d.excel_row, "nha"): RuntimeError("x")})
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Cần kiểm tra"
+    port.loi.clear()
+    port.goi.clear()
+    ev = chay_thue(cfg, d, port, store)
+    assert not port.goi and ev[-1][1] == "Cần kiểm tra" and "làm tiếp tay trên MPLIS" in ev[-1][2]
+
+
+def test_chuyen_thue_da_xong_thi_bo_qua(tmp_path, store):
+    cfg, d = _lo_thue(tmp_path)
+    port = FakeLuong()
+    chay_thue(cfg, d, port, store)
+    port.goi.clear()
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Bỏ qua" and not port.goi
+
+
+def test_chuyen_thue_khong_co_chay_thu(tmp_path, store):
+    """Bước đầu (Lập phiếu chuyển thuế) đã ghi lên MPLIS: không có chế độ chạy thử."""
+    cfg, d = _lo_thue(tmp_path)
+    with pytest.raises(ValueError, match="chạy thử"):
+        chay_thue(cfg, d, FakeLuong(), store, dry=True)

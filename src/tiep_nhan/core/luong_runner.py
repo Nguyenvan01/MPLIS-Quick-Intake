@@ -57,14 +57,16 @@ def buoc_lam_tiep(cfg: CauHinhLuong, bg: BanGhi) -> int | None:
 class LuongRunner:
     def __init__(self, cfg: CauHinhLuong, dong: list[DongLuong], port: LuongPort, store: StateStore, *, dry_run: bool = True,
                  can_bo: str = "", on_event: EventFn | None = None, should_stop: Callable[[], bool] = lambda: False):
-        if not cfg.san_sang:
-            raise ValueError(f"Luồng {cfg.ten} không chạy ở màn Luồng (trạng thái {cfg.trang_thai})")
+        if not cfg.buoc:
+            raise ValueError(f"Luồng {cfg.ten} chưa có các bước")
         self.cfg, self.dong, self.port, self.store = cfg, list(dong), port, store
         self.dry_run, self.can_bo = dry_run, can_bo or str(cfg.hang_so.get("can_bo", ""))
         self.emit = on_event or (lambda *a: None)
         self.should_stop = should_stop
 
     def run(self) -> None:
+        if not self.cfg.san_sang:
+            raise ValueError(f"Luồng {self.cfg.ten} không chạy ở màn Luồng (trạng thái {self.cfg.trang_thai})")
         for d in self.dong:
             if self.should_stop():
                 logger.warning("Dừng theo yêu cầu người dùng")
@@ -149,6 +151,27 @@ class LuongRunner:
             return
 
         self._chay_buoc(d, 0, "")
+
+    def chay_ho_so_co_san(self, viec: list[tuple[DongLuong, str, str]]) -> None:
+        """Lần chạy thứ hai trên hồ sơ đã tạo ở lần trước (Liền kề → Chuyển thuế): mỗi việc là (dòng, địa chỉ hồ sơ, số biên nhận).
+        Mở đúng hồ sơ rồi làm mọi bước của cfg. Bước đầu đã ghi lên MPLIS nên không có chạy thử. Lỗi trước khi xong bước đầu là
+        Lỗi, chạy lại được (bước Lập phiếu tự dừng nếu hồ sơ đã có phiếu); lỗi sau đó là Cần kiểm tra, tool không làm lại."""
+        if self.dry_run or BUOC_LUU in self.cfg.buoc:
+            raise ValueError("Chạy trên hồ sơ có sẵn không có chạy thử và không có bước Lưu hồ sơ")
+        for d, duong_dan, ma in viec:
+            if self.should_stop():
+                logger.warning("Dừng theo yêu cầu người dùng")
+                break
+            bg = self.store.get(d.key)
+            if bg.trang_thai.ket_thuc:
+                self.emit(d.key, "Bỏ qua", "Đã xong ở lần chạy trước", bg.ma_ho_so)
+            elif bg.trang_thai not in (TrangThai.CHO, TrangThai.LOI):
+                note = bg.ghi_chu if bg.trang_thai is TrangThai.CAN_KIEM_TRA else f"Dòng {d.excel_row}: lần trước dừng giữa chừng ({bg.ghi_chu})"
+                self.store.mark(d.key, TrangThai.CAN_KIEM_TRA, note, bg.ma_ho_so)
+                self.emit(d.key, "Cần kiểm tra", f"{note}. Không chạy tiếp được: làm tiếp tay trên MPLIS", bg.ma_ho_so)
+            else:
+                self.port.mo_ho_so(duong_dan)
+                self._chay_buoc(d, 0, ma)
 
     def _chay_buoc(self, d: DongLuong, tu: int, ma: str) -> None:
         """Các bước từ vị trí `tu`; `ma` là số biên nhận khi chạy tiếp hồ sơ đã Lưu."""

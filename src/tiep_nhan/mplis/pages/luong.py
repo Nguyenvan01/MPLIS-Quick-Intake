@@ -9,19 +9,25 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable
+from datetime import date, datetime
 from typing import Any
 
 from playwright.sync_api import Locator, expect
 
-from ...domain.chuan_hoa import chuan_ten
+from ...domain.chuan_hoa import chuan_ma_phat_hanh, chuan_ten
 from ...domain.danh_muc import DanhMuc
 from ...domain.luong import DongLuong, chu_so
 from .chuyen_quyen import ChuyenQuyenPage
-from .tiep_nhan import TiepNhanPage, khop_ten_xa
+from .tiep_nhan import TiepNhanPage
 
 
 def _gon(s: str) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFC", s or "")).rstrip(":").casefold()
+
+
+def ngay_vn(v: Any) -> str:
+    """Ngày Excel thành chữ ô ngày MPLIS (jQuery UI 'dd/mm/yy' = 02/10/2026). Ô Excel đã là chữ thì giữ nguyên."""
+    return v.strftime("%d/%m/%Y") if isinstance(v, (date, datetime)) else str(v).strip()
 
 
 def khop_chu(chu_mplis: str, gia_tri: str) -> bool:
@@ -142,6 +148,13 @@ class LuongPage(ChuyenQuyenPage):
         o.fill(gia_tri)
         expect(o).to_have_value(gia_tri)
 
+    def _dien_ngay(self, ten: str, scope: Locator, gia_tri: str) -> None:
+        """Ô ngày jQuery UI: gõ dd/mm/yyyy rồi Tab (lịch tự đóng khi Tab, Esc có thể đóng cả hộp)."""
+        o = self._lh(ten, scope)
+        o.fill(gia_tri)
+        o.press("Tab")
+        expect(o).to_have_value(gia_tri)
+
     def _go(self, ten: str, scope: Locator, gia_tri: str) -> None:
         """Ô số: gõ từng phím như người dùng (fill() không ổn định với ô số MPLIS), rời ô rồi so lại giá trị số
         ('25000000' hiện '25,000,000 đ', '65.09' hiện '65.09 m²'; '6509' thì sai)."""
@@ -204,7 +217,7 @@ class LuongPage(ChuyenQuyenPage):
     def _tiep_nhan_chung(self, xa: str) -> None:
         """Mở form tiếp nhận, chọn Phường/Xã và đúng biến thể quy trình như video."""
         self.tn.mo()
-        self.tn._select2("select2_xa", xa, khop_ten_xa(xa))
+        self.tn._chon_xa(xa)
         self.tn._select2("select2_quy_trinh", self.hs["quy_trinh_tim"], self.hs["quy_trinh_khop"])
         self.tn._khong_co_hop("chọn quy trình")
 
@@ -240,19 +253,26 @@ class LuongPage(ChuyenQuyenPage):
         self._cho()
 
     def phieu_chuyen_chung(self, d: DongLuong, ctx: dict[str, str]) -> None:
-        """Tab Phiếu chuyển: Số phiếu chuyển, Mã hồ sơ (ghi đè), Mã vạch = 0, Loại hồ sơ, Loại đề nghị, Hồ sơ pháp lý."""
+        """Tab Phiếu chuyển: Số phiếu chuyển, Mã hồ sơ (ghi đè), Mã vạch (cột hoặc hằng số, mặc định 0), Loại hồ sơ, Loại đề nghị,
+        Hình thức sử dụng, Hồ sơ pháp lý. Số và ngày cấp GCN: Liền kề điền theo cột; Chung cư xóa số như video."""
         self._tab("tab_pc_chung")
         pc = self._pc()
         self._dien("pc_so_phieu", pc, d.chu("so_phieu_chuyen"))
         self._dien("pc_ma_ho_so", pc, d.chu("ma_ho_so"))
-        self._dien("pc_ma_vach", pc, str(self.hs.get("ma_vach", "0")))
+        self._dien("pc_ma_vach", pc, d.chu("ma_vach") or str(self.hs.get("ma_vach", "0")))
         if d.chu("loai_ho_so"):
             self._chon("pc_loai_ho_so", pc, d.chu("loai_ho_so"))
         self._chon("pc_loai_de_nghi", pc, d.chu("loai_de_nghi"))
+        if d.chu("hinh_thuc"):
+            self._chon("pc_hinh_thuc", pc, d.chu("hinh_thuc"))
         if d.chu("ho_so_phap_ly"):
             self._dien("pc_ho_so_phap_ly", pc, d.chu("ho_so_phap_ly"))
         if self.hs.get("xoa_so_gcn"):
             self._dien("pc_so_gcn", pc, "")
+        elif d.chu("so_gcn"):
+            self._dien("pc_so_gcn", pc, chuan_ma_phat_hanh(d.chu("so_gcn")))
+        if d.gia_tri.get("ngay_cap_gcn"):
+            self._dien_ngay("pc_ngay_cap_gcn", pc, ngay_vn(d.gia_tri["ngay_cap_gcn"]))
 
     def _sua_nguoi(self, hop: Locator, ten: str | None, loai_giay_to: str, so_giay_to: str, dia_chi: str) -> None:
         """Hộp người mua/người bán: Số giấy tờ và Mã số thuế cùng một số như video."""

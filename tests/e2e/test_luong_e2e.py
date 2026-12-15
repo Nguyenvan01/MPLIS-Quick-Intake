@@ -4,13 +4,15 @@ Chạy: uv run pytest -q -m e2e
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from tiep_nhan.core.batch import nap_lo_luong
 from tiep_nhan.core.luong_runner import LuongRunner
 from tiep_nhan.core.state import TrangThai
 
-from ..test_luong import CHONG, DONG_CC, DONG_NN, VO, cau_hinh, tao_file
+from ..test_luong import CHONG, DONG_CC, DONG_LK_THUE, DONG_NN, VO, cau_hinh, tao_file
 from .mplis_gia import TO_CHUC_DUNG
 
 pytestmark = pytest.mark.e2e
@@ -151,6 +153,15 @@ def test_dat_nong_nghiep_ten_cot_b_khac_mplis_van_chay(mplis, gia, store, tmp_pa
     assert [x["hoTen"] for x in hs["ghi"]["nguoi_ban"]] == ["Lê Văn Bán", "Phạm Thị Bán"]
 
 
+def test_xa_trung_ten_xa_cu_thi_chon_theo_ma_xa_2_cap(mplis, gia, store, tmp_path):
+    """Ô Phường/Xã MPLIS có cả 'xã Như Quỳnh (xã Đình Dù…)' (12004, xã 2 cấp) và 'TT Như Quỳnh' (11986, cũ):
+    chọn theo mã trong danh_muc.toml [xa] (người dùng chốt 15/12/2026)."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [dict(DONG_NN, dia_chi_ben_chuyen="Xã Như Quỳnh, tỉnh Hưng Yên")])
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.ho_so[0]["tiep_nhan"]["xaId"] == "xã Như Quỳnh (xã Đình Dù - huyện Văn Lâm cũ)"
+
+
 def test_luu_xong_ma_mplis_con_dang_xu_ly_lau_van_giu_so_bien_nhan(mplis, gia, store, tmp_path):
     """MPLIS báo lưu thành công nhưng "Đang xử lý..." còn hiện lâu hơn thời gian chờ thường: tool phải chờ tiếp và giữ số
     biên nhận, không báo lỗi bước Lưu (hồ sơ đã có trên MPLIS mà tool mất mã, dòng 11 ngày 02/12/2026)."""
@@ -276,3 +287,30 @@ def test_kiem_tren_mplis_dat_nong_nghiep(mplis, gia, store, tmp_path):
     r = cfg.so_dong_tieu_de + 1
     assert ws[f"F{r}"].value == 696 and ws.cell(r + 1, ws.max_column).value.startswith("CẦN XEM: diện tích MPLIS 696 khác Excel 500")
     assert not [p for p, _ in gia.nhan if p.endswith("/__gia__/ghi") or p.endswith("/TiepNhanHoSo")]  # không lệnh ghi nào
+
+
+# ----- Nhà ở liền kề, lần 2: Chuyển thuế -----
+def test_lien_ke_chuyen_thue_tren_ho_so_lan_1(mplis, gia, store, tmp_path):
+    hs = gia.them_ho_so_lien_ke()
+    cfg, dong = nap(tmp_path, "lien_ke", [dict(DONG_LK_THUE, duong="Khu đô thị Thử", loai_nha="Nhà từ 4 đến 5 tầng, kết cấu khung,DTxd 90-dưới 140 m2")])
+    d = replace(dong[0], key="thue|lien_ke|99|999")
+    url = f"https://hye.mplis.gov.vn/dc/TiepNhanHoSo/CapNhatHoSo?id={hs['Id']}"
+    ev: list[tuple] = []
+    LuongRunner(cfg, [], mplis, store, dry_run=False, on_event=lambda *e: ev.append(e)).chay_ho_so_co_san([(d, url, hs["soBienNhan"])])
+    assert ev[-1][1] == "Thành công", ev
+    assert len(gia.da_goi("TiepNhanHoSo")) == 0  # không tạo hồ sơ mới
+    pc = gia.ghi(hs, "phieu_chuyen")
+    assert (pc["soPhieuChuyen"], pc["maHoSo"], pc["maVachGCN"], pc["soVaoSoGCN"], pc["ngayVaoSo"]) == \
+        ("1230", "H00.00-000000-0009", "0", "AA 00000009", "02/10/2026")
+    assert (pc["loaiBienDong"], pc["loaiHoSo"], pc["hinhThucSuDungSoHuu"], pc["hoSoPhapLy"]) == \
+        ("Chuyển nhượng nhà", "Chuyển nhượng", "Sử dụng/sở hữu riêng", "Hợp đồng mua bán nhà ở")
+    nb = gia.ghi(hs, "nguoi_ban")
+    assert (nb["dong_so"], nb["hoTen"], nb["loaiGiayTo"], nb["soGiayTo"]) == (0, "CÔNG TY THỬ", "Giấy chứng nhận kinh doanh", "0000000001")
+    assert (gia.ghi(hs, "mdsd")["maDuong"], gia.ghi(hs, "mdsd")["maDoanDuong"]) == ("Khu đô thị Thử", "Đường Thử")
+    vt = gia.ghi(hs, "vi_tri")
+    assert (vt["viTriHienTai"], vt["giaDatTheoBangGia"], vt["heSoDieuChinh"]) == ("vitri_1", "35000000", "1.15")
+    nha = gia.ghi(hs, "nha")
+    assert (nha["capNha"], nha["loaiNha"], nha["nguonGocNha"]) == \
+        ("Nhà ở riêng lẻ - Cấp III", "Nhà từ 4 đến 5 tầng,kết cấu khung,DTxd 90-dưới 140 m2", "Nhà dự án")
+    assert "trinh_ky" not in hs["ghi"]
+    assert store.get(d.key).trang_thai is TrangThai.THANH_CONG

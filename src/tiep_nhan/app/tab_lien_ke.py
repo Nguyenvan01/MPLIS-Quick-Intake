@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 from zipfile import BadZipFile
@@ -14,21 +15,24 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QCompleter, QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
-from ..core.batch import xuat_ket_qua
+from ..core.batch import nap_lo_luong, xuat_ket_qua
 from ..core.runner import RunOptions
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..infra.config import assets_dir
 from ..infra.excel_in import read_phieu, ten_sheet
+from ..infra.excel_luong import cot_theo_tieu_de
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (NEN_XU_LY_TAY, VIEN_XU_LY_TAY, TRANG_THAI, NutPhu, The, bo_dau, hop_thong_bao,
                         hop_xac_nhan, nhan_icon, ten_ho_so, tep_trong_ghi_chu)
 from .man_luong import COT_GHI_CHU, COT_MA, GHI_XONG_TAY, TabLuong
 from .screens import CAN_XU_LY, KHOA, TACH_TEN, TEN_BANG, TRANG_THAI_THEO_ENUM, HopAnhXa, Phien, _mo
-from .worker import Worker
+from .worker import LuongWorker, Worker
 
 # hồ sơ ở các trạng thái này Runner bỏ qua: không tính vào số "sẽ Lưu" khi xác nhận chạy thật
 BO_QUA = (TrangThai.CAN_KIEM_TRA, TrangThai.THANH_CONG, TrangThai.DA_CO_SAN, TrangThai.DA_CHUYEN_NGUOI_KHAC)
+
+THUE = "thue|"  # khóa trạng thái lần 2 (Chuyển thuế) = THUE + khóa hồ sơ lần 1
 
 TEN_CHE_DO = {CheDoGom.MOI_DONG: "mỗi dòng một hồ sơ", CheDoGom.THEO_MA_DAU_VAO: "gộp theo Mã đầu vào"}
 
@@ -73,7 +77,13 @@ class TabLienKe(TabLuong):
         lay.insertWidget(lay.indexOf(self.the_lap), self.dai_anh_xa)
         lay.insertWidget(lay.indexOf(self.the_lap), self.dai_chay_lai)
         self.can_bo.lineEdit().setPlaceholderText("Để trống thì lấy theo cột Cán bộ trong Excel")
+        self.nut_thue = NutPhu("Chuyển thuế")
+        self.nut_thue.setAccessibleDescription("Lần 2: lập và điền phiếu chuyển thuế cho các hồ sơ đã chạy thật xong; hỏi xác nhận trước")
+        self.nut_thue.clicked.connect(self.chuyen_thue)
+        hang = lay.itemAt(lay.count() - 1).layout()  # hàng nút cuối do TabLuong dựng
+        hang.insertWidget(hang.indexOf(self.nut_thu), self.nut_thue)
         self._nap_can_bo()
+        self._cap_nhat_nut()
 
     # ----- chỗ thay của TabLuong -----
     def _dung_duoc(self) -> bool:
@@ -101,6 +111,20 @@ class TabLienKe(TabLuong):
     def hien(self) -> None:
         self._nap_can_bo()
         self._cap_nhat_nut()
+
+    def _cap_nhat_nut(self) -> None:
+        super()._cap_nhat_nut()
+        if hasattr(self, "nut_thue"):
+            p = self.p
+            ly_do = ("Tool đang chạy, chờ xong rồi chạy" if p.dang_chay else "Chọn file đọc được trước" if not (p.lo and p.lo.ho_so)
+                     else "" if self.tich & set(self.hang) else "Chưa chọn dòng nào: tích ô ở cột Dòng")
+            self.nut_thue.setEnabled(not ly_do)
+            self.nut_thue.setToolTip(ly_do or "Lập phiếu chuyển thuế cho các dòng đã tích (hồ sơ đã chạy thật xong), theo nhóm cột Thuế")
+
+    def _hien_nut_chay(self, hien: bool) -> None:
+        super()._hien_nut_chay(hien)
+        if hasattr(self, "nut_thue"):
+            self.nut_thue.setVisible(hien)
 
     def _mac_dinh(self) -> set[str]:
         """Vừa "Chạy lại" thì tích đúng các hồ sơ đã đặt lại; không thì hồ sơ chưa chạy hoặc Lỗi lần trước."""
@@ -165,6 +189,10 @@ class TabLienKe(TabLuong):
             bg = p.store.get(hs.key)
             if bg.so_lan:
                 p.ket_qua[hs.key] = (TRANG_THAI_THEO_ENUM.get(bg.trang_thai, bg.trang_thai.value), bg.ghi_chu, bg.ma_ho_so)
+            bt = p.store.get(THUE + hs.key)  # lần 2 đã chạy: hiện kết quả Chuyển thuế
+            if bt.so_lan:
+                p.ket_qua[hs.key] = (TRANG_THAI_THEO_ENUM.get(bt.trang_thai, bt.trang_thai.value), f"Chuyển thuế: {bt.ghi_chu}",
+                                     bt.ma_ho_so or bg.ma_ho_so)
         self.chip_chon = "Tất cả"
         self.nut_xuat.setVisible(bool(p.ket_qua))
         self.hien_lo()
@@ -310,11 +338,73 @@ class TabLienKe(TabLuong):
         self._khoa_khi_chay(that, len(ho_so))
         self.worker.start()
 
+    def chuyen_thue(self) -> None:
+        """Lần 2: hồ sơ đã chạy thật Thành công ở lần 1 → mở lại, lập và điền phiếu chuyển thuế theo nhóm cột Thuế
+        (config/luong/lien_ke.toml). Cột tìm theo tiêu đề từ "Mã đầu vào" sang phải."""
+        p, s = self.p, self.p.settings
+        if p.dang_chay or not (p.lo and p.file):
+            return
+        chon = [hs for hs in p.lo.ho_so if hs.key in self.tich]
+        if not chon:
+            return
+        cfg = self.cfg
+        try:
+            cfg = replace(cfg, sheet=p.sheet or "", cot=cot_theo_tieu_de(p.file, p.sheet or "", cfg.so_dong_tieu_de, cfg.cot))
+            lo = nap_lo_luong(p.file, cfg)
+        except Exception as e:  # noqa: BLE001 — file đang mở trong Excel, sheet đổi tên…
+            hop_thong_bao(self, "Không đọc được nhóm cột Thuế", str(e)[:300], "loi")
+            return
+        chung = [che_so_trong_chu(v.noi_dung) for v in lo.van_de if v.excel_row == 0 and v.muc == "loi"]
+        if chung:
+            can = ", ".join(c["tieu_de"] for c in cfg.cot.values() if c.get("tieu_de"))
+            hop_thong_bao(self, "File chưa có đủ nhóm cột Thuế", f"Cần các cột tiêu đề (dòng {cfg.so_dong_tieu_de}) theo đúng thứ tự, "
+                          f"bắt đầu từ cột Mã đầu vào:\n{can}\n\n" + "\n".join(chung[:5]), "loi")
+            return
+        dong = {d.excel_row: d for d in lo.dong}
+        loi = {}
+        for v in lo.van_de:
+            if v.muc == "loi":
+                loi.setdefault(v.excel_row, []).append(v.noi_dung)
+        viec, bo = [], []
+        for hs in chon:
+            bg, r = p.store.get(hs.key), hs.excel_rows[0]
+            if bg.trang_thai is not TrangThai.THANH_CONG:
+                bo.append(f"Dòng {r}: lần 1 chưa chạy thật xong")
+            elif not (bg.duong_dan and bg.ma_ho_so):
+                bo.append(f"Dòng {r}: tool không có địa chỉ hồ sơ (đánh dấu xong bằng tay): lập phiếu tay trên MPLIS")
+            elif len(hs.excel_rows) > 1:
+                bo.append(f"Dòng {', '.join(map(str, hs.excel_rows))}: hồ sơ gộp nhiều dòng: lập phiếu tay trên MPLIS")
+            elif r not in dong:
+                bo.append(f"Dòng {r}: " + ("; ".join(loi.get(r, [])) or "nhóm cột Thuế trống"))
+            else:
+                viec.append((replace(dong[r], key=THUE + hs.key), bg.duong_dan, bg.ma_ho_so))
+        ds_bo = "\n".join(che_so_trong_chu(x) for x in bo[:8]) + (f"\n… và {len(bo) - 8} dòng khác" if len(bo) > 8 else "")
+        if not viec:
+            hop_thong_bao(self, "Không có hồ sơ để chuyển thuế", ds_bo, "canh_bao")
+            return
+        if not hop_xac_nhan(self, f"Chuyển thuế {len(viec)} hồ sơ?",
+                            "Tool mở lại từng hồ sơ đã tạo ở lần 1, lập phiếu chuyển thuế, điền theo nhóm cột Thuế rồi bấm Cập nhật "
+                            "phiếu chuyển. Không Trình ký, không Chuyển." + (f"\n\nBỏ qua {len(bo)} dòng:\n{ds_bo}" if bo else ""),
+                            [("File", p.file.name), ("Hệ thống", urlsplit(s.mplis_url).netloc), ("Tài khoản", s.username or "Chưa khai")],
+                            f"Chuyển thuế {len(viec)} hồ sơ", kieu="chay_that"):
+            return
+        self.chay_keys = [d.key[len(THUE):] for d, _, _ in viec]
+        self.worker = LuongWorker(cfg, [d for d, _, _ in viec], p.store, p.tao_port, dry_run=False, can_bo="", co_san=viec)
+        self.worker.event.connect(self._su_kien)
+        self.worker.hoi_so.connect(self._hoi_so)
+        self.worker.finished.connect(self._xong)
+        self._khoa_khi_chay(True, len(viec))
+        self.worker.start()
+
     def _luu_danh_ba(self, ds: dict) -> None:
         self.p.settings.danh_ba_can_bo.update(ds)
         self.p.settings.save()
 
     def _su_kien(self, k: str, st: str, note: str, ma: str) -> None:
+        if k.startswith(THUE):  # sự kiện lần 2: hiện trên dòng hồ sơ lần 1
+            if st == "Bỏ qua":
+                st = TRANG_THAI_THEO_ENUM.get(self.p.store.get(k).trang_thai, st)
+            k, note = k[len(THUE):], f"Chuyển thuế: {note}" if note else "Chuyển thuế"
         if st == "Bỏ qua" and k in self.p.ket_qua:  # Runner không làm lại hồ sơ này: giữ trạng thái thật (Thành công, Cần kiểm tra…)
             st, note, ma = self.p.ket_qua[k][0], self.p.ket_qua[k][1], ma or self.p.ket_qua[k][2]
         if st != "Đang chạy" and k in self.hang:

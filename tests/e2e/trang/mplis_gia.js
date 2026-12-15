@@ -148,6 +148,7 @@ function moS2(sel) {
     if (!ds.length) { ul.innerHTML = '<li class="select2-results__option select2-results__message">Không tìm thấy kết quả</li>'; return; }
     for (const x of ds) {
       const li = tao('<li class="select2-results__option" role="option"></li>');
+      li.id = `select2-${sel.name}-result-gia-${x.value}`;  // như MPLIS thật: id kết quả kết thúc bằng '-<value>'
       li.textContent = x.text;
       li.addEventListener('click', () => { sel.value = x.value; dongS2(); veChon(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); });
       ul.append(li);
@@ -269,6 +270,7 @@ LAM.chonGcn = () => {
 
 // ===== /dc/TiepNhanHoSo/CapNhatHoSo?id=… : Quy trình xử lý, Chuyển phân công =====
 const TAC_VU = {
+  lien_ke: [['ChuyenQuyenTronGiay', 'Chuyển quyền trọn giấy'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử']],
   chung_cu: [['NhapDangKy', 'Nhập đăng ký'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử'], ['TrinhKyPhieuChuyen', 'Trình ký phiếu chuyển']],
   dat_nong_nghiep: [['CapNhatThanhPhanHoSo', 'Cập nhật thành phần hồ sơ'], ['ChuyenQuyenTronGiay', 'Chuyển quyền trọn giấy'],
                     ['ChuyenQuyenTronGiayCoTheChap', 'Chuyển quyền trọn giấy có thế chấp'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử']],

@@ -196,12 +196,16 @@
     <label>Mã vạch*</label><input name="maVachGCN" data-bat-buoc="Mã vạch">
     <label>Loại hồ sơ</label>
     <select name="loaiBienDong" class="s2"><option value=""></option>
-      <option value="1">Cấp giấy chứng nhận lần đầu</option><option value="2">Chuyển nhượng quyền sử dụng đất</option><option value="3">Tặng cho quyền sử dụng đất</option></select>
+      <option value="1">Cấp giấy chứng nhận lần đầu</option><option value="2">Chuyển nhượng quyền sử dụng đất</option><option value="3">Tặng cho quyền sử dụng đất</option><option value="4">Chuyển nhượng nhà</option></select>
     <label>Loại đề nghị*</label>
     <select name="loaiHoSo" class="s2" data-bat-buoc="Loại đề nghị"><option value=""></option>
       <option value="1">Cấp GCN quyền sử dụng đất</option><option value="2">Chuyển nhượng</option><option value="3">Chuyển nhượng, tặng cho một phần</option></select>
+    <label>Hình thức Sử dụng/Sở hữu</label>
+    <select name="hinhThucSuDungSoHuu" class="s2"><option value=""></option>
+      <option value="1">Đồng sở hữu</option><option value="2">Đồng sử dụng</option><option value="3">Sử dụng/sở hữu riêng</option></select>
     <label>Hồ sơ pháp lý</label><textarea name="hoSoPhapLy"></textarea>
     <label>Số giấy chứng nhận</label><input name="soVaoSoGCN">
+    <label>Ngày cấp giấy chứng nhận</label><input name="ngayVaoSo" class="datepicker">
     <p>
       <button type="button" class="btn" id="btnCapNhatPhieuChuyen" data-lam="capNhatPc">Cập nhật phiếu chuyển</button>
       <button type="button" class="btn" data-lam="trinhKy">Trình ký phiếu chuyển</button>
@@ -291,14 +295,19 @@
   <h4>Thông tin nhà</h4>
   <label>Cấp nhà</label>
   <select name="capNha" class="s2" data-tai="1"><option value=""></option>
-    <option value="c1">Nhà chung cư - Cấp I</option><option value="c2">Nhà chung cư - Cấp II</option><option value="c3">Nhà chung cư - Cấp III</option></select>
+    <option value="c1">Nhà chung cư - Cấp I</option><option value="c2">Nhà chung cư - Cấp II</option><option value="c3">Nhà chung cư - Cấp III</option><option value="c4">Nhà ở riêng lẻ - Cấp III</option></select>
   <label>Loại nhà</label>
   <select name="loaiNha" class="s2" data-theo="capNha"><option value=""></option>
     <option value="l1" data-cha="c1">Nhà chung cư 20< số tầng <=30 có 2 tầng hầm</option>
     <option value="l2" data-cha="c2">Nhà chung cư 10< số tầng <=15 không có tầng hầm</option>
     <option value="l3" data-cha="c2">Nhà chung cư 10< số tầng <=15 có 1 tầng hầm</option>
     <option value="l4" data-cha="c2">Nhà chung cư 5< số tầng <=10 không có tầng hầm</option>
-    <option value="l5" data-cha="c3">Nhà chung cư số tầng <=5 không có tầng hầm</option></select>
+    <option value="l5" data-cha="c3">Nhà chung cư số tầng <=5 không có tầng hầm</option>
+    <option value="l6" data-cha="c4">Nhà từ 4 đến 5 tầng,kết cấu khung,DT xd 70-dưới 90 m2</option>
+    <option value="l7" data-cha="c4">Nhà từ 4 đến 5 tầng,kết cấu khung,DTxd 90-dưới 140 m2</option></select>
+  <label>Nguồn gốc nhà</label>
+  <select name="nguonGocNha" class="s2"><option value=""></option>
+    <option value="n1">Nhà dự án</option><option value="n2">Nhà mua, thừa kế, cho, tặng</option></select>
   <label>Năm hoàn công</label><input name="namHoanCong">
   <label>Diện tích xây dựng</label><input name="dienTichXayDung" class="so-m2">
   <label>Diện tích sàn</label><input name="dienTichSan" class="so-m2">
