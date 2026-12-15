@@ -38,7 +38,7 @@ File mẫu `ds chung cu test.xlsx`, sheet "Sheet1 (2)", tiêu đề 3 dòng, d�
 |---|---|---|---|
 | — | (hằng số) Mỹ Hào | Phường/Xã* | Tiếp nhận |
 | — | (hằng số) 1.012787 "dưới 30 hồ sơ" | Quy trình/Thủ tục* | Tiếp nhận |
-| — | (hằng số) `lhp` | Người nộp hồ sơ* (gõ thẳng) | Tiếp nhận |
+| Y | Mã căn hộ | Người nộp hồ sơ* (gõ thẳng) | Tiếp nhận |
 | — | ô trên tab, mặc định ndanh.tnmt | Chuyển phân công → 3. Thụ lý hồ sơ | Quy trình xử lý |
 | B, C, D, E | Ông: Họ và tên, Năm sinh, CMND/CCCD, Địa chỉ | Thông tin chồng: Họ tên chủ, Năm sinh, Số giấy tờ, Địa chỉ chi tiết | Nhập đăng ký → Chủ sử dụng → Thêm → Vợ chồng |
 | F, G, H, I | Bà: (như trên) | Thông tin vợ | như trên (một người thì "Cá nhân") |
@@ -117,7 +117,7 @@ Locator đã đủ và đã kiểm trên MPLIS thật (27/11/2026). Phần tiế
 
 **Chung cư — 1 dòng**
 1. Mở tab Chung cư → Chọn file → bảng hiện 14 dòng chạy được, dòng 11 bị chặn BR-09 (hai người cùng là Nữ theo CCCD).
-2. Chạy thử 1 dòng: Chromium mở, tự chọn Phường Mỹ Hào, quy trình "dưới 30 hồ sơ", Người nộp "lhp"; không bấm Lưu; dòng thành "Chạy thử" kèm ảnh.
+2. Chạy thử 1 dòng: Chromium mở, tự chọn Phường Mỹ Hào, quy trình "dưới 30 hồ sơ", Người nộp là mã căn hộ; không bấm Lưu; dòng thành "Chạy thử" kèm ảnh.
 3. 🔒 Chạy thật 1 dòng có số phát hành chưa cấp (vd dòng 19 đã làm tay thì KHÔNG dùng lại): kiểm trên MPLIS lần lượt
    - [ ] hồ sơ mới có số biên nhận, đã chuyển Thụ lý cho người chọn;
    - [ ] Nhập đăng ký: vợ chồng đúng chồng/vợ, căn hộ đúng Tòa/Tên/Số hiệu/diện tích, GCN đúng số phát hành, đã Hoàn tất;

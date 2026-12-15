@@ -14,11 +14,12 @@ from .luong import LuongPage, co_tu
 class ChungCuPage(LuongPage):
     # ----- A. Tiếp nhận -----
     def tiep_nhan(self, d: DongLuong, ctx: dict[str, str]) -> None:
-        """Phường Mỹ Hào → quy trình 1.012787 (dưới 30 hồ sơ) → gõ thẳng Người nộp hồ sơ (video: "lhp"). Không thêm thửa đất."""
+        """Phường Mỹ Hào → quy trình 1.012787 (dưới 30 hồ sơ) → gõ Mã căn hộ vào ô Người nộp hồ sơ
+        (người dùng chọn 15/12/2026, thay "lhp" của video). Không thêm thửa đất."""
         self._tiep_nhan_chung(ctx["xa"])
         o = self.tn._el("o_ten_nop")
-        o.fill(self.hs["nguoi_nop"])
-        expect(o).to_have_value(self.hs["nguoi_nop"])
+        o.fill(d.chu("ma_can_ho"))
+        expect(o).to_have_value(d.chu("ma_can_ho"))
         self.tn._khong_co_hop("điền người nộp")
 
     # ----- B. Nhập đăng ký -----

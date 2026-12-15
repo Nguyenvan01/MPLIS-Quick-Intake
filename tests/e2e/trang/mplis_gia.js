@@ -346,10 +346,10 @@ LAM.themNguoi = b => {
   // MPLIS thật (01/12/2026): hộp người thứ hai, khi người kia đã lưu, tự dựng lại nội dung ngay sau khi mở, không lớp phủ,
   // không gọi lệnh: ô vừa gõ bị thay bằng ô trống. Giả lập: dựng lại một lần, ngay sau lần gõ đầu tiên.
   if (f._vc._nguoi.some(Boolean)) {
-    f.addEventListener('input', () => setTimeout(() => {
+    f.addEventListener(window.GIA_XOA_KHI || 'input', () => setTimeout(() => {  // 'change': xoá đúng lúc tool vừa đặt Năm sinh
       $$('input:not([type=checkbox])', f).forEach(i => { i.value = ''; });
       $$('input[type=checkbox]', f).forEach(i => { i.checked = i.defaultChecked; });
-    }, 30), { once: true });
+    }, window.GIA_XOA_KHI ? 0 : 30), { once: true });
   }
   moHop(f);
   xuLy();

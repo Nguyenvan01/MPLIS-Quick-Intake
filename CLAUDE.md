@@ -40,6 +40,18 @@ uv run tiep-nhan gui
 - Không ghi CCCD đầy đủ ra log — dùng `infra/logging.py::che_cccd`.
 - Mật khẩu chỉ qua `keyring`, không lưu file.
 
+## Chrome DevTools trên MPLIS
+Dùng để lấy locator, xem DOM và request khi MPLIS khác với tool. Không dùng để nhập hồ sơ.
+1. Tìm trong `harvest/dieu_khien/` trước: hộp thoại đã lưu thường có sẵn tên trường.
+2. Chạy `npm run dieu-khien` (lần đầu: `npm ci && npx playwright install chromium`). Người dùng tự đăng nhập
+   trong cửa sổ đó; không hỏi, không gõ hộ mật khẩu.
+3. Dùng server `mplis-devtools` (`.mcp.json`, cổng 9222). **Không** mở MPLIS bằng server của plugin
+   `chrome-devtools`: nó chạy Chrome riêng, không có lớp chặn ghi.
+- Chỉ đọc. Không bấm Lưu, Cập nhật, Lập phiếu, Trình ký, Chuyển, kể cả khi lớp chặn đang bật: nó chỉ chống
+  bấm nhầm. Không tự tạo `cho_ghi` hay thêm dòng vào `cho_phep.txt` khi người dùng chưa đồng ý.
+- Ảnh chụp, snapshot, request có họ tên và CCCD thật: chỉ lưu trong `harvest/` (đã gitignore).
+- Locator lấy được ghi vào `config/locators.toml`, rồi chạy `uv run tiep-nhan kiem-locator`.
+
 ## Quy ước
 - Chữ hiển thị, log, docs: tiếng Việt có dấu. Tên biến/hàm: tiếng Việt không dấu hoặc tiếng Anh, nhất quán file đang sửa.
 - Python 3.13, type hints đầy đủ, `from __future__ import annotations`.

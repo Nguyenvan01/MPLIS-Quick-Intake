@@ -170,13 +170,15 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   → Cập nhật phiếu chuyển. Nhóm cột Thuế AA–AT tìm theo tiêu đề từ cột "Mã đầu vào" sang phải. Trạng thái riêng khóa
   `thue|<khóa lần 1>`; lỗi trước khi lập phiếu chạy lại được (bước Lập tự dừng nếu đã có phiếu), lỗi sau đó Cần kiểm tra.
   Ba ô mới lấy từ DOM thật đã lưu: `ngayVaoSo`, `hinhThucSuDungSoHuu`, `nguonGocNha`
+- [x] 6.19 Bản 0.6.7: Chung cư: ô Người nộp hồ sơ lúc tiếp nhận điền Mã căn hộ (cột Y) thay cho `lhp` (người dùng yêu cầu 15/12/2026)
+  · Sửa lỗi có từ 0.4.1: hộp người thứ hai (vợ) tự xoá trắng đúng lúc đặt Năm sinh thì điền lại, không thành Cần kiểm tra
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).
 30. Giá đất đất nông nghiệp: video gõ 125000; tool lấy cột I ("125.000 đồng") chứ không lấy X (= 125). Đúng chưa?
 31. Diện tích riêng (F) và thời hạn (J = 15/10/2063, MPLIS đang 15/10/2013): video không sửa, tool cũng không sửa. Có cần ghi đè theo Excel?
 32. Người bán đất nông nghiệp có sẵn từ GCN cũ (số CMND 9 số); tool đối chiếu họ tên với cột B, lệch thì dừng. Dòng có 2 người (10 dòng) chưa có video.
-33. Chung cư: quy trình "dưới 30 hồ sơ", người nộp `lhp`, người ký GCN (Cài đặt) và bước Chuyển phân công làm như video. Video chung cư mở phiếu chuyển ở dòng nào (con trỏ ở dòng "Dự thảo giấy chứng nhận")? Tool mở dòng "Lập phiếu chuyển thuế điện tử".
+33. Chung cư: quy trình "dưới 30 hồ sơ", người nộp là mã căn hộ (đổi 15/12/2026, trước là `lhp`), người ký GCN (Cài đặt) và bước Chuyển phân công làm như video. Video chung cư mở phiếu chuyển ở dòng nào (con trỏ ở dòng "Dự thảo giấy chứng nhận")? Tool mở dòng "Lập phiếu chuyển thuế điện tử".
 34. Luồng cũ (Vinhomes, nhà riêng lẻ) có phải luồng Liền kề không? Đang giữ nguyên ở các màn Lô mới → Kết quả.
 36. Dữ liệu đất nông nghiệp lệch MPLIS (6.7): dòng 4 diện tích 368/366, dòng 5 tên chủ GCN khác cột B (lệch tên đệm). Tool dừng các dòng này; sửa Excel hay MPLIS?
 35. ~~Chung cư báo trùng số phát hành~~ Đã làm: hỏi số mới ngay như luồng cũ, bỏ qua thì Cần kiểm tra.

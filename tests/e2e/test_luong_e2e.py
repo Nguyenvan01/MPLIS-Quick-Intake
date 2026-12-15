@@ -52,7 +52,7 @@ def test_chung_cu_chay_that(mplis, gia, store, tmp_path):
     assert (bg.trang_thai, bg.ma_ho_so, bg.duong_dan) == (TrangThai.THANH_CONG, hs["soBienNhan"],
                                                           f"https://hye.mplis.gov.vn/dc/TiepNhanHoSo/CapNhatHoSo?id={hs['Id']}")
     tn = hs["tiep_nhan"]
-    assert tn["xaId"].startswith("Phường Mỹ Hào (") and tn["quytrinh"].endswith("dưới 30 hồ sơ") and tn["hoTenNguoiNopHoSo"] == "lhp"
+    assert tn["xaId"].startswith("Phường Mỹ Hào (") and tn["quytrinh"].endswith("dưới 30 hồ sơ") and tn["hoTenNguoiNopHoSo"] == DONG_CC["ma_can_ho"]
     assert len(gia.da_goi("TiepNhanHoSo")) == 1
 
     vc = gia.ghi(hs, "vo_chong")
@@ -240,6 +240,15 @@ def test_dat_nong_nghiep_thua_dang_co_ho_so_thi_khong_tao_lai(mplis, gia, store,
     ev = chay(mplis, cfg, dong, StateStore(tmp_path / "moi.sqlite3"))
     assert len(gia.ho_so) == 1 and [e[1] for e in ev] == ["Lỗi"], ev
     assert f"{gia.ho_so[0]['soBienNhan']} (ThuLyHoSo)" in ev[0][2]
+
+
+def test_hop_nguoi_thu_hai_xoa_trang_dung_luc_dat_nam_sinh_thi_dien_lai(mplis, gia, store, tmp_path):
+    """Hộp người vợ tự dựng lại ngay khi tool đặt Năm sinh (trước khi Lưu): điền lại từ đầu, không báo lỗi."""
+    mplis.page.add_init_script("window.GIA_XOA_KHI = 'change'")
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    assert chay(mplis, cfg, dong, store)[-1][1] == "Thành công"
+    vo = gia.ghi(gia.ho_so[0], "vo_chong")["vo"]
+    assert (vo["namSinh"], vo["soGiayTo"]) == ("1991", VO) and vo["hoTen"]
 
 
 def test_chung_cu_can_da_co_gcn_thi_khong_tao_lai(mplis, gia, store, tmp_path):

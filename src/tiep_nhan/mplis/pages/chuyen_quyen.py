@@ -151,7 +151,12 @@ class ChuyenQuyenPage(TiepNhanPage):
             expect(f).to_be_visible()
             self._cho()
             self._o("o_ho_ten", f).fill(n.ho_ten)
-            self._dat(self._o("o_nam_sinh", f), str(n.nam_sinh or ""))  # fill() chỉ giữ chữ số cuối
+            try:
+                self._dat(self._o("o_nam_sinh", f), str(n.nam_sinh or ""))  # fill() chỉ giữ chữ số cuối
+            except AssertionError:  # hộp tự dựng lại đúng lúc này (xem dưới): họ tên cũng trống thì điền lại, chưa Lưu gì
+                if self._o("o_ho_ten", f).input_value():
+                    raise
+                continue
             if n.loai_giay_to == "Căn cước":
                 self._chon_loai_giay_to(f, self.L.data[self.P]["loai_can_cuoc"])
             self._o("o_so_giay_to", f).fill(n.cccd or "")
