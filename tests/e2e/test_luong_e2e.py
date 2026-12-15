@@ -52,7 +52,7 @@ def test_chung_cu_chay_that(mplis, gia, store, tmp_path):
     assert (bg.trang_thai, bg.ma_ho_so, bg.duong_dan) == (TrangThai.THANH_CONG, hs["soBienNhan"],
                                                           f"https://hye.mplis.gov.vn/dc/TiepNhanHoSo/CapNhatHoSo?id={hs['Id']}")
     tn = hs["tiep_nhan"]
-    assert tn["xaId"].startswith("Phường Mỹ Hào (") and tn["quytrinh"].endswith("dưới 30 hồ sơ") and tn["hoTenNguoiNopHoSo"] == "lhp"
+    assert tn["xaId"].startswith("Phường Mỹ Hào (") and tn["quytrinh"].endswith("dưới 30 hồ sơ") and tn["hoTenNguoiNopHoSo"] == DONG_CC["ma_can_ho"]
     assert len(gia.da_goi("TiepNhanHoSo")) == 1
 
     vc = gia.ghi(hs, "vo_chong")

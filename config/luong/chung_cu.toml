@@ -24,7 +24,6 @@ xa = "Mỹ Hào"                         # chọn "Phường Mỹ Hào (phườn
 quy_trinh_tim = "1.012787"
 quy_trinh_khop = "dưới 30 hồ sơ"
 ma_quy_trinh = "QD_1_012787_1"         # MaQuyTrinh trên MPLIS: tra phiếu chuyển của hồ sơ chưa trả để chống trùng      # video chọn "..._Áp dụng trường hợp cấp đơn lẻ dưới 30 hồ sơ"
-nguoi_nop = "lhp"                     # video gõ thẳng vào ô Người nộp hồ sơ
 can_bo = "ndanh.tnmt"                 # người nhận "3. Thụ lý hồ sơ" khi Chuyển phân công (ô trên tab đổi được)
 tac_vu_dang_ky = "Nhập đăng ký"          # tool mở theo mã tác vụ (locators.toml [luong] lk_*); chữ để đối chiếu
 tac_vu_phieu_chuyen = "Lập phiếu chuyển thuế điện tử"
@@ -52,7 +51,7 @@ toa = { cot = "R", tieu_de = "Tòa", vi_du = "T1" }                   # Căn h�
 ten_can_ho = { cot = "S", tieu_de = "Loại nhà ở", vi_du = "Căn hộ chung cư số T1-01.01", mo_ta = "Tên căn hộ" }     # Căn hộ → Tên căn hộ
 dt_san_can_ho = { cot = "V", tieu_de = "Xây dựng", vi_du = 46.41, mo_ta = "Diện tích sàn căn hộ (m²)" }    # Căn hộ → Diện tích sàn
 dt_su_dung_can_ho = { cot = "W", tieu_de = "Sử dụng", vi_du = 42.58, mo_ta = "Diện tích sử dụng căn hộ (m²)" } # Căn hộ → Diện tích sử dụng
-ma_can_ho = { cot = "Y", tieu_de = "Mã căn hộ", vi_du = "T1-01.01" }       # Căn hộ → Số hiệu căn hộ
+ma_can_ho = { cot = "Y", tieu_de = "Mã căn hộ", vi_du = "T1-01.01" }       # Tiếp nhận → Người nộp hồ sơ; Căn hộ → Số hiệu căn hộ
 ma_phat_hanh = { cot = "Z", tieu_de = "Mã phát hành", vi_du = "AA 00000001", mo_ta = "Số phát hành GCN: 2 chữ cái và 8 chữ số" } # Giấy chứng nhận → Số phát hành
 loai_ho_so = { cot = "AA", tieu_de = "Loại hồ sơ", vi_du = "Cấp giấy chứng nhận lần đầu" }
 loai_de_nghi = { cot = "AB", tieu_de = "Loại đề nghị", vi_du = "Cấp GCN quyền sử dụng đất" }
