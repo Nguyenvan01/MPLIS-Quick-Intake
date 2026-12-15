@@ -242,6 +242,15 @@ def test_dat_nong_nghiep_thua_dang_co_ho_so_thi_khong_tao_lai(mplis, gia, store,
     assert f"{gia.ho_so[0]['soBienNhan']} (ThuLyHoSo)" in ev[0][2]
 
 
+def test_hop_nguoi_thu_hai_xoa_trang_dung_luc_dat_nam_sinh_thi_dien_lai(mplis, gia, store, tmp_path):
+    """Hộp người vợ tự dựng lại ngay khi tool đặt Năm sinh (trước khi Lưu): điền lại từ đầu, không báo lỗi."""
+    mplis.page.add_init_script("window.GIA_XOA_KHI = 'change'")
+    cfg, dong = nap(tmp_path, "chung_cu", [DONG_CC])
+    assert chay(mplis, cfg, dong, store)[-1][1] == "Thành công"
+    vo = gia.ghi(gia.ho_so[0], "vo_chong")["vo"]
+    assert (vo["namSinh"], vo["soGiayTo"]) == ("1991", VO) and vo["hoTen"]
+
+
 def test_chung_cu_can_da_co_gcn_thi_khong_tao_lai(mplis, gia, store, tmp_path):
     """Chạy lại với bộ trạng thái mới (máy khác): số phát hành của căn đã cấp trên MPLIS thì dừng trước khi tạo.
     Không chặn theo Mã hồ sơ: một mã có nhiều căn."""
