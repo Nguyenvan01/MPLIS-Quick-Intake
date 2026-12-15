@@ -37,7 +37,7 @@ DONG_CC = {
 }
 
 DONG_NN = {
-    "ben_chuyen": f"Hộ ông Lê Văn Bán, CCCD số: {CHONG} và Bà Phạm Thị Bán, CCCD số: {VO}", "dia_chi_ben_chuyen": "Xã A, tỉnh B",
+    "ben_chuyen": f"Hộ ông Lê Văn Bán, CCCD số: {CHONG} và Bà Phạm Thị Bán, CCCD số: {VO}", "dia_chi_ben_chuyen": "Xã Mễ Sở, tỉnh Hưng Yên",
     "so_thua": 1075, "so_to": 57, "dien_tich": 696, "loai_dat": "Đất trồng cây ăn quả lâu năm", "gia_dat": "125.000 đồng",
     "gcn_cu": "Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000001 được UBND huyện X cấp", "so_phieu_chuyen": 50,
     "ma_ho_so": "H00.00-000000-0006", "ho_so_phap_ly": "Hợp đồng chuyển nhượng", "loai_ho_so": "Chuyển nhượng quyền sử dụng đất",
@@ -277,7 +277,7 @@ def test_chay_that_di_het_cac_buoc(tmp_path, store):
     assert [b for _, b in port.goi] == list(cfg.buoc)
     bg = store.get(dong[0].key)
     assert (bg.trang_thai, bg.ma_ho_so, bg.duong_dan) == (TrangThai.THANH_CONG, "BN-0001", "fake://BN-0001")
-    assert port.ctx_nhan[-1] == {"can_bo": "ndanh.tnmt", "ma_ho_so": "BN-0001"}  # cán bộ mặc định của luồng
+    assert port.ctx_nhan[-1] == {"can_bo": "ndanh.tnmt", "ma_ho_so": "BN-0001", "xa": "Mỹ Hào"}  # cán bộ, xã mặc định của luồng
 
 
 def test_loi_truoc_luu_la_loi_va_chay_dong_sau(tmp_path, store):
@@ -589,3 +589,29 @@ def test_chay_thu_khong_dung_dong_can_kiem_tra(tmp_path, store):
     port.goi.clear()
     ev = chay(cfg, dong, port, store, dry=True)
     assert not port.goi and ev[-1][1] == "Bỏ qua" and store.get(dong[0].key).trang_thai is TrangThai.CAN_KIEM_TRA
+
+
+def test_dat_nong_nghiep_xa_cua_thua_lay_tu_cot_dia_chi(tmp_path, store):
+    """Người dùng chốt 15/12/2026: xã của thửa là tên xã trong cột C Địa chỉ, không cố định Mễ Sở."""
+    cfg = cau_hinh("dat_nong_nghiep")
+    dong = nap_lo_luong(tao_file(tmp_path, cfg, [dict(DONG_NN, dia_chi_ben_chuyen="Xã Như Quỳnh, tỉnh Hưng Yên")]), cfg).dong
+    assert cfg.xa(dong[0]) == "Như Quỳnh"
+    port = FakeLuong()
+    xa = []
+    port.ho_so_chua_tra = lambda x, to, thua: xa.append(x) or []
+    chay(cfg, dong, port, store)
+    assert xa == ["Như Quỳnh"]
+
+
+def test_dat_nong_nghiep_cot_dia_chi_khong_ghi_xa_thi_loi_khong_lay_xa_mac_dinh(tmp_path, store):
+    cfg = cau_hinh("dat_nong_nghiep")
+    dong = nap_lo_luong(tao_file(tmp_path, cfg, [dict(DONG_NN, dia_chi_ben_chuyen="Tỉnh Hưng Yên")]), cfg).dong
+    with pytest.raises(ValueError, match="không ghi xã"):
+        cfg.xa(dong[0])
+    ev = chay(cfg, dong, FakeLuong(), store)
+    assert ev[-1][1] == "Lỗi" and "không ghi xã" in ev[-1][2]
+
+
+def test_chung_cu_xa_theo_cau_hinh():
+    cfg = cau_hinh("chung_cu")
+    assert cfg.xa(None) == "Mỹ Hào"
