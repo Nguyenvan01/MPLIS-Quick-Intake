@@ -17,8 +17,8 @@ uv run pytest -q                     # test (không cần mạng, không mở tr
 uv run pytest -q -m e2e              # test e2e: Chromium headless trên MPLIS giả (tests/e2e), không ra mạng
 uv run tiep-nhan kiem-tra tests/data/phieu_mau_an_danh.xlsx
 uv run tiep-nhan locator-todo        # còn locator nào chưa lấy
-uv run tiep-nhan kiem-locator --section tiep_nhan     # mở Chromium thật
-uv run tiep-nhan chay-thu <file>     # mở Chromium thật, điền form, KHÔNG lưu
+uv run tiep-nhan kiem-locator --section tiep_nhan     # mở Chrome thật (không có thì Edge)
+uv run tiep-nhan chay-thu <file>     # mở Chrome thật, điền form, KHÔNG lưu
 uv run tiep-nhan gui
 ```
 

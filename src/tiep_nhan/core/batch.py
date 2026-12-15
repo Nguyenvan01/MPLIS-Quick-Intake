@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 from zipfile import BadZipFile
 
 from openpyxl.utils.exceptions import InvalidFileException
@@ -54,6 +55,7 @@ class LoLuong:
     cfg: CauHinhLuong
     dong: list[DongLuong] = field(default_factory=list)
     van_de: list[VanDe] = field(default_factory=list)
+    tho: dict[int, dict[str, Any]] = field(default_factory=dict)  # dòng Excel -> giá trị các cột, kể cả dòng bị chặn
 
 
 def nap_lo_luong(file: Path, cfg: CauHinhLuong) -> LoLuong:
@@ -66,6 +68,7 @@ def nap_lo_luong(file: Path, cfg: CauHinhLuong) -> LoLuong:
     if loi_tieu_de:  # đọc sai cột thì mọi dòng đều sai: dừng cả file
         lo.van_de += [VanDe(excel_row=0, muc="loi", ma="BR-10", noi_dung=x) for x in loi_tieu_de]
         return lo
+    lo.tho = dict(dong)
     lo.dong, lo.van_de = kiem_tra_luong(cfg, dong)
     return lo
 

@@ -1,23 +1,22 @@
-"""MplisPort bằng Playwright + Chromium."""
+"""MplisPort bằng Playwright trên trình duyệt của mplis/trinh_duyet.py."""
 from __future__ import annotations
 
-import os
 import re
-import sys
 from collections.abc import Callable
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from loguru import logger
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import expect
 
 from ..domain.danh_muc import DanhMuc
 from ..domain.luong import TEN_BUOC, CauHinhLuong, DongLuong
 from ..domain.models import HoSo
-from ..infra.config import BROWSER_PROFILE, SHOT_DIR, TRACE_DIR, Settings, doc_luong
+from ..infra.config import SHOT_DIR, TRACE_DIR, Settings, doc_luong
 from . import api_ghi as G
 from .locators import Locators
 from .port import HetPhien, KhongDungApi
+from .trinh_duyet import TrinhDuyet
 from .pages.chung_cu import ChungCuPage
 from .pages.chuyen_quyen import ChuyenQuyenPage
 from .pages.dat_nong_nghiep import DatNongNghiepPage
@@ -89,8 +88,10 @@ def _safe(s: str) -> str:
 class PlaywrightMplis:
     """Dùng: with PlaywrightMplis(settings, L, dm) as mplis: Runner(..., port=mplis).run()"""
 
-    def __init__(self, settings: Settings, L: Locators, dm: DanhMuc):
+    def __init__(self, settings: Settings, L: Locators, dm: DanhMuc, trinh_duyet: TrinhDuyet | None = None):
         self.settings, self.L, self.dm = settings, L, dm
+        self._rieng = trinh_duyet is None  # lệnh dòng lệnh: tự mở, tự đóng
+        self.trinh_duyet = trinh_duyet or TrinhDuyet(settings)
         self.hoi_so_moi = None  # giao diện gán vào để hỏi số mới khi MPLIS báo trùng
         self.ghi_api = False    # Worker bật khi chạy thật: Lưu, gắn GCN, chuyển Thụ lý gọi thẳng API (Đợt 1)
         self._cho_luu: dict | None = None
@@ -102,15 +103,7 @@ class PlaywrightMplis:
         self._luong: dict[str, LuongPage] = {}
 
     def __enter__(self) -> "PlaywrightMplis":
-        if getattr(sys, "frozen", False):  # bản đóng gói mang Chromium theo trong thư mục cài
-            os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "0"
-        self._pw = sync_playwright().start()
-        self.ctx = self._pw.chromium.launch_persistent_context(
-            user_data_dir=str(BROWSER_PROFILE),
-            headless=self.settings.headless, slow_mo=self.settings.slow_mo_ms,
-            no_viewport=True, args=["--start-maximized"],
-        )
-        self.ctx.set_default_timeout(self.settings.timeout_ms)
+        self.ctx = self.trinh_duyet.muon(hien=not self.settings.headless)
         expect.set_options(timeout=self.settings.timeout_ms)  # mặc định 5s, ngắn hơn overlay của MPLIS
         self.ctx.tracing.start(screenshots=True, snapshots=True)
         self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
@@ -123,13 +116,16 @@ class PlaywrightMplis:
     def __exit__(self, *exc) -> None:
         try:
             self.ctx.tracing.stop()
-            self.ctx.close()
         finally:
-            self._pw.stop()
+            self.trinh_duyet.tra(self.ctx)
+            if self._rieng:
+                self.trinh_duyet.dong()
 
     # ----- MplisPort -----
     def cho_dang_nhap(self) -> None:
         self.page.goto(urljoin(self.settings.mplis_url, "/dc/"))
+        if self.settings.headless and not da_dang_nhap(self.page.url, self.settings.mplis_url):  # không có cửa sổ để đăng nhập
+            raise HetPhien(HET_PHIEN)
         logger.info("Đăng nhập trong cửa sổ trình duyệt, tool sẽ tự chạy tiếp khi vào được MPLIS")
         self.page.wait_for_url(lambda u: da_dang_nhap(u, self.settings.mplis_url), timeout=600_000)
 

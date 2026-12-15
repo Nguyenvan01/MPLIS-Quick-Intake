@@ -6,7 +6,7 @@ Năm lớp, chỉ gọi từ trên xuống. Lớp Miền không biết gì về 
 app/     PySide6: main_window, screens/ (M1–M8), worker.py (QThread chạy Runner)
 core/    runner.py (vòng lặp từng hồ sơ) · state.py (SQLite, máy trạng thái) · batch.py (nạp lô)
 domain/  models.py · rules.py (BR) · gom_ho_so.py · danh_muc.py · chuan_hoa.py
-mplis/   port.py (MplisPort, so_sanh) · fake.py (test) · ui_adapter.py (Playwright + Chromium)
+mplis/   port.py (MplisPort, so_sanh) · fake.py (test) · ui_adapter.py (Playwright) · trinh_duyet.py (Chrome/Edge, phiên đăng nhập)
          locators.py (đọc config/locators.toml) · pages/
 infra/   excel_in.py · excel_out.py · config.py (%APPDATA%) · credentials.py (keyring) · logging.py
 config/  locators.toml · danh_muc.toml       (người dùng sửa được, không cần build lại)
@@ -51,7 +51,7 @@ stateDiagram-v2
 | Ngôn ngữ | Python 3.13 | |
 | Môi trường | uv + uv.lock | build lặp lại được |
 | Web | Playwright 1.62.0 (ghim) | locator theo vai trò/nhãn, `expect`, tracing |
-| Trình duyệt | Chromium của Playwright, đóng gói kèm bộ cài | không phụ thuộc trình duyệt trên máy; profile riêng giữ phiên |
+| Trình duyệt | Google Chrome trên máy, không có thì Microsoft Edge (`mplis/trinh_duyet.py`) | hồ sơ trình duyệt riêng của tool giữ phiên, không đụng hồ sơ Chrome người dùng. Chromium của Playwright chỉ còn dùng cho test e2e và tự kiểm sau khi cài |
 | Giao diện | PySide6 ≥ 6.8 | Playwright trong QThread |
 | Excel | openpyxl | đọc ô gộp, giữ CCCD dạng chữ, ghi kết quả |
 | Kiểm tra | pydantic v2 | |
@@ -64,4 +64,11 @@ stateDiagram-v2
 | CI | GitHub Actions (windows-latest) | tag `v*` → Release |
 
 Dữ liệu chạy (`%APPDATA%\NhapPhieuMPLIS`): `settings.json`, `trang_thai.sqlite3`, `logs/`, `traces/`,
-`screenshots/`, `chromium-profile/`, bản sửa của `danh_muc.toml` / `locators.toml`.
+`screenshots/`, `dang_mo.lock` (mỗi máy một bản app), bản sửa của `danh_muc.toml` / `locators.toml`.
+Hồ sơ trình duyệt: `%LOCALAPPDATA%\ThemMoiNhanhMPLIS\chrome-profile`, hoặc `edge-profile` khi dùng Edge.
+
+## Bốn bước và trạng thái
+
+Nạp file → Chạy thử → Chạy thật → Chuyển thuế, giống nhau ở cả ba loại hồ sơ (`app/man_luong.py`, `TabLienKe` thay cách đọc file).
+Chỉ dòng chạy thử đạt mới được chạy thật; đổi file, loại hồ sơ hoặc người xử lý thì phải chạy thử lại. Kết quả chạy thử chỉ nằm
+trong bộ nhớ. Chuyển thuế chạy riêng trên hồ sơ đã tạo (`core/chuyen_thue.py`), trạng thái giữ ở khóa `thue|<khóa hồ sơ>`.

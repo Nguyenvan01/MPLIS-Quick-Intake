@@ -7,12 +7,11 @@ import sys
 import unicodedata
 from pathlib import Path
 from collections.abc import Callable, Sequence
-from datetime import date, datetime
 
 from PySide6.QtCore import QBuffer, QByteArray, QEasingCurve, QIODevice, QElapsedTimer, QEvent, QObject, QPointF, QPropertyAnimation, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QDialog, QComboBox, QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QApplication, QDialog, QComboBox, QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout,
                                QLabel, QLayout, QLineEdit, QProgressBar, QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
                                QVBoxLayout, QWidget)
 
@@ -21,49 +20,43 @@ from ..infra.logging import che_so_trong_chu
 from .icon_lucide import ICON
 
 # ===== Token của hệ thiết kế: mọi màn hình chỉ lấy màu, font từ đây =====
-# Tông xanh dương – trắng (người dùng chốt 10/11/2026): nền trắng, card xanh rất nhạt, nút chính và mục đang chọn xanh dương.
-NEN_APP, NEN_THE, VIEN, VIEN_DAM = "#FFFFFF", "#F5F8FF", "#DCE3F0", "#B6C3DD"   # nền trang, card inset, kẻ mảnh, viền khi rê
-VIEN_O = VIEN                                                                   # viền ô nhập, nút phụ
-CHU, CHU_PHU, CHU_NHAN = "#0F172A", "#475569", "#5B6B82"                        # chữ chính, phụ, mờ
-CHU_NUT, TRANG = CHU, "#FFFFFF"                                                 # chữ nút phụ; chữ trên nền xanh
-NUT_CHINH, NUT_CHINH_RE, NUT_CHINH_BAM = "#2563EB", "#1D4ED8", "#1E40AF"
-NUT_TAT_NEN, NUT_TAT_CHU = "#E2E8F0", "#475569"                                 # nút chính bị tắt: vẫn đọc được chữ
-LIEN_KET = VONG_FOCUS = "#2563EB"
-VONG_FOCUS_NUT = "#1E3A8A"                                                      # viền focus trên nút nền xanh
-NHAN, NHAN_DAM = "#1D4ED8", NUT_CHINH_BAM                                       # mục đang chọn, mốc bước, icon nhấn
-NEN_RE, NEN_CHON, CHON_THE = "#F0F5FF", "#E3ECFD", "#DCE7FC"                    # rê chuột, mục chọn, dòng chọn trong card
-NEN_PHAN_DOAN = "#E4EBF7"                                                       # rãnh nhóm phân đoạn, thanh tiến độ
-KE_BANG, NEN_DANG_CHAY = NEN_CHON, "#EDECED"
-VIEN_KEO, NEN_KEO = VIEN_DAM, NEN_THE                                           # khung kéo thả file
-CHU_MO = "#8A8A8A"                                                              # icon trang trí ở trạng thái trống
+# Tông xanh lá đậm theo bản thiết kế người dùng duyệt 15/12/2026 (claude.ai/artifact/XS4NwX1ga4eBrLebeqKYLA).
+NEN_APP, NEN_THE = "#F3F6F4", "#FFFFFF"                                         # nền trang, nền thẻ và ô nhập
+VIEN, VIEN_DAM, VIEN_NUT, VIEN_O = "#CFDAD5", "#7FA598", "#9DB5AC", "#7F978D"   # viền thẻ, viền khi rê, viền nút phụ, viền ô nhập
+CHU, CHU_PHU, CHU_NHAN = "#14241F", "#4B5D56", "#4B5D56"                        # chữ chính, phụ, gợi ý trong ô
+TRANG = "#FFFFFF"
+NUT_CHINH, NUT_CHINH_RE, NUT_CHINH_BAM = "#0B6B57", "#0A5F4E", "#084C3E"
+NUT_TAT_NEN, NUT_TAT_CHU = "#DCE4E1", "#4B5D56"                                 # nút chính bị tắt: vẫn đọc được chữ
+LIEN_KET, VONG_FOCUS = "#0B6B57", "#E39A2D"
+NHAN, NHAN_DAM = "#0B6B57", NUT_CHINH_BAM                                       # mục đang chọn, icon nhấn
+NEN_RE, NEN_CHON, CHON_THE = "#EDF6F3", "#E6F3EF", "#E6F3EF"                    # rê chuột, mục chọn, dòng chọn trong thẻ
+NEN_PHAN_DOAN = "#DCE6E2"                                                       # rãnh nhóm phân đoạn, thanh tiến độ
+KE_BANG, NEN_DANG_CHAY = "#E3EAE7", "#EDF6F3"
+CHU_MO = "#7F978D"                                                              # icon trang trí ở trạng thái trống
+NAV_NEN, NAV_CHON, NAV_CHU_PHU = "#0F3D34", "#22594D", "#B9D3CA"                # thanh bên
+NUT_DUNG = "#A3261B"                                                            # nút Dừng lại
 # Be Vietnam Pro (assets/fonts, giấy phép OFL): đủ chữ Việt. Host Grotesk, Instrument Sans trong prompt thiếu dấu tiếng Việt nên không dùng.
 FONT_TIEU_DE = ["Be Vietnam Pro", "Segoe UI", ".AppleSystemUIFont", "Arial"]
 FONT_NOI_DUNG = ["Be Vietnam Pro", "Segoe UI", ".AppleSystemUIFont", "Arial"]
-CO_TIEU_DE_MAN, CO_TIEU_DE_THE, CO_CHU, CO_NHAN, CO_NHO = 30, 18, 14, 13, 12   # đúng 5 cỡ chữ
-TY_LE = 0.75  # cả app thu nhỏ theo tỉ lệ này (QT_SCALE_FACTOR), riêng thanh bên phóng ngược lại để giữ cỡ cũ (người dùng 10/11/2026)
+CO_TIEU_DE_MAN, CO_TIEU_DE_HOP, CO_TIEU_DE_THE, CO_CHU, CO_NHAN, CO_NHO = 28, 21, 17, 15, 14, 13   # các cỡ chữ của bản thiết kế
+TY_LE = 1.0  # phóng to / thu nhỏ cả phần mềm (QT_SCALE_FACTOR); 1.0 = đúng cỡ bản thiết kế
 
 # trạng thái -> (chữ, nền, chấm); chữ trên nền đạt WCAG AA >= 4.5:1 (đo trong tests/test_giao_dien.py)
+_DAT, _CHO, _XEM, _HONG = ("#084C3E", "#DDF0EA", "#0B6B57"), ("#33463F", "#E6EBE9", "#7F978D"), ("#7A3B00", "#FFE9CC", "#C96A00"), ("#8F1F15", "#FBE3E0", "#A3261B")
+_DANG = (TRANG, NUT_CHINH, NUT_CHINH)
 TRANG_THAI = {
-    "Thành công": ("#166534", "#DCFCE7", "#16A34A"),
-    "Đã có sẵn": ("#3F3F46", "#ECECEC", "#71717A"),
-    "Cần kiểm tra": ("#92400E", "#FEF3C7", "#D97706"),
-    "Lỗi": ("#991B1B", "#FEE2E2", "#DC2626"),
-    "Chạy thử": ("#1E40AF", "#DBEAFE", "#3B82F6"),
-    "Đã chuyển": ("#5B21B6", "#EDE9FE", "#8B5CF6"),
-    "Đang chạy": (CHU, NEN_APP, CHU),
-    "Chờ": (CHU_PHU, NEN_CHON, CHU_MO),
+    # trạng thái trong store và file Excel kết quả
+    "Thành công": _DAT, "Đã có sẵn": _CHO, "Cần kiểm tra": _XEM, "Lỗi": _HONG, "Chạy thử": _DAT, "Đã chuyển": _CHO, "Đang chạy": _DANG, "Chờ": _CHO,
+    # nhãn hiện trong bảng hồ sơ
+    "Hợp lệ": _CHO, "Cần sửa": _XEM, "Đang chờ": _CHO, "Đang xử lý": _DANG, "Chạy thử đạt": _DAT, "Chạy thử lỗi": _HONG, "Đã tạo": _DAT,
+    "Chưa tạo được": _HONG, "Đã chuyển thuế": _DAT, "Chưa chuyển thuế": _HONG,
 }
-NEN_BAO_LOI, VIEN_BAO_LOI, CHU_LOI = TRANG_THAI["Lỗi"][1], TRANG_THAI["Lỗi"][1], TRANG_THAI["Lỗi"][0]
+CHU_LOI = TRANG_THAI["Lỗi"][0]
 NEN_XU_LY_TAY, VIEN_XU_LY_TAY = TRANG_THAI["Cần kiểm tra"][1], TRANG_THAI["Cần kiểm tra"][1]
-CAM = "#B45309"                                                                 # viền ô chưa chọn ở màn Ánh xạ
-CHE_DO = {
-    "thu": {"ten": "Chạy thử", "chu": "#1E40AF", "nen": "#DBEAFE", "nen_nhat": "#EFF6FF", "chu_nhan": "#1E40AF", "nen_nhan": "#DBEAFE",
-            "dai": "<b>CHẠY THỬ</b> · Chỉ điền form, không Lưu. Không tạo hồ sơ trên MPLIS."},
-    "that": {"ten": "Chạy thật", "chu": "#9A3412", "nen": "#9A3412", "nen_nhat": "#FFF7ED", "chu_nhan": TRANG, "nen_nhan": "#9A3412",
-             "dai": "<b>CHẠY THẬT</b> · Hồ sơ được Lưu lên MPLIS. Không đóng cửa sổ khi đang chạy."},
-}
+CAM = "#C96A00"                                                                 # viền ô chưa chọn ở màn Ánh xạ
 BONG = 10         # khoảng chừa quanh thẻ: hai thẻ kề nhau cách nhau 20px
 VAI_PHU = Qt.ItemDataRole.UserRole + 1  # dòng chữ thứ hai trong ô bảng
+VAI_MAU = Qt.ItemDataRole.UserRole + 3  # trạng thái quyết định màu nhãn, khi chữ hiện không phải tên trạng thái
 
 
 def _font(co: int, dam: QFont.Weight = QFont.Weight.Normal, gian: float = 0.0) -> QFont:
@@ -76,7 +69,7 @@ def _font(co: int, dam: QFont.Weight = QFont.Weight.Normal, gian: float = 0.0) -
 
 
 def _font_tieu_de(co: int) -> QFont:
-    f = _font(co, QFont.Weight.Medium)
+    f = _font(co, QFont.Weight.Bold)
     f.setFamilies(FONT_TIEU_DE)
     return f
 
@@ -93,85 +86,99 @@ def font_so(co: int = 13, dam: QFont.Weight = QFont.Weight.Normal) -> QFont:
 QSS = f"""
 QWidget {{ color: {CHU}; }}
 QLabel, QCheckBox, QRadioButton {{ background: transparent; }}
-QDialog {{ background: {NEN_APP}; }}
+QDialog {{ background: {NEN_THE}; }}
 QToolTip {{ background: {CHU}; color: {TRANG}; border: none; padding: 6px 10px; }}
-QLabel#moTa, QLabel#phu {{ color: {CHU_PHU}; }}
-QLabel#nhanNhom {{ color: {CHU_NHAN}; }}
+QMenu {{ background: {NEN_THE}; border: 1px solid {VIEN}; padding: 6px; }}
+QMenu::item {{ padding: 9px 18px; border-radius: 6px; }}
+QMenu::item:selected {{ background: {NEN_CHON}; }}
+QMenu::item:disabled {{ color: {CHU_MO}; }}
+QMenu::separator {{ height: 1px; background: {VIEN}; margin: 6px 4px; }}
+QLabel#moTa {{ color: {CHU_PHU}; }}
+QLabel#phu {{ color: {CHU_PHU}; font-size: {CO_NHAN}px; }}
+QLabel#nhanNho {{ color: {CHU_PHU}; font-size: {CO_NHO}px; }}
+QLabel#giaTri {{ font-weight: 600; }}
 QLabel#nhanO {{ font-size: {CO_NHAN}px; font-weight: 600; color: {CHU}; }}
-QLabel#tieuDeThe {{ font-size: {CO_TIEU_DE_THE}px; font-weight: 500; font-family: "{FONT_TIEU_DE[0]}"; }}
-QWidget#khungNav {{ background: {NEN_APP}; border-right: 1px solid {VIEN}; }}
-QListWidget#nav, QListWidget#ganDay {{ background: transparent; border: none; outline: 0; }}
-QListWidget#ganDay::item {{ border: none; padding: 0; }}
-QListWidget#ganDay::item:selected {{ background: transparent; }}
+QLabel#tieuDeThe {{ font-size: {CO_TIEU_DE_THE}px; font-weight: 600; }}
+QFrame#keNgang {{ background: {VIEN}; border: none; }}
+QWidget#khungNav {{ background: {NAV_NEN}; }}
+QWidget#khungNav QLabel {{ color: {TRANG}; }}
+QWidget#khungNav QLabel#navPhu {{ color: {NAV_CHU_PHU}; font-size: {CO_NHO}px; }}
+QWidget#khungNav QPushButton {{ background: transparent; color: {TRANG}; border-color: {NAV_CHU_PHU}; }}
+QWidget#khungNav QPushButton:hover {{ background: {NAV_CHON}; }}
+QListWidget#nav {{ background: transparent; border: none; outline: 0; }}
 QLineEdit, QComboBox {{
-    background: {NEN_APP}; border: 1px solid {VIEN}; border-radius: 12px; padding: 0 12px; min-height: 40px; color: {CHU};
+    background: {NEN_THE}; border: 1px solid {VIEN_O}; border-radius: 8px; padding: 0 12px; min-height: 42px; color: {CHU};
     selection-background-color: {NEN_PHAN_DOAN}; selection-color: {CHU}; }}
-QLineEdit:hover, QComboBox:hover {{ border-color: {VIEN_DAM}; }}
-QLineEdit:focus, QComboBox:focus {{ border: 2px solid {VONG_FOCUS}; padding: 0 11px; }}
-QLineEdit[loi="true"] {{ border: 2px solid {TRANG_THAI["Lỗi"][2]}; padding: 0 11px; }}
-QComboBox[chuaChon="true"] {{ border: 2px solid {CAM}; padding: 0 11px; }}
+QLineEdit:hover, QComboBox:hover {{ border-color: {NHAN}; }}
+QLineEdit:focus, QComboBox:focus {{ border: 2px solid {VONG_FOCUS}; padding: 0 11px; min-height: 40px; }}
+QLineEdit:disabled, QComboBox:disabled {{ background: {NEN_APP}; color: {CHU_PHU}; border-color: {VIEN}; }}
+QLineEdit[loi="true"] {{ border: 2px solid {TRANG_THAI["Lỗi"][2]}; padding: 0 11px; min-height: 40px; }}
+QComboBox[chuaChon="true"] {{ border: 2px solid {CAM}; padding: 0 11px; min-height: 40px; }}
+QComboBox QLineEdit, QComboBox QLineEdit:focus {{ border: none; padding: 0; min-height: 0; background: transparent; }}
 QComboBox {{ combobox-popup: 0; }}
 QComboBox::drop-down {{ border: none; width: 30px; }}
 QComboBox::down-arrow {{ image: url("MUI_TEN"); width: 12px; height: 12px; }}
-QComboBox QAbstractItemView {{ background: {NEN_APP}; border: 1px solid {VIEN}; border-radius: 12px; padding: 4px; outline: 0;
+QComboBox QAbstractItemView {{ background: {NEN_THE}; border: 1px solid {VIEN}; border-radius: 8px; padding: 4px; outline: 0;
     font-size: {CO_CHU}px; selection-background-color: {NEN_CHON}; selection-color: {CHU}; }}
-QComboBox QAbstractItemView::item {{ min-height: 20px; padding: 8px 12px; border-radius: 8px; color: {CHU}; }}
-QComboBox QAbstractItemView::item:hover {{ background: {NEN_THE}; }}
+QComboBox QAbstractItemView::item {{ min-height: 20px; padding: 8px 12px; border-radius: 6px; color: {CHU}; }}
+QComboBox QAbstractItemView::item:hover {{ background: {NEN_RE}; }}
 QComboBox QAbstractItemView::item:selected {{ background: {NEN_CHON}; color: {NHAN}; font-weight: 600; }}
-QPushButton {{ background: transparent; color: {CHU}; border: 1px solid {VIEN}; border-radius: 20px; padding: 0 18px;
-    min-height: 38px; max-height: 38px; font-weight: 600; }}
-QPushButton:hover {{ background: {NEN_THE}; border-color: {VIEN_DAM}; }}
+QPushButton {{ background: {NEN_THE}; color: {CHU}; border: 1px solid {VIEN_NUT}; border-radius: 8px; padding: 0 16px;
+    min-height: 42px; max-height: 42px; font-size: {CO_NHAN}px; font-weight: 600; }}
+QPushButton:hover {{ background: {NEN_RE}; border-color: {VIEN_DAM}; }}
 QPushButton:pressed {{ background: {NEN_CHON}; }}
-QPushButton:focus {{ border: 2px solid {VONG_FOCUS}; padding: 0 17px; min-height: 36px; max-height: 36px; }}
-QPushButton:disabled {{ color: {CHU_NHAN}; border-color: {NEN_CHON}; background: transparent; }}
-QPushButton#chinh {{ background: {NUT_CHINH}; color: {TRANG}; border: none; padding: 0 22px; min-height: 40px; max-height: 40px; }}
+QPushButton:focus {{ border: 2px solid {VONG_FOCUS}; padding: 0 15px; min-height: 40px; max-height: 40px; }}
+QPushButton:disabled {{ color: {CHU_NHAN}; border-color: {VIEN}; background: {NEN_THE}; }}
+QPushButton::menu-indicator {{ image: none; }}
+QPushButton#chinh {{ background: {NUT_CHINH}; color: {TRANG}; border: 2px solid {NUT_CHINH}; padding: 0 20px; min-height: 44px; max-height: 44px;
+    font-size: {CO_CHU}px; }}
 QPushButton#chinh:hover {{ background: {NUT_CHINH_RE}; }}
 QPushButton#chinh:pressed {{ background: {NUT_CHINH_BAM}; }}
-QPushButton#chinh:focus {{ border: 2px solid {VONG_FOCUS_NUT}; padding: 0 20px; min-height: 36px; max-height: 36px; }}
-QPushButton#chinh:disabled {{ background: {NUT_TAT_NEN}; color: {NUT_TAT_CHU}; }}
-QPushButton#chu {{ background: transparent; border: none; color: {LIEN_KET}; padding: 0 8px; min-height: 28px; max-height: 28px;
-    border-radius: 14px; }}
-QPushButton#chu:hover {{ text-decoration: underline; background: transparent; }}
-QPushButton#chu:focus {{ border: 2px solid {VONG_FOCUS}; padding: 0 6px; min-height: 24px; max-height: 24px; }}
-QPushButton#chip {{ border-radius: 16px; min-height: 30px; max-height: 30px; padding: 0 14px; font-weight: 500; }}
-QPushButton#chip:focus {{ padding: 0 13px; min-height: 28px; max-height: 28px; }}
-QPushButton#chip:checked {{ background: {NUT_CHINH}; color: {TRANG}; border: 1px solid {NUT_CHINH}; }}
-QPushButton#phan {{ background: transparent; border: 2px solid transparent; border-radius: 15px; min-height: 26px; max-height: 26px;
+QPushButton#chinh:focus {{ border: 2px solid {VONG_FOCUS}; }}
+QPushButton#chinh:disabled {{ background: {NUT_TAT_NEN}; color: {NUT_TAT_CHU}; border-color: {NUT_TAT_NEN}; }}
+QPushButton[lon="true"] {{ font-size: 16px; min-height: 46px; max-height: 46px; padding: 0 12px; }}
+QPushButton#dung {{ color: {NUT_DUNG}; border: 1px solid {NUT_DUNG}; min-height: 48px; max-height: 48px; }}
+QPushButton#dung:disabled {{ color: {CHU_PHU}; border-color: {VIEN}; }}
+QPushButton#chu {{ background: transparent; border: 2px solid transparent; color: {LIEN_KET}; padding: 0 8px; min-height: 36px; max-height: 36px;
+    font-size: {CO_CHU}px; font-weight: 500; text-decoration: underline; }}
+QPushButton#chu:hover {{ color: {NHAN_DAM}; background: transparent; }}
+QPushButton#chu:focus {{ border-color: {VONG_FOCUS}; }}
+QPushButton#chip:checked {{ background: {CHU}; color: {TRANG}; border-color: {CHU}; }}
+QPushButton#chip:checked:focus {{ border: 2px solid {VONG_FOCUS}; }}
+QPushButton#phan {{ background: transparent; border: 2px solid transparent; border-radius: 6px; min-height: 32px; max-height: 32px;
     padding: 0 12px; color: {CHU_PHU}; }}
 QPushButton#phan:focus {{ border-color: {VONG_FOCUS}; }}
-QPushButton#phan:checked {{ background: {NEN_APP}; color: {NHAN}; }}
-QFrame#nhomPhan {{ background: {NEN_PHAN_DOAN}; border-radius: 18px; }}
-QToolButton#tep {{ background: transparent; border: 1px solid {VIEN}; border-radius: 15px; }}
-QToolButton#tep:hover {{ background: {NEN_APP}; border-color: {VIEN_DAM}; }}
+QPushButton#phan:checked {{ background: {NEN_THE}; color: {NHAN}; }}
+QFrame#nhomPhan {{ background: {NEN_PHAN_DOAN}; border-radius: 8px; }}
+QToolButton#tep {{ background: transparent; border: 1px solid {VIEN_NUT}; border-radius: 8px; }}
+QToolButton#tep:hover {{ background: {NEN_RE}; border-color: {VIEN_DAM}; }}
 QToolButton#tep:focus {{ border: 2px solid {VONG_FOCUS}; }}
-QToolButton#tep:disabled {{ border-color: {NEN_CHON}; }}
+QToolButton#tep:disabled {{ border-color: {VIEN}; }}
 QCheckBox, QRadioButton {{ spacing: 8px; border: 2px solid transparent; border-radius: 8px; padding: 2px; }}
 QCheckBox:focus, QRadioButton:focus {{ border-color: {VONG_FOCUS}; }}
+QCheckBox#tichHet {{ font-size: {CO_NHO}px; font-weight: 600; color: {CHU_PHU}; }}
 QCheckBox::indicator, QRadioButton::indicator, QTableView::indicator {{ width: 20px; height: 20px; }}
 QCheckBox::indicator:unchecked, QTableView::indicator:unchecked {{ image: url("O_TICH_TAT"); }}
 QCheckBox::indicator:checked, QTableView::indicator:checked {{ image: url("O_TICH_BAT"); }}
 QCheckBox::indicator:indeterminate {{ image: url("O_TICH_MOT_PHAN"); }}
 QRadioButton::indicator:unchecked {{ image: url("O_TRON_TAT"); }}
 QRadioButton::indicator:checked {{ image: url("O_TRON_BAT"); }}
-QTableWidget, QTreeWidget {{ background: transparent; border: 2px solid transparent; border-radius: 10px; outline: 0; }}
+QTableWidget, QTreeWidget {{ background: transparent; border: 2px solid transparent; outline: 0; font-size: {CO_NHAN}px; }}
 QTableWidget:focus, QTreeWidget:focus {{ border-color: {VONG_FOCUS}; }}
 QListWidget, QTextBrowser, QPlainTextEdit {{ background: transparent; border: none; outline: 0; }}
-QTableWidget::item, QTreeWidget::item {{ border: none; padding: 2px 10px; }}
+QTableWidget::item, QTreeWidget::item {{ border: none; border-bottom: 1px solid {KE_BANG}; padding: 6px 10px; }}
 QTableWidget::item:selected, QTreeWidget::item:selected {{ background: {CHON_THE}; color: {CHU}; }}
-QHeaderView, QHeaderView::section {{ background: transparent; }}
-QHeaderView::section {{ border: none; padding: 10px; font-size: {CO_NHO}px; font-weight: 600; color: {CHU_PHU}; }}
-QProgressBar {{ border: none; background: {NEN_PHAN_DOAN}; border-radius: 5px; max-height: 10px; color: transparent; }}
+QHeaderView, QHeaderView::section {{ background: {NEN_APP}; }}
+QHeaderView::section {{ border: none; border-bottom: 1px solid {VIEN}; padding: 10px; font-size: {CO_NHO}px; font-weight: 600; color: {CHU_PHU}; }}
+QProgressBar {{ border: none; background: {NEN_PHAN_DOAN}; border-radius: 5px; min-height: 10px; max-height: 10px; color: transparent; }}
 QProgressBar::chunk {{ background: {NUT_CHINH}; border-radius: 5px; }}
-QProgressBar[cheDo="thu"]::chunk {{ background: {CHE_DO["thu"]["chu"]}; }}
-QProgressBar[cheDo="that"]::chunk {{ background: {CHE_DO["that"]["chu"]}; }}
-QProgressBar#manh {{ max-height: 8px; border-radius: 4px; }}
+QProgressBar#manh {{ min-height: 8px; max-height: 8px; border-radius: 4px; }}
 QProgressBar#manh::chunk {{ border-radius: 4px; }}
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
-QSplitter::handle {{ background: transparent; width: 6px; }}
 QScrollBar:vertical {{ width: 8px; background: transparent; }}
 QScrollBar:horizontal {{ height: 8px; background: transparent; }}
-QScrollBar::handle {{ background: {VIEN_DAM}; border-radius: 4px; min-height: 28px; min-width: 28px; }}
+QScrollBar::handle {{ background: {VIEN_NUT}; border-radius: 4px; min-height: 28px; min-width: 28px; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ width: 0; height: 0; background: none; }}
 """
 
@@ -208,8 +215,8 @@ def _o_chon(tron: bool, bat: bool | None) -> str:
         p.drawRoundedRect(r, 5, 5)
         p.drawPixmap(QRectF(3, 3, 14, 14), ve_anh("xong", TRANG, 14), QRectF(0, 0, 28, 28))
     else:
-        p.setPen(QPen(QColor(NHAN if bat else VIEN_DAM), 1.5))
-        p.setBrush(QColor(NEN_APP))
+        p.setPen(QPen(QColor(NHAN if bat else VIEN_O), 1.5))
+        p.setBrush(QColor(NEN_THE))
         p.drawEllipse(r) if tron else p.drawRoundedRect(r, 5, 5)
         if bat:
             p.setPen(Qt.PenStyle.NoPen)
@@ -305,7 +312,7 @@ def luu_ico(duong_dan: Path) -> None:
 def ap_giao_dien(app: QApplication) -> None:
     nap_font()
     app.setStyle("Fusion")
-    app.setFont(_font(14))
+    app.setFont(_font(CO_CHU))
     pal = QPalette()
     for vai, mau in ((QPalette.ColorRole.Window, NEN_APP), (QPalette.ColorRole.Base, NEN_THE), (QPalette.ColorRole.Button, NEN_THE),
                      (QPalette.ColorRole.AlternateBase, NEN_THE), (QPalette.ColorRole.Text, CHU), (QPalette.ColorRole.WindowText, CHU),
@@ -355,11 +362,6 @@ def tep_trong_ghi_chu(text: str) -> tuple[str | None, str | None]:
     return anh[1] if anh else None, trace[1] if trace else None
 
 
-def ngay_gio(iso: str, hom_nay: date | None = None) -> str:
-    t = datetime.fromisoformat(iso)
-    return f"Hôm nay {t:%H:%M}" if t.date() == (hom_nay or date.today()) else f"{t:%d/%m/%Y %H:%M}"
-
-
 def bo_dau(chu: str) -> str:
     bo = "".join(c for c in unicodedata.normalize("NFD", chu) if not unicodedata.combining(c))
     return bo.replace("đ", "d").replace("Đ", "D").casefold()
@@ -381,9 +383,6 @@ def mau_nhan(chu: str) -> tuple[str, str, str]:
         return TRANG_THAI["Cần kiểm tra"]
     if chu == "Tốt":
         return TRANG_THAI["Thành công"]
-    for cd in CHE_DO.values():
-        if chu == cd["ten"]:
-            return cd["chu_nhan"], cd["nen_nhan"], cd["chu_nhan"]
     return TRANG_THAI["Chờ"]
 
 
@@ -421,20 +420,6 @@ def nhan_icon(ten: str, mau: str, co: int = 16) -> QLabel:
     return o
 
 
-def _anh_cham(mau: str, co: int = 8) -> QPixmap:
-    ti_le = 2
-    pm = QPixmap(co * ti_le, co * ti_le)
-    pm.setDevicePixelRatio(ti_le)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(mau))
-    p.drawEllipse(0, 0, co, co)
-    p.end()
-    return pm
-
-
 # ----- Chuyển động -----
 def co_hieu_ung() -> bool:
     """Windows: theo thiết lập tắt hiệu ứng của hệ thống. Nền khác Qt luôn báo tắt nên coi như bật."""
@@ -466,8 +451,8 @@ def dat_tien_do(thanh: QProgressBar, gia_tri: int) -> None:
 
 
 # ----- Thẻ và nút -----
-def _ve_the(p: QPainter, r: QRectF, nen: str, vien: str | None, day: float, dut: bool = False, bo: float = 16) -> None:
-    """Card inset: nền phẳng, bo 16px, không bóng; chỉ có viền khi cần (khung kéo thả, đang chọn, focus)."""
+def _ve_the(p: QPainter, r: QRectF, nen: str, vien: str | None, day: float, dut: bool = False, bo: float = 12) -> None:
+    """Thẻ nền phẳng, bo 12px, không bóng; chỉ có viền khi cần (khung kéo thả, đang chọn, focus)."""
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     if vien:
         but = QPen(QColor(vien), day)
@@ -484,7 +469,7 @@ def _ve_the(p: QPainter, r: QRectF, nen: str, vien: str | None, day: float, dut:
 class The(QFrame):
     """Thẻ nội dung dạng inset. vien=None: không viền; bong giữ để gọi cũ không lỗi, hệ thiết kế không dùng bóng."""
 
-    def __init__(self, *noi_dung: QWidget | QLayout, dem: int = 24, bong: bool = False, nen: str = NEN_APP, vien: str | None = VIEN,
+    def __init__(self, *noi_dung: QWidget | QLayout, dem: int = 20, bong: bool = False, nen: str = NEN_THE, vien: str | None = VIEN,
                  day: float = 1, dut: bool = False):
         super().__init__()
         self._kieu = (nen, vien, day, dut)
@@ -514,20 +499,11 @@ class _NutCoIcon(QPushButton):
 
 
 class NutChinh(_NutCoIcon):
-    """Nút hành động chính: nền tối, dạng viên thuốc (bo bằng nửa chiều cao, đặt trong QSS)."""
+    """Nút hành động chính: nền xanh đậm."""
 
     def __init__(self, chu: str, icon: QIcon | None = None):
         super().__init__(chu, icon)
         self.setObjectName("chinh")
-
-    def dat_chay_that(self, that: bool) -> None:
-        dat_thuoc_tinh(self, "that", "true" if that else "false")
-
-
-class NutChayThat(NutChinh):
-    def __init__(self, chu: str, icon: QIcon | None = None):
-        super().__init__(chu, icon)
-        self.dat_chay_that(True)
 
 
 class NutPhu(_NutCoIcon):
@@ -561,6 +537,9 @@ class NhanRutGon(QLabel):
         self.setToolTip(text)
         self._cat()
 
+    def text(self) -> str:
+        return self._day  # không phải bản đã cắt đang hiện
+
     def _cat(self) -> None:
         super().setText(QFontMetrics(self.font()).elidedText(self._day, Qt.TextElideMode.ElideMiddle, max(self.width(), 40)))
 
@@ -573,42 +552,39 @@ class NhanRutGon(QLabel):
 
 
 class NhanTrangThai(QLabel):
-    """Nhãn viên thuốc có chấm màu; chữ luôn hiện."""
+    """Nhãn trạng thái bo góc; màu theo chữ, chữ luôn hiện."""
 
-    def __init__(self, text: str = "", cham: bool = True):
+    def __init__(self, text: str = ""):
         super().__init__()
-        self._cham = cham
-        self.setFixedHeight(22)
+        self.setFixedHeight(26)
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.dat(text)
 
     def dat(self, text: str, mau_theo: str | None = None) -> None:
-        chu, nen, cham = mau_nhan(mau_theo or text)
-        vien = f"border: 1px solid {chu};" if (mau_theo or text) == "Đang chạy" else ""
-        self.setStyleSheet(f"QLabel {{ color: {chu}; background: {nen}; border-radius: 11px; padding: 0 10px; font-size: 12px; "
-                           f"font-weight: 600; {vien} }}")
-        self.setText(f'<span style="color:{cham}">●</span>&nbsp;{text}' if self._cham else text)
+        chu, nen, _ = mau_nhan(mau_theo or text)
+        self.setStyleSheet(f"color: {chu}; background: {nen}; border-radius: 6px; padding: 0 10px; font-size: {CO_NHO}px; font-weight: 600;")
+        self.setText(text)
 
 
-def _ve_o_vien_thuoc(p: QPainter, r: QRect, chu: str, mau_theo: str | None = None) -> None:
-    c, n, cham = mau_nhan(mau_theo or chu)
+_LE_NHAN = 10  # khoảng trống hai bên chữ trong nhãn
+
+
+def _rong_nhan(chu: str) -> int:
+    return QFontMetrics(_font(CO_NHO, QFont.Weight.DemiBold)).horizontalAdvance(chu) + 2 * _LE_NHAN
+
+
+def _ve_o_nhan(p: QPainter, r: QRect, chu: str, mau_theo: str) -> None:
+    c, n, _ = mau_nhan(mau_theo)
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    f = _font(12, QFont.Weight.DemiBold)
+    f = _font(CO_NHO, QFont.Weight.DemiBold)
     p.setFont(f)
-    fm = QFontMetrics(f)
-    cao = 22
-    rong = min(fm.horizontalAdvance(chu) + 34, r.width() - 12)
-    o = QRectF(r.x() + 8, r.center().y() - cao / 2 + 1, rong, cao)
-    p.setPen(QPen(QColor(c), 1) if chu == "Đang chạy" else Qt.PenStyle.NoPen)
-    p.setBrush(QColor(n))
-    p.drawRoundedRect(o, cao / 2, cao / 2)
+    o = QRectF(r.x() + 8, r.center().y() - 12, min(_rong_nhan(chu), r.width() - 10), 26)
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(cham))
-    p.drawEllipse(QPointF(o.x() + 12, o.center().y()), 3, 3)
+    p.setBrush(QColor(n))
+    p.drawRoundedRect(o, 6, 6)
     p.setPen(QColor(c))
-    p.drawText(o.adjusted(22, 0, -6, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-               fm.elidedText(chu, Qt.TextElideMode.ElideRight, int(o.width()) - 28))
+    p.drawText(o, Qt.AlignmentFlag.AlignCenter, QFontMetrics(f).elidedText(chu, Qt.TextElideMode.ElideRight, int(o.width()) - 8))
     p.restore()
 
 
@@ -640,56 +616,16 @@ class _DelegateNen(QStyledItemDelegate):
 
 
 class DelegateTrangThai(_DelegateNen):
-    """Vẽ viên thuốc theo chữ của ô."""
+    """Vẽ nhãn màu theo chữ của ô; ô có VAI_MAU thì lấy màu theo trạng thái đó."""
 
     def paint(self, p: QPainter, o: QStyleOptionViewItem, i) -> None:
         self._nen(p, o, i)
-        chu = i.data(Qt.ItemDataRole.DisplayRole) or ""
-        if chu:
-            _ve_o_vien_thuoc(p, o.rect, str(chu))
-
-    def sizeHint(self, o: QStyleOptionViewItem, i) -> QSize:
         chu = str(i.data(Qt.ItemDataRole.DisplayRole) or "")
-        return QSize(QFontMetrics(_font(12, QFont.Weight.DemiBold)).horizontalAdvance(chu) + 56, 44)
-
-
-class DelegateHaiDong(_DelegateNen):
-    """Chữ đậm ở dòng đầu, chữ phụ ở dòng hai (hoặc cùng một dòng nếu ngang=True)."""
-
-    def __init__(self, parent: QWidget | None = None, ngang: bool = False):
-        super().__init__(parent)
-        self.ngang = ngang
-
-    def paint(self, p: QPainter, o: QStyleOptionViewItem, i) -> None:
-        self._nen(p, o, i)
-        p.save()
-        r = o.rect.adjusted(12, 4, -8, -4)
-        a = str(i.data(Qt.ItemDataRole.DisplayRole) or "")
-        b = str(i.data(VAI_PHU) or "")
-        dam, phu = _font(14, QFont.Weight.DemiBold), _font(12)
-        p.setFont(dam)
-        p.setPen(QColor(CHU))
-        if self.ngang:
-            rong_a = QFontMetrics(dam).horizontalAdvance(a)
-            p.drawText(r, Qt.AlignmentFlag.AlignVCenter, a)
-            p.setFont(_font(13))
-            p.setPen(QColor(CHU_PHU))
-            p.drawText(r.adjusted(rong_a + 6, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, b)
-        elif not b:
-            p.drawText(r, Qt.AlignmentFlag.AlignVCenter, QFontMetrics(dam).elidedText(a, Qt.TextElideMode.ElideRight, r.width()))
-        else:
-            giua = r.center().y() + 1
-            p.drawText(QRect(r.x(), r.y(), r.width(), giua - r.y()), Qt.AlignmentFlag.AlignBottom,
-                       QFontMetrics(dam).elidedText(a, Qt.TextElideMode.ElideRight, r.width()))
-            p.setFont(phu)
-            p.setPen(QColor(CHU_PHU))
-            p.drawText(QRect(r.x(), giua + 1, r.width(), r.bottom() - giua), Qt.AlignmentFlag.AlignTop,
-                       QFontMetrics(phu).elidedText(b, Qt.TextElideMode.ElideRight, r.width()))
-        p.restore()
+        if chu:
+            _ve_o_nhan(p, o.rect, chu, i.data(VAI_MAU) or chu)
 
     def sizeHint(self, o: QStyleOptionViewItem, i) -> QSize:
-        s = super().sizeHint(o, i)
-        return QSize(max(s.width(), 180), 44 if self.ngang else 56)
+        return QSize(_rong_nhan(str(i.data(Qt.ItemDataRole.DisplayRole) or "")) + 18, 46)
 
 
 class DelegateO(_DelegateNen):
@@ -718,127 +654,107 @@ def doan_ket_qua(tom_tat: str) -> list[tuple[int, str]]:
     return [(int(m[1]), m[2].strip()) for m in re.finditer(r"(\d+)\s+([^·]+)", tom_tat or "")]
 
 
-class DelegateKetQua(_DelegateNen):
-    """Thanh xếp chồng theo màu trạng thái, dưới là chữ tóm tắt."""
-
-    def paint(self, p: QPainter, o: QStyleOptionViewItem, i) -> None:
-        self._nen(p, o, i)
-        tom_tat = str(i.data(Qt.ItemDataRole.DisplayRole) or "")
-        doan = doan_ket_qua(tom_tat)
-        r = o.rect.adjusted(12, 7, -14, -7)
-        p.save()
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        tong = sum(n for n, _ in doan) or 1
-        x = float(r.x())
-        p.setPen(Qt.PenStyle.NoPen)
-        khung = QPainterPath()
-        khung.addRoundedRect(QRectF(r.x(), r.y(), r.width(), 8), 4, 4)
-        p.setClipPath(khung)
-        p.setBrush(QColor(NEN_PHAN_DOAN))
-        p.drawRect(QRectF(r.x(), r.y(), r.width(), 8))
-        for n, ten in doan:
-            rong = r.width() * n / tong
-            p.setBrush(QColor(mau_nhan(ten)[2]))
-            p.drawRect(QRectF(x, r.y(), rong, 8))
-            x += rong
-        p.setClipping(False)
-        p.setFont(_font(12))
-        p.setPen(QColor(CHU_PHU))
-        p.drawText(r.adjusted(0, 12, 0, 0), Qt.AlignmentFlag.AlignVCenter,
-                   QFontMetrics(_font(12)).elidedText(tom_tat.lower(), Qt.TextElideMode.ElideRight, r.width()))
-        p.restore()
-
-    def sizeHint(self, o: QStyleOptionViewItem, i) -> QSize:
-        return QSize(180, 52)
-
-
 class ChipLoc(QPushButton):
-    """Nút lọc dạng viên thuốc, có số đếm."""
+    """Nút lọc có số đếm."""
 
-    def __init__(self, text: str, so: int = 0, cham: str | None = None):
+    def __init__(self, text: str):
         super().__init__()
         self.ten = text
         self.setObjectName("chip")
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        if cham:
-            self.setIcon(QIcon(_anh_cham(cham)))
-            self.setIconSize(QSize(8, 8))
-        self.dat_so(so)
+        self.dat_so(0)
 
     def dat_so(self, so: int) -> None:
-        self.setText(f"{self.ten} · {so}")
+        self.setText(f"{self.ten} ({so})")
 
 
-class TheChiSo(QAbstractButton):
-    """Ô số lớn có biểu tượng tròn, bấm được để lọc."""
-
-    def __init__(self, so: int, nhan: str, mau: tuple[str, str, str], icon: str = "xong"):
-        super().__init__()
-        self.setCheckable(True)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setFixedHeight(84 + BONG)
-        self.so, self.nhan, self.mau, self._icon = so, nhan, mau, icon
-        self.toggled.connect(lambda _=False: self.update())
-        self.setAccessibleName(f"{nhan}: {so}")
-
-    def dat(self, so: int) -> None:
-        self.so = so
-        self.setAccessibleName(f"{self.nhan}: {so}")
-        self.update()
-
-    def sizeHint(self) -> QSize:
-        return QSize(220, 84 + BONG)
-
-    def paintEvent(self, _e) -> None:
-        p = QPainter(self)
-        r = QRectF(self.rect()).adjusted(BONG, BONG / 2, -BONG, -BONG / 2)
-        chu, nen, cham = self.mau
-        if self.hasFocus():
-            vien, day = VONG_FOCUS, 2
-        elif self.isChecked():
-            vien, day = cham, 2
-        else:
-            vien, day = VIEN, 1
-        _ve_the(p, r, NEN_APP, vien, day)
-        tam = QPointF(r.x() + 38, r.center().y())
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(nen))
-        p.drawEllipse(tam, 20, 20)
-        p.drawPixmap(QRectF(tam.x() - 10, tam.y() - 10, 20, 20), ve_anh(self._icon, chu, 20), QRectF(0, 0, 40, 40))
-        chu_x = r.adjusted(70, 6, -10, -6)
-        p.setFont(_font_tieu_de(CO_TIEU_DE_MAN))
-        p.setPen(QColor(chu if self.so else CHU))
-        p.drawText(chu_x.adjusted(0, 0, 0, -22), Qt.AlignmentFlag.AlignVCenter, str(self.so))
-        p.setFont(_font(13))
-        p.setPen(QColor(CHU_PHU))
-        p.drawText(chu_x.adjusted(0, 36, 0, 0), Qt.AlignmentFlag.AlignVCenter, self.nhan)
-
-
-class DaiCheDo(QFrame):
-    """Dải trên cùng vùng nội dung cho biết đang ở Chạy thử hay Chạy thật."""
+class ThanhBuoc(QWidget):
+    """Thanh các bước: bước xong có dấu tích, bước đang làm tô xanh."""
+    CAO = 74
 
     def __init__(self) -> None:
         super().__init__()
-        self.setFixedHeight(40)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(32, 0, 32, 0)
-        lay.setSpacing(10)
-        self.icon, self.chu = QLabel(), QLabel()
-        lay.addWidget(self.icon)
-        lay.addWidget(self.chu, 1)
-        self.hide()
+        self.setFixedHeight(self.CAO)
+        self.buoc: list[tuple[str, str]] = []
+        self.dang = 0
 
-    def dat(self, che_do: str | None) -> None:
-        if che_do is None:
-            self.hide()
+    def dat(self, buoc: list[tuple[str, str]], dang: int) -> None:
+        """buoc: (tên, ghi chú); dang: vị trí bước đang làm, bằng số bước khi đã xong hết."""
+        self.buoc, self.dang = buoc, dang
+        self.setAccessibleName("; ".join(f"Bước {i + 1} {ten}, {'đã xong' if i < dang else 'đang làm' if i == dang else 'chưa làm'}: {phu}"
+                                         for i, (ten, phu) in enumerate(buoc)))
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        khung = QRectF(self.rect()).adjusted(BONG + .5, .5, -BONG - .5, -.5)
+        _ve_the(p, khung, NEN_THE, VIEN, 1, bo=10)
+        if not self.buoc:
             return
-        cd = CHE_DO[che_do]
-        self.setStyleSheet(f"DaiCheDo {{ background: {cd['nen_nhan']}; }} QLabel {{ color: {cd['chu_nhan']}; }}")
-        self.chu.setText(cd["dai"])
-        self.icon.setPixmap(ve_anh("canh_bao" if che_do == "that" else "thong_tin", cd["chu_nhan"], 18))
-        self.show()
+        vien = QPainterPath()
+        vien.addRoundedRect(khung, 10, 10)
+        rong = khung.width() / len(self.buoc)
+        dam, nho = _font(CO_CHU, QFont.Weight.DemiBold), _font(CO_NHO)
+        for i, (ten, phu) in enumerate(self.buoc):
+            o = QRectF(khung.x() + i * rong, khung.y(), rong, khung.height())
+            xong, dang = i < self.dang, i == self.dang
+            if dang:
+                p.save()
+                p.setClipPath(vien)
+                p.fillRect(o, QColor(NUT_CHINH))
+                p.restore()
+            tron = QRectF(o.x() + 18, o.center().y() - 16, 32, 32)
+            p.setPen(QPen(QColor(TRANG if dang else NUT_CHINH if xong else VIEN_NUT), 2))
+            p.setBrush(QColor(TRANG if not xong else TRANG_THAI["Thành công"][1]))
+            p.drawEllipse(tron)
+            if xong:
+                p.drawPixmap(tron.adjusted(7, 7, -7, -7), ve_anh("xong", NUT_CHINH, 18), QRectF(0, 0, 36, 36))
+            else:
+                p.setFont(_font(CO_CHU, QFont.Weight.Bold))
+                p.setPen(QColor(NUT_CHINH if dang else CHU_PHU))
+                p.drawText(tron, Qt.AlignmentFlag.AlignCenter, str(i + 1))
+            chu = QRectF(tron.right() + 14, o.y(), o.right() - tron.right() - 20, o.height())
+            for f, mau, noi_dung, r in ((dam, TRANG if dang else CHU if xong else CHU_PHU, ten, chu.adjusted(0, 14, 0, -chu.height() / 2 + 1)),
+                                        (nho, NEN_CHON if dang else CHU_PHU, phu, chu.adjusted(0, chu.height() / 2 + 1, 0, -12))):
+                p.setFont(f)
+                p.setPen(QColor(mau))
+                p.drawText(r, Qt.AlignmentFlag.AlignVCenter, QFontMetrics(f).elidedText(noi_dung, Qt.TextElideMode.ElideRight, int(r.width())))
+
+
+# hình nét của ba loại hồ sơ, lấy nguyên từ bản thiết kế (khung 68 × 52); "to" là phần tô đặc
+HINH_LOAI = {
+    "lien_ke": ('<path d="M2 8h64v30H2zM15 8v30M28 8v30M41 8v30M54 8v30M2 46h64"/>', "M28 8h13v30H28z"),
+    "chung_cu": ('<path d="M14 2h40v48H14zM14 14h40M14 26h40M14 38h40M27 2v48M41 2v48"/>', "M41 14h13v12H41z"),
+    "dat_nong_nghiep": ('<path d="M3 10L30 3l35 8-3 34-30 5L4 42zM30 3l-3 22 5 25M3.5 26L27 25l36.5 4M47 7l-2 20"/>', "M30 3l17 4-2 20-18-2z"),
+}
+
+
+class TheLoai(QPushButton):
+    """Thẻ chọn loại hồ sơ: hình nét bên trái, tên bên phải."""
+
+    def __init__(self, ma: str, ten: str):
+        super().__init__(ten)
+        self.setObjectName("theLoai")
+        self.hinh = HINH_LOAI.get(ma, ("", ""))
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setStyleSheet("min-height: 84px; max-height: 84px;")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        chon = self.isChecked()
+        mau = NHAN_DAM if chon else TRANG_THAI["Chờ"][0]
+        vien = VONG_FOCUS if self.hasFocus() else NUT_CHINH if chon or self.underMouse() else VIEN
+        _ve_the(p, QRectF(self.rect()), NEN_CHON if chon else NEN_THE, vien, 2, bo=10)
+        net, to = self.hinh
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 52" fill="none" stroke="{mau}" stroke-width="1.6" '
+               f'stroke-linejoin="round">{net}<path d="{to}" fill="{mau}"/></svg>')
+        QSvgRenderer(QByteArray(svg.encode())).render(p, QRectF(18, self.height() / 2 - 26, 68, 52))
+        p.setFont(_font(16, QFont.Weight.DemiBold))
+        p.setPen(QColor(mau))
+        p.drawText(QRectF(self.rect()).adjusted(102, 0, -10, 0), Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextWordWrap, self.text())
 
 
 class O_TimKiem(QLineEdit):
@@ -849,42 +765,10 @@ class O_TimKiem(QLineEdit):
         self.addAction(ve_icon("tim", CHU_NHAN), QLineEdit.ActionPosition.LeadingPosition)
 
 
-class HangSo(QWidget):
-    """Hàng ô số tổng kết: số lớn ở trên, nhãn nhỏ ở dưới."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._lay = QHBoxLayout(self)
-        self._lay.setContentsMargins(0, 0, 0, 0)
-        self._lay.setSpacing(0)
-        self._muc: list[tuple[str, int]] = []
-
-    def dat(self, muc: list[tuple[str, int, str]], rong: str = "") -> None:
-        """muc: (nhãn, số, màu chữ); màu rỗng khi số đó không đáng chú ý."""
-        while (x := self._lay.takeAt(0)) is not None:
-            if x.widget():
-                x.widget().hide()
-                x.widget().deleteLater()
-        self._muc = [(n, s) for n, s, _ in muc]
-        if not muc:
-            self._lay.addWidget(QLabel(rong))
-            return
-        for nhan, so, mau in muc:
-            o = QLabel(str(so))
-            o.setFont(_font_tieu_de(CO_TIEU_DE_MAN))
-            o.setStyleSheet(f"color: {mau or CHU};")
-            ten = QLabel(nhan)
-            ten.setObjectName("phu")
-            self._lay.addWidget(The(o, ten, dem=14), 1)
-
-    def text(self) -> str:
-        return "   ".join(f"{n}: {s}" for n, s in self._muc)
-
-
 # ----- Khung màn hình -----
 def khung_man(w: QWidget, tieu_de: str, mo_ta: str) -> QVBoxLayout:
     lay = QVBoxLayout(w)
-    lay.setContentsMargins(24 - BONG, 24, 24 - BONG, 16)  # lề trang 24px
+    lay.setContentsMargins(32 - BONG, 26, 32 - BONG, 32 - BONG)  # lề trang của bản thiết kế
     lay.setSpacing(0)
     tren = QHBoxLayout()
     tren.setContentsMargins(BONG, 0, BONG, 10)
@@ -893,11 +777,13 @@ def khung_man(w: QWidget, tieu_de: str, mo_ta: str) -> QVBoxLayout:
     m = QLabel(mo_ta)
     m.setObjectName("moTa")
     m.setWordWrap(True)
+    m.setVisible(bool(mo_ta))
     w.dong_mo_ta, w.hang_mo_ta, w.o_goc = m, QHBoxLayout(), QHBoxLayout()  # màn hình gắn thêm nhãn ở đây
     w.hang_mo_ta.setSpacing(8)
     w.hang_mo_ta.addWidget(m, 1)
     cot = QVBoxLayout()
     cot.setSpacing(2)
+    t.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
     cot.addWidget(t)
     cot.addLayout(w.hang_mo_ta)
     tren.addLayout(cot, 1)
@@ -921,56 +807,28 @@ def hang_nut(lay: QVBoxLayout, *nut: QWidget, trai: Sequence[QWidget] = ()) -> N
 
 
 # ----- Hộp thoại -----
-_KIEU_HOP = {
-    "thuong": (NHAN, "thong_tin", NutChinh),
-    "thanh_cong": (TRANG_THAI["Thành công"][2], "xong", NutChinh),
-    "canh_bao": (CAM, "canh_bao", NutChinh),
-    "loi": (TRANG_THAI["Lỗi"][2], "loi", NutChinh),
-    "chay_that": (CHE_DO["that"]["chu"], "canh_bao", NutChayThat),
-    "nguy_hiem": (TRANG_THAI["Lỗi"][2], "canh_bao", NutChinh),  # nút xác nhận vẫn là nút chính; màu đỏ chỉ ở dải báo
-}
+_MAU_TIEU_DE = {"loi": CHU_LOI, "nguy_hiem": CHU_LOI}  # kiểu hộp khác: tiêu đề màu chữ thường
 
 
 def _khung_hop(parent: QWidget | None, tieu_de: str, noi_dung: str, kieu: str, than: QLayout | None = None,
                mo_dan: bool = True) -> tuple[QDialog, QHBoxLayout]:
-    """Dải màu trên cùng, icon tròn, tiêu đề, mô tả; trả về hộp và hàng nút để nơi gọi thêm nút."""
-    mau, icon, _ = _KIEU_HOP[kieu]
+    """Tiêu đề, mô tả; trả về hộp và hàng nút để nơi gọi thêm nút."""
     d = QDialog(parent)
     d.setWindowTitle(tieu_de)
-    d.setMinimumWidth(460)
-    goc = QVBoxLayout(d)
-    goc.setContentsMargins(0, 0, 0, 0)
-    goc.setSpacing(0)
-    dai = QFrame()
-    dai.setFixedHeight(6)
-    dai.setStyleSheet(f"background: {mau};")
-    goc.addWidget(dai)
-    trong = QVBoxLayout()
-    trong.setContentsMargins(24, 22, 24, 22)
+    d.setMinimumWidth(480)
+    trong = QVBoxLayout(d)
+    trong.setContentsMargins(28, 26, 28, 26)
     trong.setSpacing(16)
-    goc.addLayout(trong)
-    tren = QHBoxLayout()
-    tren.setSpacing(14)
-    o_icon = QLabel()
-    o_icon.setFixedSize(40, 40)
-    o_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    c = QColor(mau)
-    o_icon.setStyleSheet(f"background: rgba({c.red()},{c.green()},{c.blue()},26); border-radius: 20px;")
-    o_icon.setPixmap(ve_anh(icon, mau, 20))
-    tren.addWidget(o_icon, 0, Qt.AlignmentFlag.AlignTop)
-    cot = QVBoxLayout()
-    cot.setSpacing(6)
     t = QLabel(tieu_de)
-    t.setFont(_font_tieu_de(CO_TIEU_DE_THE))
+    t.setFont(_font_tieu_de(CO_TIEU_DE_HOP))
+    t.setStyleSheet(f"color: {_MAU_TIEU_DE.get(kieu, CHU)};")
     t.setWordWrap(True)
-    cot.addWidget(t)
+    trong.addWidget(t)
     if noi_dung:
         m = QLabel(noi_dung)
-        m.setObjectName("moTa")
+        m.setStyleSheet(f"color: {TRANG_THAI['Chờ'][0]};")
         m.setWordWrap(True)
-        cot.addWidget(m)
-    tren.addLayout(cot, 1)
-    trong.addLayout(tren)
+        trong.addWidget(m)
     if than is not None:
         trong.addLayout(than)
     nut = QHBoxLayout()
@@ -1007,7 +865,7 @@ def hop_xac_nhan(parent: QWidget | None, tieu_de: str, noi_dung: str, chi_tiet: 
         than.addWidget(khoi)
     d, nut = _khung_hop(parent, tieu_de, noi_dung, kieu, than)
     quay = NutPhu(nut_huy)
-    dong_y = _KIEU_HOP[kieu][2](nut_dong_y)
+    dong_y = NutChinh(nut_dong_y)
     dong_y.setAutoDefault(False)
     quay.setDefault(True)
     quay.clicked.connect(d.reject)
@@ -1035,14 +893,13 @@ def hop_nhap(parent: QWidget | None, tieu_de: str, mo_ta: str, nhan_o: str, goi_
     than.setSpacing(6)
     cho = QLabel()
     mau_cho, nen_cho, _ = TRANG_THAI["Cần kiểm tra"]
-    cho.setFixedHeight(22)
-    cho.setStyleSheet(f"color: {mau_cho}; background: {nen_cho}; border-radius: 11px; padding: 0 10px; font-size: 12px; font-weight: 600;")
+    cho.setFixedHeight(26)
+    cho.setStyleSheet(f"color: {mau_cho}; background: {nen_cho}; border-radius: 6px; padding: 0 10px; font-size: 13px; font-weight: 600;")
     than.addWidget(cho, 0, Qt.AlignmentFlag.AlignLeft)
     nhan = QLabel(nhan_o)
     nhan.setObjectName("nhanO")
     o = QLineEdit()
     o.setFont(font_so(CO_CHU))
-    o.setMinimumHeight(44)
     than.addWidget(nhan)
     than.addWidget(o)
     sai = QLabel(bao_sai)

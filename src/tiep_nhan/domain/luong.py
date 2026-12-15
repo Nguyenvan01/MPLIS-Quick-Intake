@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from pydantic import ValidationError
@@ -17,6 +17,7 @@ from .rules import _loi_de_doc, _nguoi
 
 THU_TU = ("lien_ke", "chung_cu", "dat_nong_nghiep")  # thứ tự 3 tab
 BUOC_LUU = "luu_ho_so"  # bước tạo hồ sơ trên MPLIS: chạy thử dừng ngay trước bước này
+BUOC_THUE = "lap_phieu_chuyen"  # từ bước này trở đi là Chuyển thuế, chạy riêng trên hồ sơ đã tạo
 BUOC_TRUOC_LUU = ("tiep_nhan",)  # các bước chỉ điền form, không ghi gì lên MPLIS: chỉ chúng được đứng trước BUOC_LUU
 
 TEN_BUOC = {
@@ -76,6 +77,11 @@ class CauHinhLuong:
                    so_dong_tieu_de=int(d.get("so_dong_tieu_de", 1)), khoa=tuple(d.get("khoa", [])), bat_buoc=tuple(d.get("bat_buoc", [])),
                    buoc=tuple(buoc), hang_so=dict(d.get("hang_so", {})), cot=dict(d.get("cot", {})),
                    khac_nhau=tuple(tuple(c) for c in d.get("khac_nhau", [])))
+
+    def tach_thue(self) -> tuple["CauHinhLuong", "CauHinhLuong"]:
+        """(các bước tạo hồ sơ, các bước chuyển thuế)."""
+        i = self.buoc.index(BUOC_THUE) if BUOC_THUE in self.buoc else len(self.buoc)
+        return replace(self, buoc=self.buoc[:i]), replace(self, buoc=self.buoc[i:])
 
     @property
     def san_sang(self) -> bool:
