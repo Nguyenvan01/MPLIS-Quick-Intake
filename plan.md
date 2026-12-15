@@ -160,6 +160,16 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
 - [x] 6.17 Bản 0.6.5 (15/12/2026): Đất nông nghiệp lấy xã của thửa từ cột C Địa chỉ từng dòng (người dùng chốt; trước cố
   định Mễ Sở nên file xã Như Quỳnh chạy sai xã); cột C không ghi xã thì dòng Lỗi, không đoán (`CauHinhLuong.xa`)
   · câu lỗi bỏ chữ kỹ thuật (Chromium, trace, net::ERR, tên lớp, tên lệnh MPLIS)
+- [x] 6.18 Bản 0.6.6 (15/12/2026): Ô Phường/Xã chọn theo mã xã 2 cấp: danh sách MPLIS có 422 mục trộn xã 2 cấp với xã/thị
+  trấn cũ, 41 tên trùng ('xã Như Quỳnh (xã Đình Dù…)' 12004 và 'TT Như Quỳnh' 11986) nên chọn theo tên bị dừng. Tool lấy mã
+  trong `danh_muc.toml [xa]` (104 xã, đối chiếu đủ với MPLIS thật 15/12/2026) và bấm đúng mục có id kết quả `-<mã>`; tên
+  chưa có mã thì chọn theo tên như cũ (`TiepNhanPage._chon_xa`, dùng cho cả 3 luồng và màn Tra cứu)
+  · Liền kề lần 2 "Chuyển thuế" (video Screen Recording 2026-12-15 095055): nút trên tab Nhà ở liền kề, chỉ cho hồ sơ lần 1
+  Thành công có địa chỉ hồ sơ; mở lại hồ sơ → Lập phiếu chuyển thuế → tab Phiếu chuyển (thêm Số/Ngày cấp GCN, Hình thức sử
+  dụng) → sửa người bán có sẵn (Loại, Số giấy tờ) → Thửa đất (Đường, Đoạn, Vị trí, giá, hệ số) → Nhà (Cấp, Loại, Nguồn gốc)
+  → Cập nhật phiếu chuyển. Nhóm cột Thuế AA–AT tìm theo tiêu đề từ cột "Mã đầu vào" sang phải. Trạng thái riêng khóa
+  `thue|<khóa lần 1>`; lỗi trước khi lập phiếu chạy lại được (bước Lập tự dừng nếu đã có phiếu), lỗi sau đó Cần kiểm tra.
+  Ba ô mới lấy từ DOM thật đã lưu: `ngayVaoSo`, `hinhThucSuDungSoHuu`, `nguonGocNha`
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

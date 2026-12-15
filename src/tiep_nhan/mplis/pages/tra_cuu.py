@@ -8,7 +8,7 @@ from urllib.parse import urljoin
 from ...domain.chuan_hoa import ten_xa
 from ...domain.models import HoSo
 from ..port import so
-from .tiep_nhan import TiepNhanPage, khop_dien_tich, khop_ten_xa
+from .tiep_nhan import TiepNhanPage, khop_dien_tich
 
 # Lệnh chỉ đọc mà chính trang tra cứu và hộp tìm thửa của MPLIS gọi (lấy từ trace). Phân trang kiểu DataTables.
 API_TRA_HO_SO = "/dc/DangKyAjax/AdvancedSearchHoSoTiepNhan"
@@ -132,7 +132,7 @@ class TraCuuPage(TiepNhanPage):
     def _tim(self, xa: str, gia_tri: dict[str, str]) -> list[dict[str, Any]]:
         self._goto(urljoin(self.base_url, self.L.data[self.P]["duong_dan"]))
         self._cho()
-        self._select2("select2_xa", xa, khop_ten_xa(xa))
+        self._chon_xa(xa)
         for o, v in gia_tri.items():
             self._dat(self._el(o), v)
         # ponytail: chỉ đọc trang đầu; đầy trang thì dừng (chưa có locator nút lật trang), API đọc đủ mọi trang.

@@ -118,6 +118,12 @@ class MplisGia:
                    for ten, so in zip(t["chuSuDung"], t["cccdChu"])]
             gcn = [{"soPhatHanh": "(GCN mới)", "chu": tc["ten"]}] if tc and "chuyen_quyen_buoc_4" in g else []
             nha = ""
+        elif hs["luong"] == "lien_ke":  # hồ sơ lần 1 (luồng cũ) đã xong: có GCN, người mua, chủ đầu tư là người bán, nhà
+            t = THUA_CC
+            mua = [{"hoTen": "Nguyễn Văn Thử", "loaiGiayTo": "Căn cước công dân", "soGiayTo": CHONG, "diaChi": "Xã A, tỉnh B"}]
+            ban = [{"hoTen": "CÔNG TY THỬ", "loaiGiayTo": "", "soGiayTo": "", "maSoThue": "", "diaChi": "Xã A, tỉnh B"}]
+            gcn = [{"soPhatHanh": "AA 00000009", "chu": "Nguyễn Văn Thử"}]
+            nha = "Nhà ở riêng lẻ"
         else:
             t = THUA_CC
             vc = g.get("vo_chong")
@@ -194,6 +200,15 @@ class MplisGia:
             return {"success": False, "Error": "Chưa chọn chủ sử dụng mới hoặc kiểu chuyển quyền"}
         hs["ghi"].setdefault(hd, []).append(than)
         return {"success": True, "value": True, **({"hop_trong": True} if (hs["stt"], hd) in self.hop_trong else {})}
+
+    def them_ho_so_lien_ke(self) -> dict:
+        """Hồ sơ Nhà ở liền kề lần 1 (luồng cũ) đã tạo xong, chờ lần 2 Chuyển thuế."""
+        n = len(self.ho_so) + 1
+        hs = {"stt": n, "Id": f"9e0c0000-0000-4000-8000-{n:012d}", "soBienNhan": f"12103120260{n:05d}", "processId": f"proc-{n}",
+              "luong": "lien_ke", "MaQuyTrinh": "QD_1_012787_2", "tiep_nhan": {}, "thua": None, "ghi": {},
+              "can_bo": "ndanh.tnmt"}
+        self.ho_so.append(hs)
+        return hs
 
     def _tao_ho_so(self, than: dict) -> dict:
         n = len(self.ho_so) + 1

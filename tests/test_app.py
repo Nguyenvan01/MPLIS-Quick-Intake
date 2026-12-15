@@ -1141,3 +1141,89 @@ def test_lien_ke_danh_dau_da_xong(cua_so, mau, monkeypatch):
     t.danh_dau_xong([k])
     assert p.store.get(k).trang_thai is TrangThai.THANH_CONG and p.ket_qua[k][0] == "Thành công"
     assert t.bang.item(t.hang[k], 2).text() == "Thành công"
+
+
+# ----- Nhà ở liền kề lần 2: Chuyển thuế -----
+def _them_cot_thue(mau, tmp_path, bo_dong: int | None = None):
+    """Bản sao file mẫu ẩn danh có nhóm cột Thuế nối sau cột cuối (vị trí khác file người dùng: tool tìm cột theo tiêu đề)."""
+    import tomllib
+
+    from openpyxl.utils import get_column_letter
+
+    from tiep_nhan.domain.luong import CauHinhLuong
+    from tiep_nhan.infra.config import config_file
+    from .test_luong import DONG_LK_THUE
+    cfg = CauHinhLuong.tu_dict("lien_ke", tomllib.loads(config_file("luong/lien_ke.toml").read_text(encoding="utf-8")))
+    wb = load_workbook(mau)
+    ws = wb[[x for x in wb.sheetnames if x.lower().startswith("phieu chuyen")][0]]
+    dau = ws.max_column + 2
+    dong = [r for r in range(cfg.so_dong_tieu_de + 1, ws.max_row + 1) if ws.cell(r, 14).value is not None]  # cột N Thửa đất
+    for i, t in enumerate(cfg.cot):
+        c = dau + i
+        ws.cell(cfg.so_dong_tieu_de, c, cfg.cot[t]["tieu_de"])
+        for r in dong:
+            if r != bo_dong:
+                ws.cell(r, c, DONG_LK_THUE[t])
+    assert get_column_letter(dau) != cfg.cot["ma_ho_so"]["cot"]
+    f = tmp_path / "lien_ke_thue.xlsx"
+    wb.save(f)
+    return f
+
+
+def _chuyen_thue(w, qtbot, monkeypatch, port):
+    from tiep_nhan.app import tab_lien_ke
+    hoi = []
+    monkeypatch.setattr(tab_lien_ke, "hop_xac_nhan", lambda *a, **k: hoi.append(a) or True)
+    w.phien.tao_port = lambda: nullcontext(port)
+    _tab(w).nut_thue.click()
+    qtbot.waitUntil(lambda: not w.phien.dang_chay, timeout=30_000)
+    return hoi
+
+
+def test_lien_ke_chuyen_thue_chi_chay_ho_so_lan_1_da_thanh_cong(cua_so, mau, tmp_path, qtbot, monkeypatch):
+    from tiep_nhan.mplis.fake import FakeLuong
+    _nap(cua_so, _them_cot_thue(mau, tmp_path))
+    _het_loi(cua_so)
+    p, t = cua_so.phien, _tab(cua_so)
+    a, b = p.lo.ho_so[0], p.lo.ho_so[1]
+    p.store.mark(a.key, TrangThai.THANH_CONG, "Xong", "BN-1", duong_dan="https://x/CapNhatHoSo?id=1")
+    _chi_tich(t, [a.key, b.key])
+    port = FakeLuong()
+    hoi = _chuyen_thue(cua_so, qtbot, monkeypatch, port)
+    assert hoi[0][1] == "Chuyển thuế 1 hồ sơ?" and "chưa chạy thật xong" in hoi[0][2]
+    assert port.mo == ["https://x/CapNhatHoSo?id=1"] and port.so_lan_luu == 0
+    assert [x for _, x in port.goi][0] == "lap_phieu_chuyen" and port.goi[-1][1] == "cap_nhat_phieu_chuyen"
+    assert {r for r, _ in port.goi} == {a.excel_rows[0]}
+    assert p.store.get("thue|" + a.key).trang_thai is TrangThai.THANH_CONG
+    assert p.store.get(a.key).trang_thai is TrangThai.THANH_CONG and p.store.get(b.key).trang_thai is TrangThai.CHO
+    o = t.bang.item(t.hang[a.key], 4).data(S.KHOA) or t.bang.item(t.hang[a.key], 4).text()
+    assert t.bang.item(t.hang[a.key], 2).text() == "Thành công" and "Chuyển thuế" in o
+
+
+def test_lien_ke_chuyen_thue_mo_lai_file_hien_trang_thai_lan_2(cua_so, mau, tmp_path, qtbot, monkeypatch):
+    from tiep_nhan.mplis.fake import FakeLuong
+    f = _them_cot_thue(mau, tmp_path)
+    _nap(cua_so, f)
+    _het_loi(cua_so)
+    p, t = cua_so.phien, _tab(cua_so)
+    a = p.lo.ho_so[0]
+    p.store.mark(a.key, TrangThai.THANH_CONG, "Xong", "BN-1", duong_dan="https://x/CapNhatHoSo?id=1")
+    _chi_tich(t, [a.key])
+    _chuyen_thue(cua_so, qtbot, monkeypatch, FakeLuong(loi={(a.excel_rows[0], "nha"): RuntimeError("MPLIS chậm")}))
+    _nap(cua_so, f)
+    assert p.ket_qua[a.key][0] == "Cần kiểm tra" and p.ket_qua[a.key][1].startswith("Chuyển thuế")
+
+
+def test_lien_ke_chuyen_thue_file_khong_co_cot_thue_thi_bao(cua_so, mau, monkeypatch):
+    from tiep_nhan.app import tab_lien_ke
+    _nap(cua_so, mau)
+    _het_loi(cua_so)
+    p, t = cua_so.phien, _tab(cua_so)
+    a = p.lo.ho_so[0]
+    p.store.mark(a.key, TrangThai.THANH_CONG, "Xong", "BN-1", duong_dan="https://x/CapNhatHoSo?id=1")
+    _chi_tich(t, [a.key])
+    bao = []
+    monkeypatch.setattr(tab_lien_ke, "hop_thong_bao", lambda *x, **k: bao.append(x))
+    t.nut_thue.click()
+    assert bao and "cột Thuế" in bao[0][1] and "Mã đầu vào" in bao[0][2]
+    assert not p.dang_chay and t.worker is None

@@ -21,6 +21,7 @@ from .port import HetPhien, KhongDungApi
 from .pages.chung_cu import ChungCuPage
 from .pages.chuyen_quyen import ChuyenQuyenPage
 from .pages.dat_nong_nghiep import DatNongNghiepPage
+from .pages.lien_ke import LienKePage
 from .pages.luong import LuongPage
 from .pages.tiep_nhan import HET_PHIEN, TiepNhanPage, da_dang_nhap
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa, to_int
@@ -77,7 +78,8 @@ JS_GOI_FORM = """async ([url, ts]) => {
 }"""
 
 
-TRANG_LUONG: dict[str, type[LuongPage]] = {"chung_cu": ChungCuPage, "dat_nong_nghiep": DatNongNghiepPage}  # Liền kề: luồng cũ (Lô mới → Kết quả)
+TRANG_LUONG: dict[str, type[LuongPage]] = {"chung_cu": ChungCuPage, "dat_nong_nghiep": DatNongNghiepPage,
+                                           "lien_ke": LienKePage}  # Liền kề: chỉ lần 2 Chuyển thuế; lần 1 là luồng cũ (Runner)
 
 
 def _safe(s: str) -> str:
@@ -114,6 +116,7 @@ class PlaywrightMplis:
         self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
         self.tra_cuu = TraCuuPage(self.page, self.L, self.settings.mplis_url)
         self.form = TiepNhanPage(self.page, self.L, self.settings.mplis_url)
+        self.form.dm = self.tra_cuu.dm = self.dm
         self.wizard = ChuyenQuyenPage(self.page, self.L, self.settings.mplis_url, self.dm, self.settings.nguoi_ky)
         return self
 
