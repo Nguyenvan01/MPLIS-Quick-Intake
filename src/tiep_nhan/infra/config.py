@@ -23,6 +23,12 @@ def sub_dir(name: str) -> Path:
     return p
 
 
+def profile_dir(ten: str) -> Path:
+    """Hồ sơ trình duyệt riêng của tool, không phải hồ sơ Chrome mặc định. Playwright tự tạo thư mục khi mở."""
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".config")
+    return Path(base) / "ThemMoiNhanhMPLIS" / ten
+
+
 def resource_dir() -> Path:
     """Thư mục config/ đi kèm bản cài (PyInstaller) hoặc trong repo khi dev."""
     if getattr(sys, "frozen", False):
@@ -52,7 +58,6 @@ def doc_luong(ma: str) -> dict:
 LOG_DIR = sub_dir("logs")
 TRACE_DIR = sub_dir("traces")
 SHOT_DIR = sub_dir("screenshots")
-BROWSER_PROFILE = sub_dir("chromium-profile")
 STATE_DB = app_dir() / "trang_thai.sqlite3"
 SETTINGS_FILE = app_dir() / "settings.json"
 
@@ -72,6 +77,7 @@ class Settings:
     thoi_han_mac_dinh: str = "Lâu dài"    # dùng khi Excel không có cột/ô Thời hạn
     chay_giao_dien: bool = False          # True: mọi tra cứu qua giao diện MPLIS, không gọi API (tạo hồ sơ luôn qua giao diện)
     quy_trinh: str = "2"                  # 1.012787: "1" đơn lẻ dưới 30 hồ sơ, "2" chủ đầu tư từ 30 hồ sơ trở lên
+    nguoi_xu_ly: dict[str, str] = field(default_factory=dict)     # loại hồ sơ -> tài khoản người xử lý mặc định
     danh_ba_can_bo: dict[str, str] = field(default_factory=dict)  # tài khoản -> họ tên người xử lý, tool tự lấy từ MPLIS
 
     @classmethod

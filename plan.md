@@ -183,6 +183,14 @@ Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi ngư�
 36. Dữ liệu đất nông nghiệp lệch MPLIS (6.7): dòng 4 diện tích 368/366, dòng 5 tên chủ GCN khác cột B (lệch tên đệm). Tool dừng các dòng này; sửa Excel hay MPLIS?
 35. ~~Chung cư báo trùng số phát hành~~ Đã làm: hỏi số mới ngay như luồng cũ, bỏ qua thì Cần kiểm tra.
 
+## Giai đoạn 7 — Giao diện 4 bước và đăng nhập bằng Chrome (15/12/2026)
+- [x] 7.1 Giao diện theo bản thiết kế 4 bước cho cả ba loại hồ sơ (`docs/wireframe.md`)
+- [x] 7.2 Tách Chuyển thuế khỏi Chạy thật ở Chung cư, Đất nông nghiệp; Chuyển thuế chỉ nhận hồ sơ Đã tạo
+- [x] 7.3 Đăng nhập bằng Chrome trên máy, hồ sơ trình duyệt riêng; kiểm phiên ẩn lúc mở app; Edge dự phòng; một bản app một lúc
+- [x] 7.4 Bản 0.7.0; tự kiểm bản cài trên Windows mở thử Chrome và Edge của máy
+- [ ] 7.5 👤 Kiểm trên Windows và MPLIS thật: phiên có còn sau khi đóng Chrome không, máy chỉ có Edge, chạy ẩn
+- [ ] 7.6 Liền kề, phiếu chuyển thuế, tab Chủ sử dụng: người bán cần Ngày cấp, Nơi cấp, Địa chỉ. 👤 Excel chưa có cột, lấy từ đâu?
+
 ## Sau (không làm khi chưa được yêu cầu)
 - F15 tự khai báo cột khi mẫu Excel khác
 - F16 `mplis/api_adapter.py` gọi thẳng request của nút Lưu — 🔒 chỉ khi đơn vị quản lý MPLIS đồng ý

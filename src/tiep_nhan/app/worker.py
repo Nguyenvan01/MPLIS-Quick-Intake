@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..core.batch import LoLuong
 from ..core.kiem_mplis import kiem_lo
+from ..core.loi import ly_do_loi
 from ..core.luong_runner import LuongRunner
 from ..core.runner import Runner, RunOptions
 from ..core.state import StateStore
@@ -20,6 +21,32 @@ from ..domain.models import HoSo
 from ..infra.excel_kiem import file_kiem
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import HetPhien, KhongDungApi, LuongPort, MplisPort
+from ..mplis.trinh_duyet import TrinhDuyet, tren_luong_trinh_duyet
+
+DA_DANG_NHAP, CAN_DANG_NHAP, LOI_DANG_NHAP = "da", "can", "loi"
+
+
+class DangNhapWorker(QThread):
+    """Kiểm tra phiên MPLIS (mở=False) hoặc mở cửa sổ cho người dùng đăng nhập (mở=True)."""
+    xong = Signal(str, str)  # DA_DANG_NHAP | CAN_DANG_NHAP | LOI_DANG_NHAP, ghi chú
+
+    def __init__(self, trinh_duyet: TrinhDuyet, mo: bool):
+        super().__init__()
+        self.td, self.mo, self._stop = trinh_duyet, mo, False
+
+    def stop(self) -> None:
+        self._stop = True
+
+    def run(self) -> None:
+        td = self.td
+        try:
+            co = tren_luong_trinh_duyet((lambda: td.dang_nhap(lambda: self._stop)) if self.mo else td.kiem_phien)
+        except Exception as e:  # noqa: BLE001 — mất mạng, thiếu trình duyệt: báo ở thanh bên, không chặn việc khác
+            logger.warning(f"Không kiểm tra được phiên MPLIS: {type(e).__name__}: {str(e)[:200]}")
+            self.xong.emit(LOI_DANG_NHAP, ly_do_loi(e))
+            return
+        ghi_chu = "Máy không có Chrome nên tool dùng Microsoft Edge, cần đăng nhập riêng" if td.kenh == "msedge" and not co else ""
+        self.xong.emit(DA_DANG_NHAP if co else CAN_DANG_NHAP, ghi_chu)
 
 
 class Worker(QThread):
@@ -31,6 +58,7 @@ class Worker(QThread):
                  opts: RunOptions):
         super().__init__()
         self._stop = False
+        self.het_phien = False  # dừng vì phiên MPLIS hết hạn: giao diện chuyển sang Cần đăng nhập
         self._co_tra_loi = threading.Event()
         self._so_moi = ""
         self.ho_so, self.store, self.tao_port, self.opts = ho_so, store, tao_port, opts
@@ -62,6 +90,9 @@ class Worker(QThread):
             self.danh_ba.emit(ds)
 
     def run(self) -> None:
+        tren_luong_trinh_duyet(self._lam)
+
+    def _lam(self) -> None:
         try:
             with self.tao_port() as m:
                 m.hoi_so_moi = self._hoi_so
@@ -72,7 +103,8 @@ class Worker(QThread):
                        should_stop=lambda: self._stop).run()
         except Exception as e:  # noqa: BLE001
             logger.exception("Dừng do lỗi chung")
-            self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {e}", "")
+            self.het_phien = isinstance(e, HetPhien)
+            self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {ly_do_loi(e)}", "")
 
 
 class LuongWorker(QThread):
@@ -85,6 +117,7 @@ class LuongWorker(QThread):
         """co_san: chạy trên hồ sơ đã tạo (Liền kề → Chuyển thuế), mỗi việc là (dòng, địa chỉ hồ sơ, số biên nhận)."""
         super().__init__()
         self._stop = False
+        self.het_phien = False  # dừng vì phiên MPLIS hết hạn: giao diện chuyển sang Cần đăng nhập
         self._co_tra_loi = threading.Event()
         self._so_moi = ""
         self.cfg, self.dong, self.store, self.tao_port, self.dry_run, self.can_bo = cfg, dong, store, tao_port, dry_run, can_bo
@@ -106,6 +139,9 @@ class LuongWorker(QThread):
         return self._so_moi or None
 
     def run(self) -> None:
+        tren_luong_trinh_duyet(self._lam)
+
+    def _lam(self) -> None:
         try:
             with self.tao_port() as m:
                 m.hoi_so_moi = self._hoi_so  # MPLIS báo trùng số phát hành: hỏi số mới, hộp GCN vẫn mở
@@ -118,7 +154,8 @@ class LuongWorker(QThread):
                     r.run()
         except Exception as e:  # noqa: BLE001
             logger.exception("Dừng do lỗi chung")
-            self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {e}", "")
+            self.het_phien = isinstance(e, HetPhien)
+            self.event.emit("", "Lỗi", f"Dừng do lỗi chung: {ly_do_loi(e)}", "")
 
 
 class KiemWorker(QThread):
@@ -131,11 +168,15 @@ class KiemWorker(QThread):
         super().__init__()
         self.lo, self.store, self.tao_port = lo, store, tao_port
         self._stop = False
+        self.het_phien = False
 
     def stop(self) -> None:
         self._stop = True
 
     def run(self) -> None:
+        tren_luong_trinh_duyet(self._lam)
+
+    def _lam(self) -> None:
         dich = file_kiem(self.lo.file)
         try:
             with self.tao_port() as m:
@@ -143,7 +184,8 @@ class KiemWorker(QThread):
                 f, dem = kiem_lo(self.lo, m, self.store, tien_do=self.tien_do.emit, should_stop=lambda: self._stop)
             self.xong.emit(str(f), dict(dem))
         except HetPhien:
-            self.loi.emit("Phiên đăng nhập MPLIS đã hết: đăng nhập lại trong cửa sổ Chromium rồi bấm Kiểm trên MPLIS lại.")
+            self.het_phien = True
+            self.loi.emit("Phiên đăng nhập MPLIS đã hết: đăng nhập lại rồi bấm Kiểm trên MPLIS lại.")
         except KhongDungApi:
             self.loi.emit("Đang bật \"Chạy hoàn toàn trên giao diện\" trong Cài đặt: tắt đi để kiểm trên MPLIS.")
         except PermissionError as e:

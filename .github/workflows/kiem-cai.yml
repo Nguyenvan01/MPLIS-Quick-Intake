@@ -1,7 +1,7 @@
 name: Kiểm tra bản cài trên Windows sạch
 
 # Máy Windows mới cho mỗi lần chạy: build bản cài, cài im lặng cho riêng người dùng (không admin),
-# mở app ở chế độ tự kiểm (cửa sổ, font, Chromium đi kèm), gỡ cài đặt, kiểm tra dữ liệu người dùng còn giữ.
+# mở app ở chế độ tự kiểm (cửa sổ, font, Chromium đi kèm, Chrome và Edge của máy), gỡ cài đặt, kiểm tra dữ liệu người dùng còn giữ.
 on:
   push:
     branches: ["kiem-cai-*"]
@@ -45,6 +45,7 @@ jobs:
           Get-Content $ra
           $kq = Get-Content $ra -Raw | ConvertFrom-Json
           if ($kq.chromium -ne "ok") { throw "Chromium đi kèm không chạy: $($kq.chromium)" }
+          foreach ($k in "chrome", "msedge") { if ($kq.trinh_duyet.$k -ne "ok") { throw "Không mở được ${k}: $($kq.trinh_duyet.$k)" } }
           if ($kq.font -ne "Be Vietnam Pro") { throw "Font không nạp được: $($kq.font)" }
           if (-not (Test-Path "$env:APPDATA\NhapPhieuMPLIS")) { throw "App không tạo thư mục dữ liệu" }
 

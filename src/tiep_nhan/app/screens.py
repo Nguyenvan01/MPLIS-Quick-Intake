@@ -1,7 +1,6 @@
 """Phần dùng chung của các màn, màn Lịch sử và Cài đặt, hộp Ánh xạ danh mục. Màn Tiếp nhận hồ sơ (3 tab) ở man_luong.py."""
 from __future__ import annotations
 
-import html
 import shutil
 import subprocess
 import tempfile
@@ -13,7 +12,7 @@ from typing import ContextManager
 
 from loguru import logger
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QIntValidator, QKeySequence, QShortcut
+from PySide6.QtGui import QDesktopServices, QFont, QIntValidator, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QCompleter, QDialog, QFrame,
                                QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QProgressBar, QProgressDialog, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
@@ -24,14 +23,16 @@ from ..domain.danh_muc import DanhMuc
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.models import HoSo
 from ..infra.cap_nhat import tai_ve, tra_ban_moi
-from ..infra.config import BROWSER_PROFILE, LOG_DIR, STATE_DB, Settings, app_dir, config_file, resource_dir
+from ..domain.luong import THU_TU
+from ..infra.config import LOG_DIR, STATE_DB, Settings, app_dir, config_file, doc_luong, resource_dir
 from ..mplis.locators import Locators
 from ..mplis.port import MplisPort
+from ..mplis.trinh_duyet import TrinhDuyet, tren_luong_trinh_duyet
 from ..mplis.ui_adapter import PlaywrightMplis
-from .giao_dien import (CHU_LOI, CHU_MO, CHU_PHU, NEN_APP, TRANG_THAI, VAI_PHU, DelegateHaiDong, DelegateKetQua,
-                        DelegateO, DelegateTrangThai, NhanTrangThai, NutChinh, NutNguyHiem, NutPhu, O_TimKiem, The,
-                        dat_thuoc_tinh, doan_ket_qua, font_so, hang_nut, hop_thong_bao,
-                        hop_xac_nhan, khop_tim, khung_man, nhan_icon, rut_gon_ghi_chu, ten_ho_so, ve_icon)
+from .giao_dien import (CHU_LOI, CHU_MO, CHU_PHU, CO_NHAN, TRANG_THAI, VAI_MAU, DelegateO, DelegateTrangThai, NutChinh,
+                        NutNguyHiem, NutPhu, O_TimKiem, The, _font, dat_thuoc_tinh, doan_ket_qua, hang_nut, hop_thong_bao,
+                        hop_xac_nhan, khop_tim, khung_man, nhan_icon, ten_ho_so, ve_icon)
+from .worker import CAN_DANG_NHAP
 
 LUONG, LICH_SU, CAI_DAT = range(3)
 TACH_TEN = " — "  # ô Người xử lý hiện "tài khoản — họ tên"
@@ -45,6 +46,13 @@ TRANG_THAI_THEO_ENUM = {TrangThai.THANH_CONG: "Thành công", TrangThai.DA_CO_SA
                                          TrangThai.DANG_HOAN_TAT), "Cần kiểm tra")}
 TEN_BANG = {"loai_nha": "Loại nhà", "cap_nha": "Cấp nhà", "ket_cau": "Kết cấu", "thoi_han": "Thời hạn", "xa": "Xã"}
 CAN_XU_LY = ("Lỗi", "Cần kiểm tra")
+
+
+def ten_loai(ma: str) -> str:
+    try:
+        return doc_luong(ma)["ten"]
+    except Exception:  # noqa: BLE001 — cấu hình người dùng sửa hỏng: màn loại đó báo lỗi, ở đây chỉ cần có tên
+        return ma
 
 
 @dataclass
@@ -64,8 +72,11 @@ class Phien:
     can_chay: list[HoSo] | None = None  # None = cả lô
     da_reset: bool = False
     dang_chay: bool = False
-    che_do_chay: str | None = None      # "thu" | "that" trong lúc đang chạy
+    che_do_chay: str | None = None      # "thu" | "that" | "thue" trong lúc đang chạy
     tien_do: tuple[int, int] | None = None  # (hồ sơ đang làm, tổng) trong lúc đang chạy
+    trinh_duyet: TrinhDuyet | None = None   # None khi chạy test với MPLIS giả
+    dang_nhap: str = ""                     # trạng thái của DangNhapWorker; "" = chưa kiểm tra
+    cho_dang_nhap: bool = False             # đang mở cửa sổ cho người dùng đăng nhập
 
     def nap(self) -> None:
         mac_dinh = {"can_bo": self.can_bo, "thoi_han": self.settings.thoi_han_mac_dinh}
@@ -76,7 +87,8 @@ def phien_mac_dinh() -> Phien:
     s = Settings.load()
     L = Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml"))
     dm = DanhMuc.doc(config_file("danh_muc.toml"))
-    return Phien(settings=s, store=StateStore(STATE_DB), dm=dm, tao_port=lambda: PlaywrightMplis(s, L, dm))
+    td = TrinhDuyet(s)
+    return Phien(settings=s, store=StateStore(STATE_DB), dm=dm, tao_port=lambda: PlaywrightMplis(s, L, dm, td), trinh_duyet=td)
 
 
 # ----- Bảng và ô dùng chung -----
@@ -89,27 +101,11 @@ def _bang(*cot: str, rong: int | None = None) -> QTableWidget:
     t.verticalHeader().setDefaultSectionSize(44)
     t.setShowGrid(False)
     tieu_de = t.horizontalHeader()
-    tieu_de.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft)
+    tieu_de.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     tieu_de.setHighlightSections(False)
     tieu_de.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
     tieu_de.setSectionResizeMode(len(cot) - 1 if rong is None else rong, QHeaderView.ResizeMode.Stretch)
     return t
-
-
-
-
-def _o_ma(ma: str) -> QTableWidgetItem:
-    o = QTableWidgetItem(ma or "—")
-    o.setFont(font_so())
-    return o
-
-
-def _o_ghi_chu(ghi_chu: str) -> QTableWidgetItem:
-    ngan, day = rut_gon_ghi_chu(ghi_chu)
-    o = QTableWidgetItem(ngan)
-    o.setToolTip(f"<qt>{html.escape(day)}</qt>" if day else "")  # dạng rich text thì tooltip dài mới tự xuống dòng
-    o.setData(KHOA, ghi_chu)  # bản gốc để lấy đường dẫn ảnh, trace
-    return o
 
 
 def _mo(p: str | Path) -> None:
@@ -152,7 +148,7 @@ def _ghi_chu_the(ten_icon: str, chu: str) -> The:
     hang.addWidget(nhan_icon(ten_icon, CHU_PHU), 0, Qt.AlignmentFlag.AlignTop)
     o = _chu_phu(chu, xuong_dong=True)
     hang.addWidget(o, 1)
-    return The(hang, dem=8, nen=NEN_APP)
+    return The(hang, dem=16)
 
 
 def _nhom_phan(*ten: str) -> tuple[QFrame, list[QPushButton]]:
@@ -176,13 +172,6 @@ def _nhom_phan(*ten: str) -> tuple[QFrame, list[QPushButton]]:
     return khung, nut
 
 
-def _xoa_hang(lay: QHBoxLayout) -> None:
-    while (x := lay.takeAt(0)) is not None:
-        if x.widget():
-            x.widget().hide()  # deleteLater chưa xóa ngay: widget đã rời layout sẽ nằm đè lên màn
-            x.widget().deleteLater()
-
-
 def _trang_thai_trong(ten_icon: str, chu: str, *nut: QWidget) -> QWidget:
     w = QWidget()
     lay = QVBoxLayout(w)
@@ -198,7 +187,7 @@ def _trang_thai_trong(ten_icon: str, chu: str, *nut: QWidget) -> QWidget:
     return w
 
 
-DANG_CHAY_KHONG_XOA = "Đang chạy một lô, chờ chạy xong rồi mới xoá được lịch sử."
+DANG_CHAY_KHONG_XOA = "Đang chạy, chờ chạy xong rồi mới xoá được lịch sử."
 
 
 def _nut_xoa(bam: Callable[[], None], khoa: bool) -> QToolButton:
@@ -214,12 +203,12 @@ def _nut_xoa(bam: Callable[[], None], khoa: bool) -> QToolButton:
 
 
 def _xoa_lich_su(man: "ManHinh", ds: list[dict], tat_ca: bool = False) -> bool:
-    """Xoá bản ghi lịch sử lô sau khi người dùng xác nhận. Không đụng MPLIS, file Excel hay trạng thái hồ sơ."""
+    """Xoá bản ghi lịch sử sau khi người dùng xác nhận. Không đụng MPLIS, file Excel hay trạng thái hồ sơ."""
     p = man.p
     if p.dang_chay or not ds:
         return False
-    ten = f"{len(ds)} lô" if tat_ca else Path(ds[0]["file"]).name
-    if not hop_xac_nhan(man, "Bạn có đồng ý xoá toàn bộ lịch sử?" if tat_ca else "Bạn có đồng ý xoá lô này?", "", [],
+    ten = f"{len(ds)} lượt" if tat_ca else Path(ds[0]["file"]).name
+    if not hop_xac_nhan(man, "Bạn có đồng ý xoá toàn bộ lịch sử?" if tat_ca else "Bạn có đồng ý xoá lượt chạy này?", "", [],
                         "Xoá", kieu="nguy_hiem", nut_huy="Huỷ"):
         return False
     if tat_ca:
@@ -233,15 +222,13 @@ def _xoa_lich_su(man: "ManHinh", ds: list[dict], tat_ca: bool = False) -> bool:
 
 
 class ManHinh(QWidget):
-    TIEU_DE, MO_TA, BUOC = "", "", ""
-    doi = Signal()  # dữ liệu đổi: cửa sổ chính vẽ lại thanh điều hướng và dải chế độ
+    TIEU_DE, MO_TA = "", ""
+    doi = Signal()  # dữ liệu đổi: cửa sổ chính vẽ lại thanh điều hướng
 
     def __init__(self, p: Phien, di_toi: Callable[[int], None]):
         super().__init__()
         self.p, self.di_toi = p, di_toi
         self.goc = khung_man(self, self.TIEU_DE, self.MO_TA)
-        if self.BUOC:
-            self.o_goc.addWidget(NhanTrangThai(self.BUOC, cham=False))
 
     def phim(self, phim: str, ham: Callable[[], None], cho: QWidget | None = None) -> None:
         """Phím tắt chỉ có tác dụng khi màn này đang hiện."""
@@ -286,7 +273,7 @@ class HopAnhXa(QDialog):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(20, 20, 20, 16)
         lay.setSpacing(12)
-        lay.addWidget(_chu_phu("Chọn giá trị trên MPLIS tương ứng với chữ trong Excel. Lựa chọn được lưu và dùng lại cho các lô sau.",
+        lay.addWidget(_chu_phu("Chọn giá trị trên MPLIS tương ứng với chữ trong Excel. Lựa chọn được lưu và dùng lại cho các file sau.",
                                xuong_dong=True))
         lay.addLayout(dau)
         lay.addWidget(self.tien_do)
@@ -338,7 +325,7 @@ class HopAnhXa(QDialog):
         self.so_cho.setText(f"{ho_so} hồ sơ đang chờ")
         self.tien_do.setRange(0, max(n, 1))
         self.tien_do.setValue(x)
-        self.goi_y.setText(f"Chọn đủ {n} giá trị để chạy được lô" if x < n else "")
+        self.goi_y.setText(f"Chọn đủ {n} giá trị để chạy được mọi hồ sơ" if x < n else "")
 
     def luu(self) -> None:
         if self.p.dang_chay:
@@ -363,96 +350,105 @@ class _OSapXep(QTableWidgetItem):
         return self.data(KHOA) < khac.data(KHOA)
 
 
+def _ket_qua_lo(x: dict) -> tuple[str, str]:
+    """(chữ trên nhãn, trạng thái để lấy màu): "12/12 xong", "18/20, lỗi 2", "9/9 đạt"."""
+    dem = {ten: n for n, ten in doan_ket_qua(x["tom_tat"])}
+    thu = x["che_do"] == "Chạy thử"
+    xong = dem.get("Chạy thử", 0) if thu else dem.get("Thành công", 0) + dem.get("Đã chuyển", 0)
+    loi = sum(dem.get(t, 0) for t in CAN_XU_LY)
+    if loi:
+        return f"{xong}/{x['so_ho_so']}, lỗi {loi}", "Lỗi"
+    return f"{xong}/{x['so_ho_so']} {'đạt' if thu else 'xong'}", "Thành công" if xong == x["so_ho_so"] and not thu else "Chờ"
+
+
 class ManLichSu(ManHinh):
-    """Các lô Nhà ở liền kề đã chạy; tìm theo tên file hoặc tờ/thửa. Mở lô = nạp lại file vào tab Nhà ở liền kề."""
-    TIEU_DE, MO_TA = "Lịch sử", "Mở lại một lô Nhà ở liền kề đã chạy để xem kết quả hoặc chạy tiếp."
-    mo_lo = Signal(object)  # dict lô từ StateStore.ds_lo(), hoặc None = mở tab Nhà ở liền kề trống
+    """Các lượt đã chạy; tìm theo tên file hoặc tờ/thửa. Mở lại = nạp file vào đúng loại hồ sơ, kèm trạng thái đã lưu."""
+    TIEU_DE = "Lịch sử"
+    mo_lo = Signal(object)  # dict lượt chạy từ StateStore.ds_lo(), hoặc None = về màn Tiếp nhận hồ sơ
 
     def __init__(self, p: Phien, di_toi: Callable[[int], None]):
         super().__init__(p, di_toi)
         self.ds: list[dict] = []
+        self.ten_loai = {ma: ten_loai(ma) for ma in THU_TU}
         self.tim = O_TimKiem("Tìm theo tên file hoặc tờ/thửa, ví dụ: thửa 3938")
         self.tim.textChanged.connect(lambda _: self.hien())
-        khung, (self.nut_tat_ca, self.nut_that, self.nut_thu) = _nhom_phan("Tất cả", "Chạy thật", "Chạy thử")
-        for b in (self.nut_tat_ca, self.nut_that, self.nut_thu):
+        self.loc_buoc = ("Tất cả", "Chạy thử", "Chạy thật", "Chuyển thuế")
+        khung, self.nut_loc = _nhom_phan(*self.loc_buoc)
+        for b in self.nut_loc:
             b.clicked.connect(lambda _c=False: self.hien())
         cong_cu = QHBoxLayout()
-        cong_cu.setContentsMargins(10, 0, 10, 2)
+        cong_cu.setContentsMargins(10, 10, 10, 4)
         cong_cu.setSpacing(12)
         cong_cu.addWidget(self.tim, 1)
         cong_cu.addWidget(khung)
-        self.bang = _bang("Thời gian", "File", "Chế độ", "Số hồ sơ", "Kết quả", "", rong=1)
-        self.bang.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
-        self.bang.setColumnWidth(4, 240)
-        self.bang.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
-        self.bang.setColumnWidth(5, 52)
-        self.bang.setItemDelegateForColumn(0, DelegateHaiDong(self.bang, ngang=True))
-        self.bang.setItemDelegateForColumn(2, DelegateTrangThai(self.bang))
-        self.bang.setItemDelegateForColumn(4, DelegateKetQua(self.bang))
-        self.bang.verticalHeader().setDefaultSectionSize(52)
+        self.bang = _bang("Thời gian", "File Excel", "Loại hồ sơ", "Đã đến bước", "Kết quả", "Người xử lý", "", rong=1)
+        self.bang.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
+        self.bang.setColumnWidth(6, 56)
+        self.bang.setItemDelegateForColumn(4, DelegateTrangThai(self.bang))
+        self.bang.verticalHeader().setDefaultSectionSize(54)
         self.bang.itemSelectionChanged.connect(self._cap_nhat_nut)
         self.bang.itemActivated.connect(lambda _o: self.mo())
         self.bang.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.bang.customContextMenuRequested.connect(self._menu)
-        moi = NutChinh("Tạo lô mới")
+        moi = NutChinh("Tiếp nhận hồ sơ")
         moi.clicked.connect(lambda: self.mo_lo.emit(None))
         xoa = NutPhu("Xóa tìm kiếm")
         xoa.clicked.connect(self.tim.clear)
-        self.rong = _trang_thai_trong("dong_ho", "Chưa có lô nào được chạy.", moi, xoa)
+        self.rong = _trang_thai_trong("dong_ho", "Chưa chạy file nào.", moi, xoa)
         self.nut_moi, self.nut_xoa = moi, xoa
-        self.tong_ket = _chu_phu()
         self.nut_xoa_het = NutNguyHiem("Xoá toàn bộ lịch sử", ve_icon("xoa", CHU_PHU))
         self.nut_xoa_het.clicked.connect(self.xoa_het)
-        self.nut_mo = NutChinh("Mở lô")
-        self.nut_mo.setToolTip("Nạp lại file vào tab Nhà ở liền kề, kèm trạng thái các hồ sơ đã chạy")
+        self.nut_mo = NutChinh("Mở lại file")
+        self.nut_mo.setToolTip("Nạp lại file kèm trạng thái các hồ sơ đã chạy")
         self.nut_mo.clicked.connect(lambda: self.mo())
         lay = self.goc
         lay.addLayout(cong_cu)
-        lay.addWidget(The(self.bang, self.rong, self.tong_ket, dem=8), 1)
-        hang_nut(lay, self.nut_mo, trai=(self.nut_xoa_het, _chu_phu("Bấm đúp một dòng để mở lô")))
+        the = The(self.bang, self.rong, dem=1)
+        lay.addWidget(the, 1)
+        hang_nut(lay, self.nut_mo, trai=(self.nut_xoa_het, _chu_phu("Bấm đúp một dòng để mở lại file")))
         self.phim("Ctrl+F", self.tim.setFocus)
         self.phim("Esc", self.tim.clear, self.tim)
 
     def hien(self) -> None:
         q = self.tim.text().strip()
-        cd = "Chạy thật" if self.nut_that.isChecked() else "Chạy thử" if self.nut_thu.isChecked() else None
-        self.ds = [x for x in self.p.store.ds_lo() if (not cd or x["che_do"] == cd) and khop_tim(q, Path(x["file"]).name, *x["keys"], *map(ten_ho_so, x["keys"]))]
+        buoc = next(t for t, b in zip(self.loc_buoc, self.nut_loc) if b.isChecked())
+        self.ds = [x for x in self.p.store.ds_lo() if buoc in ("Tất cả", x["che_do"])
+                   and khop_tim(q, Path(x["file"]).name, *x["keys"], *map(ten_ho_so, x["keys"]))]
         t = self.bang
         t.setSortingEnabled(False)
         t.setRowCount(len(self.ds))
+        nam = datetime.now().year
         for r, x in enumerate(self.ds):
             tg = datetime.fromisoformat(x["thoi_gian"])
-            o = _OSapXep(f"{tg:%H:%M}")
+            o = _OSapXep(f"{tg:%d/%m, %H:%M}" if tg.year == nam else f"{tg:%d/%m/%Y, %H:%M}")
             o.setData(KHOA, x["thoi_gian"])
-            o.setData(VAI_PHU, f"· {tg:%d/%m/%Y}")
             o.setData(VAI_CHI_SO, r)
             t.setItem(r, 0, o)
             ten = QTableWidgetItem(Path(x["file"]).name)
             ten.setToolTip(x["file"])
+            ten.setFont(_font(CO_NHAN, QFont.Weight.DemiBold))
             t.setItem(r, 1, ten)
-            t.setItem(r, 2, QTableWidgetItem(x["che_do"]))
-            so = QTableWidgetItem()
-            so.setData(Qt.ItemDataRole.DisplayRole, x["so_ho_so"])
-            t.setItem(r, 3, so)
-            t.setItem(r, 4, QTableWidgetItem(x["tom_tat"]))
+            chu, mau = _ket_qua_lo(x)
+            kq = QTableWidgetItem(chu)
+            kq.setData(VAI_MAU, mau)
+            kq.setToolTip(x["tom_tat"])
+            for c, o in ((2, QTableWidgetItem(self.ten_loai.get(x["loai"], x["loai"]))), (3, QTableWidgetItem(x["che_do"])), (4, kq),
+                         (5, QTableWidgetItem(x["nguoi_xu_ly"] or "—"))):
+                t.setItem(r, c, o)
             o_xoa = QWidget()
             hang_xoa = QHBoxLayout(o_xoa)
-            hang_xoa.setContentsMargins(4, 0, 8, 0)
+            hang_xoa.setContentsMargins(4, 0, 12, 0)
             hang_xoa.addWidget(_nut_xoa(lambda _c=False, id_=x["id"]: self._xoa_id(id_), self.p.dang_chay))
-            t.setCellWidget(r, 5, o_xoa)
+            t.setCellWidget(r, 6, o_xoa)
         t.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         t.setSortingEnabled(True)
         co = bool(self.ds)
         t.setVisible(co)
-        self.tong_ket.setVisible(co)
         self.rong.setVisible(not co)
         co_lo = bool(self.p.store.ds_lo())
         self.nut_moi.setVisible(not co_lo)
         self.nut_xoa.setVisible(co_lo and bool(q))
-        self.rong.chu.setText(f'Không tìm thấy lô khớp với "{q}".' if co_lo and q else "Không có lô nào ở chế độ này." if co_lo else "Chưa có lô nào được chạy.")
-        ho_so = sum(x["so_ho_so"] for x in self.ds)
-        tc = sum(n for x in self.ds for n, ten in doan_ket_qua(x["tom_tat"]) if ten == "Thành công")
-        self.tong_ket.setText(f"{len(self.ds)} lô · {ho_so} hồ sơ · {tc} thành công")
+        self.rong.chu.setText(f'Không có file nào khớp với "{q}".' if co_lo and q else "Không có lượt chạy nào ở bước này." if co_lo else "Chưa chạy file nào.")
         self.nut_xoa_het.setEnabled(co_lo and not self.p.dang_chay)
         self.nut_xoa_het.setToolTip(DANG_CHAY_KHONG_XOA if self.p.dang_chay else "")
         self._cap_nhat_nut()
@@ -483,9 +479,9 @@ class ManLichSu(ManHinh):
         self.bang.selectRow(self.bang.rowAt(vi_tri.y()))
         x = self._dong()
         m = QMenu(self)
-        m.addAction("Mở lô", lambda: self.mo()).setEnabled(not self.p.dang_chay)
+        m.addAction("Mở lại file", lambda: self.mo()).setEnabled(not self.p.dang_chay)
         m.addAction("Mở file Excel gốc", lambda: _mo(x["file"])).setEnabled(Path(x["file"]).exists())
-        m.addAction("Mở thư mục log của lô", lambda: _mo(LOG_DIR))
+        m.addAction("Mở thư mục nhật ký", lambda: _mo(LOG_DIR))
         m.addSeparator()
         m.addAction(ve_icon("xoa", CHU_PHU), "Xoá", lambda: self._xoa_id(x["id"])).setEnabled(not self.p.dang_chay)
         m.exec(self.bang.viewport().mapToGlobal(vi_tri))
@@ -534,12 +530,31 @@ class ManCaiDat(ManHinh):
             o.currentIndexChanged.connect(lambda _i: self._luu())
         self.tich: dict[str, QCheckBox] = {}
         for ten, nhan in (("cho_chay_khi_canh_bao", "Cho chạy khi còn cảnh báo"), ("tim_trung_truoc", "Tra trùng trước khi tạo"),
-                          ("chay_giao_dien", "Chạy hoàn toàn trên giao diện"), ("headless", "Chạy Chromium ẩn")):
+                          ("chay_giao_dien", "Chạy hoàn toàn trên giao diện"), ("headless", "Hiện trình duyệt khi chạy")):
             o = QCheckBox(nhan)
             o.setStyleSheet("QCheckBox { font-weight: 600; }")
-            o.setChecked(getattr(s, ten))
+            o.setChecked(getattr(s, ten) != (ten == "headless"))  # ô "Hiện trình duyệt" ngược nghĩa với headless
             o.toggled.connect(lambda _=False: self._luu())
             self.tich[ten] = o
+
+        self.nguoi: dict[str, QComboBox] = {}
+        cot_nguoi = QVBoxLayout()
+        cot_nguoi.setSpacing(16)
+        cot_nguoi.addWidget(_tieu_de_the("Người xử lý mặc định"))
+        for ma in THU_TU:
+            o = QComboBox()
+            o.setEditable(True)
+            o.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+            o.addItems([x for x in dict.fromkeys([*s.ds_can_bo, s.username, *s.danh_ba_can_bo]) if x])
+            o.setCurrentText(s.nguoi_xu_ly.get(ma, ""))
+            o.lineEdit().setPlaceholderText("Theo Tài khoản của tôi")
+            o.setAccessibleName(f"Người xử lý mặc định, {ten_loai(ma)}")
+            o.textActivated.connect(lambda _t: self._luu())
+            o.lineEdit().editingFinished.connect(self._luu)
+            self.nguoi[ma] = o
+            cot_nguoi.addLayout(_o_nhan(ten_loai(ma), o))
+        cot_nguoi.addWidget(_chu_phu("Chung cư và Đất nông nghiệp phải là tài khoản đang đăng nhập thì tool mới làm tiếp được hồ sơ.", xuong_dong=True))
+        the_nguoi = The(cot_nguoi)
 
         mo_url = NutPhu("Mở")
         mo_url.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.chu["mplis_url"].text().strip())))
@@ -550,13 +565,13 @@ class ManCaiDat(ManHinh):
         nhan_url = QLabel("Địa chỉ MPLIS")
         nhan_url.setObjectName("nhanO")
         the_ket_noi = The(_tieu_de_the("Kết nối MPLIS"), nhan_url, hang_url,
-                          _o_nhan("Tài khoản của tôi", self.chu["username"], "Mật khẩu MPLIS không lưu trong tool; bạn đăng nhập trong cửa sổ Chromium."))
+                          _o_nhan("Tài khoản của tôi", self.chu["username"], "Mật khẩu MPLIS không lưu trong tool; bạn đăng nhập trong cửa sổ trình duyệt."))
         the_mac_dinh = The(_tieu_de_the("Giá trị mặc định của hồ sơ"), _o_nhan("Người ký", self.chu["nguoi_ky"]),
                            _o_nhan("Thời hạn mặc định", self.chu["thoi_han_mac_dinh"]),
                            _o_nhan("Chế độ gộp", self.che_do_gom, "Dùng cho file Nhà ở liền kề mới; file đã chạy giữ chế độ của lần chạy trước."),
                            _o_nhan("Quy trình 1.012787", self.quy_trinh))
         giai_thich = {"cho_chay_khi_canh_bao": "Lỗi chặn vẫn luôn chặn, dù bật hay tắt.", "tim_trung_truoc": "Thửa đã có hồ sơ trên MPLIS sẽ ghi là Đã có sẵn.",
-                      "headless": "Không thấy form đang điền; hộp hỏi số phát hành vẫn hiện.",
+                      "headless": "Tắt: tool chạy ngầm, không thấy form đang điền; hộp hỏi số phát hành vẫn hiện. Không đổi được khi đang chạy.",
                       "chay_giao_dien": "Tắt: tra cứu và quét trước bằng API, nhanh hơn. Bật: không gọi API, bỏ qua bước quét trước. "
                                         "Tạo hồ sơ luôn chạy trên giao diện."}
 
@@ -587,7 +602,7 @@ class ManCaiDat(ManHinh):
             cot.addWidget(self.quy_doi[ten])
             luoi_so.addLayout(cot, 1)
         the_trinh = The(_tieu_de_the("Trình duyệt và tốc độ"), luoi_so, tich_co_mo_ta("headless"))
-        self.nut_xoa = NutNguyHiem("Xóa phiên đăng nhập Chromium…")
+        self.nut_xoa = NutNguyHiem("Xóa phiên đăng nhập…")
         self.nut_xoa.clicked.connect(self._xoa_phien)
         tm = NutPhu("Mở thư mục dữ liệu", ve_icon("thu_muc", CHU_PHU))
         tm.clicked.connect(lambda: _mo(app_dir()))
@@ -604,17 +619,20 @@ class ManCaiDat(ManHinh):
         bt.addWidget(tm)
         bt.addWidget(self.nut_xoa)
         the_bt = The(bt, dem=14, bong=False)
-        for the in (the_ket_noi, the_mac_dinh, the_quy_tac, the_trinh):
+        for the in (the_nguoi, the_ket_noi, the_mac_dinh, the_quy_tac, the_trinh):
             the.layout().addStretch(1)
         luoi = QGridLayout()
         luoi.setContentsMargins(0, 0, 0, 0)
         luoi.setSpacing(0)
-        luoi.addWidget(the_ket_noi, 0, 0)
-        luoi.addWidget(the_mac_dinh, 0, 1)
-        luoi.addWidget(the_quy_tac, 1, 0)
-        luoi.addWidget(the_trinh, 1, 1)
-        luoi.addWidget(the_bt, 2, 0, 1, 2)
-        luoi.setRowStretch(3, 1)
+        luoi.addWidget(the_nguoi, 0, 0)
+        luoi.addWidget(the_trinh, 0, 1)
+        luoi.addWidget(the_ket_noi, 1, 0)
+        luoi.addWidget(the_mac_dinh, 1, 1, 2, 1)
+        luoi.addWidget(the_quy_tac, 2, 0)
+        luoi.addWidget(the_bt, 3, 0, 1, 2)
+        luoi.setRowStretch(4, 1)
+        luoi.setColumnStretch(0, 1)
+        luoi.setColumnStretch(1, 1)
         than = QWidget()
         than.setLayout(luoi)
         cuon = QScrollArea()
@@ -639,6 +657,7 @@ class ManCaiDat(ManHinh):
     def hien(self) -> None:
         self.nut_xoa.setEnabled(not self.p.dang_chay)
         self.nut_xoa.setToolTip("Không xóa được khi đang chạy" if self.p.dang_chay else "")
+        self.tich["headless"].setEnabled(not self.p.dang_chay)
 
     def _luu(self) -> None:
         if self.p.dang_chay:  # Settings đang được lượt chạy dùng chung
@@ -663,7 +682,8 @@ class ManCaiDat(ManHinh):
             else:
                 loi.append(("Thời gian chờ" if ten == "timeout_ms" else "Làm chậm") + " phải là số")
         for ten, o in self.tich.items():
-            setattr(s, ten, o.isChecked())
+            setattr(s, ten, o.isChecked() != (ten == "headless"))
+        s.nguoi_xu_ly = {ma: t for ma, o in self.nguoi.items() if (t := o.currentText().strip())}
         s.che_do_gom, s.quy_trinh = self.che_do_gom.currentData(), self.quy_trinh.currentData()
         s.save()
         if loi:
@@ -674,16 +694,21 @@ class ManCaiDat(ManHinh):
             self.trang_thai_luu.setText(f"✓ Đã lưu lúc {datetime.now():%H:%M}")
 
     def _xoa_phien(self) -> None:
-        if self.p.dang_chay:
+        p = self.p
+        if p.dang_chay or p.cho_dang_nhap:
             return
-        if hop_xac_nhan(self, "Xóa phiên đăng nhập Chromium?", "Lần chạy sau bạn phải đăng nhập MPLIS lại. Dữ liệu lô và lịch sử không bị ảnh hưởng.", [],
+        if hop_xac_nhan(self, "Xóa phiên đăng nhập?", "Bạn phải đăng nhập MPLIS lại trước lần chạy sau. Hồ sơ đã chạy và lịch sử không bị ảnh hưởng.", [],
                         "Xóa phiên", kieu="nguy_hiem"):
-            shutil.rmtree(BROWSER_PROFILE, ignore_errors=True)
+            if p.trinh_duyet:
+                tren_luong_trinh_duyet(p.trinh_duyet.xoa_phien)
+            shutil.rmtree(app_dir() / "chromium-profile", ignore_errors=True)  # phiên của bản 0.6.7 trở về trước
+            p.dang_nhap = CAN_DANG_NHAP
+            self.doi.emit()
 
     def _cap_nhat(self) -> None:
         """Tải bộ cài bản mới nhất trên GitHub rồi cài đè (Inno Setup chạy im lặng, cài xong tự mở lại phần mềm)."""
         if self.p.dang_chay:
-            hop_thong_bao(self, "Đang chạy lô", "Chờ lô chạy xong rồi mới cập nhật.", "canh_bao")
+            hop_thong_bao(self, "Đang chạy", "Chờ chạy xong rồi mới cập nhật.", "canh_bao")
             return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:

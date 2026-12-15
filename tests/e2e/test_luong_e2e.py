@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 
 from tiep_nhan.core.batch import nap_lo_luong
+from tiep_nhan.core.chuyen_thue import THUE, can_chuyen_thue
 from tiep_nhan.core.luong_runner import LuongRunner
 from tiep_nhan.core.state import TrangThai
 
@@ -323,3 +324,22 @@ def test_lien_ke_chuyen_thue_tren_ho_so_lan_1(mplis, gia, store, tmp_path):
         ("Nhà ở riêng lẻ - Cấp III", "Nhà từ 4 đến 5 tầng,kết cấu khung,DTxd 90-dưới 140 m2", "Nhà dự án")
     assert "trinh_ky" not in hs["ghi"]
     assert store.get(d.key).trang_thai is TrangThai.THANH_CONG
+
+
+# ----- Chuyển thuế tách khỏi Chạy thật -----
+@pytest.mark.parametrize("ma, mau", [("chung_cu", DONG_CC), ("dat_nong_nghiep", DONG_NN)])
+def test_chay_that_roi_chuyen_thue_thanh_hai_luot(mplis, gia, store, tmp_path, ma, mau):
+    """Bước 3 tạo hồ sơ và chưa đụng tới phiếu chuyển; bước 4 mở lại đúng hồ sơ đó, lập và điền phiếu."""
+    cfg, dong = nap(tmp_path, ma, [mau])
+    tao, thue = cfg.tach_thue()
+    ev = chay(mplis, tao, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+    hs, bg = gia.ho_so[0], store.get(dong[0].key)
+    assert can_chuyen_thue(cfg, store, dong[0].key) and "phieu_chuyen" not in hs["ghi"]
+    ev = []
+    LuongRunner(thue, [], mplis, store, dry_run=False, on_event=lambda *e: ev.append(e)).chay_ho_so_co_san(
+        [(replace(dong[0], key=THUE + dong[0].key), bg.duong_dan, bg.ma_ho_so)])
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.ghi(hs, "phieu_chuyen")["soPhieuChuyen"] and "mdsd" in hs["ghi"] and "trinh_ky" not in hs["ghi"]
+    assert len(gia.ho_so) == 1 and len(gia.da_goi("TiepNhanHoSo")) == 1  # không tạo hồ sơ thứ hai
+    assert not can_chuyen_thue(cfg, store, dong[0].key)

@@ -1,5 +1,14 @@
 # Wireframe M1–M8
 
+> **Từ 15/12/2026 giao diện theo bản thiết kế 4 bước:**
+> - Tiếp nhận hồ sơ: thanh 4 bước (Nạp file Excel, Chạy thử, Chạy thật, Chuyển thuế), thẻ chọn loại hồ sơ, vùng thả file, bảng
+>   "Hồ sơ trong file" lọc Tất cả / Cần xử lý, khung "Lần chạy này" có người xử lý và **một nút chính là việc tiếp theo**.
+> - Nhãn dòng: Hợp lệ, Cần sửa, Chạy thử đạt, Chạy thử lỗi, Đã tạo, Chưa tạo được, Cần kiểm tra, Đã chuyển thuế, Chưa chuyển thuế.
+>   Dòng Cần sửa bị bỏ qua ở mọi bước sau.
+> - M1: trạng thái đăng nhập và nút Đăng nhập ở cuối thanh bên. Lịch sử ghi cả ba loại hồ sơ.
+>
+> Phần dưới giữ để tra cứu quy tắc nghiệp vụ của các màn cũ.
+
 Bản vẽ: https://claude.ai/artifact/QndsfoDxPfkD8YEqkD5LN8 (bấm Play để click qua thanh điều hướng).
 Luồng chính: M2 Lô mới → M3 Kiểm tra → M4 Danh mục → M5 Chạy → M6 Kết quả. Thanh bên trái cố định.
 

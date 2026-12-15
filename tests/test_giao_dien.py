@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-from datetime import date
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -46,11 +45,6 @@ def test_rut_gon_giu_ma_ho_so_16_so():
 def test_tep_trong_ghi_chu_lay_duong_dan_goc():
     assert G.tep_trong_ghi_chu("Xong. Ảnh: /a/b c.png · trace: /a/t.zip") == ("/a/b c.png", "/a/t.zip")
     assert G.tep_trong_ghi_chu("Không có tệp") == (None, None)
-
-
-def test_ngay_gio():
-    assert G.ngay_gio("2026-11-08T15:44:08", hom_nay=date(2026, 11, 9)) == "08/11/2026 15:44"
-    assert G.ngay_gio("2026-11-09T15:44:08", hom_nay=date(2026, 11, 9)) == "Hôm nay 15:44"
 
 
 @pytest.mark.parametrize("tu_khoa, mong", [("3549", True), ("thua3549", True), ("thửa 3549", True), ("3550", False), ("", True)])
@@ -128,16 +122,6 @@ def test_hop_nhap_luon_noi_tren_cung(qtbot):
     _sau(bam)
     G.hop_nhap(None, "Trùng", "", "Số mới")
     assert kq["co"] is True
-
-
-@pytest.mark.parametrize("che_do", ["thu", "that"])
-def test_dai_che_do_hien_dung_che_do_va_an_khi_khong_chay(qtbot, che_do):
-    d = G.DaiCheDo()
-    qtbot.addWidget(d)
-    d.dat(che_do)
-    assert not d.isHidden() and ("CHẠY THẬT" if che_do == "that" else "CHẠY THỬ") in d.chu.text()
-    d.dat(None)
-    assert d.isHidden()
 
 
 TEN_ICON = {"xong", "canh_bao", "loi", "dong_ho", "cai_dat", "thu_muc", "anh", "trace", "tai_xuong", "chay", "tam_dung", "tim", "doc_lai",
@@ -255,10 +239,9 @@ def cap_chu_nen() -> list[tuple[str, str, str]]:
            ("Link / card", G.LIEN_KET, G.NEN_THE), ("Dòng chọn trong card", G.CHU, G.CHON_THE),
            ("Mục chọn dropdown", G.CHU, G.NEN_CHON), ("Chip đang chọn", G.TRANG, G.NUT_CHINH), ("Nút chính khi bấm", G.TRANG, G.NUT_CHINH_BAM),
            ("Mục đang chọn (chữ xanh)", G.NHAN, G.NEN_CHON), ("Chữ xanh / nền trang", G.NHAN, G.NEN_APP),
-           ("Phân đoạn chưa chọn", G.CHU_PHU, G.NEN_PHAN_DOAN), ("Tooltip", G.TRANG, G.CHU)]
+           ("Phân đoạn chưa chọn", G.CHU_PHU, G.NEN_PHAN_DOAN), ("Tooltip", G.TRANG, G.CHU),
+           ("Thanh bên", G.TRANG, G.NAV_NEN), ("Thanh bên đang chọn", G.TRANG, G.NAV_CHON), ("Thanh bên chữ phụ", G.NAV_CHU_PHU, G.NAV_NEN)]
     cap += [(f"Badge {ten}", chu, nen) for ten, (chu, nen, _) in G.TRANG_THAI.items()]
-    cap += [(f"Badge/dải {cd['ten']}", cd["chu_nhan"], cd["nen_nhan"]) for cd in G.CHE_DO.values()]
-    cap += [(f"Thẻ {cd['ten']} đang chọn", cd["chu"], cd["nen_nhat"]) for cd in G.CHE_DO.values()]
     return cap
 
 
