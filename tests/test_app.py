@@ -967,6 +967,7 @@ def test_lien_ke_doi_nguoi_xu_ly_sau_khi_nap_thi_chay_voi_nguoi_moi(cua_so, mau,
     assert p.can_bo == "moi.tnmt" and p.lo.ho_so[0].dau.can_bo == "moi.tnmt"  # dòng 6 để trống cột Cán bộ trong Excel
     assert [x["keys"] for x in p.store.ds_lo()] == [[k]] and t.chay_keys == [k]
     assert p.settings.ds_can_bo[0] == "moi.tnmt"
+    assert cua_so.fake.nguoi_chon == "moi.tnmt"  # tên trong Excel trùng nhiều người thì port chọn người này
 
 
 def test_lien_ke_trung_so_thi_hoi_so_moi_va_di_tiep(cua_so, mau, qtbot, monkeypatch):

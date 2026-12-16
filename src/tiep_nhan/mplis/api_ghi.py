@@ -160,10 +160,12 @@ def kiem_so_khac_gcn_cu(gcn: dict, so_moi: str | None) -> None:
         raise RuntimeError(f"Mã phát hành {so_moi} trong Excel là số của GCN cũ của thửa: cần số phát hành GCN mới")
 
 
-def chon_tai_khoan(ds: dict[str, str], ten: str) -> str:
-    """Cán bộ XL trong Excel là tài khoản hoặc đuôi họ tên; phải khớp đúng một người nhận bước Thụ lý."""
+def chon_tai_khoan(ds: dict[str, str], ten: str, nguoi_chon: str = "") -> str:
+    """Cán bộ XL trong Excel là tài khoản hoặc đuôi họ tên; phải khớp đúng một người nhận bước Thụ lý.
+    Khớp nhiều người thì lấy nguoi_chon (tài khoản chọn trên màn hình) nếu người đó nằm trong số khớp."""
     khop = [tk for tk, ho_ten in ds.items() if tk.strip() == ten.strip() or khop_duoi_ten(ho_ten, ten)]
-
+    if nguoi_chon in khop and len(khop) > 1:
+        return nguoi_chon
     if len(khop) != 1:
         raise RuntimeError(f"Cán bộ xử lý '{ten}' khớp {len(khop)} tài khoản nhận bước Thụ lý")
     return khop[0]

@@ -138,7 +138,8 @@ class TabLienKe(TabLuong):
     def _tao_worker(self, keys: list[str], that: bool, viec: str):
         p, s = self.p, self.p.settings
         # đã đặt lại hoặc chạy lại sau lỗi thì buộc tra trùng
-        opts = RunOptions(dry_run=not that, tai_khoan=s.username, tim_trung_truoc=s.tim_trung_truoc or p.da_reset or viec == "lai")
+        opts = RunOptions(dry_run=not that, tai_khoan=s.username, nguoi_chon=self._tai_khoan(),
+                          tim_trung_truoc=s.tim_trung_truoc or p.da_reset or viec == "lai")
         w = Worker([h for h in p.lo.ho_so if h.key in keys], p.store, p.tao_port, opts)
         w.danh_ba.connect(self._luu_danh_ba)
         return w

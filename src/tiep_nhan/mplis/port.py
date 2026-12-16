@@ -29,6 +29,7 @@ class KhongDungApi(RuntimeError):
 
 class MplisPort(Protocol):
     hoi_so_moi: Callable[[str, str], str | None] | None  # (mô tả thửa, số bị trùng) -> số mới, None nếu không nhập
+    nguoi_chon: str  # người xử lý chọn trên màn hình, dùng khi Cán bộ XL trong Excel khớp nhiều người
 
     def cho_dang_nhap(self) -> None: ...                       # người dùng tự đăng nhập (captcha, Authenticator)
     def tim_trung(self, hs: HoSo) -> str | None: ...          # mã hồ sơ nếu MPLIS đã có (BR-04)

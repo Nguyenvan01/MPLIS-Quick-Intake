@@ -52,4 +52,7 @@ Chuẩn chung: Excel là nguồn gốc, tool chỉ chặn khi không thể nhậ
 | BR-10 | Luồng mới (`config/luong`): ô bắt buộc của luồng không được trống; tiêu đề cột trong Excel phải khớp cấu hình (lệch thì chặn cả file); số phát hành GCN cũ phải đọc được | Lỗi | `domain/luong.py`, `infra/excel_luong.py` |
 | BR-11 | Luồng mới: cột khai báo `khac_nhau` (vd Đường) mang một giá trị của cột kia (vd Loại đất) thì chặn dòng, không đoán cột nào đúng | Lỗi | `domain/luong.py` |
 
+Cán bộ XL là tài khoản hoặc đuôi họ tên. Tên khớp nhiều người trên MPLIS thì lấy người chọn ở ô "Người xử lý tác vụ tiếp theo" nếu
+người đó nằm trong số khớp, không thì dừng hồ sơ. Tên chỉ khớp một người thì luôn theo Excel.
+
 File mẫu (đã ẩn danh trong `tests/data/`) đang vi phạm BR-08 (ô gộp AA5:AC6, dòng 9 lạc) và BR-06.

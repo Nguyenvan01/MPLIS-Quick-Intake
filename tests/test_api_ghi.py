@@ -120,6 +120,15 @@ def test_chon_tai_khoan():
         chon_tai_khoan(ds, "Không Ai")
 
 
+def test_chon_tai_khoan_trung_ten_thi_theo_nguoi_chon_tren_man_hinh():
+    ds = {"a.tnmt": "Trần Văn Thử", "b.tnmt": "Lê Thử", "c.tnmt": "Nguyễn Mẫu"}
+    assert chon_tai_khoan(ds, "Thử", "b.tnmt") == "b.tnmt"
+    assert chon_tai_khoan(ds, "Mẫu", "b.tnmt") == "c.tnmt"  # Excel chỉ rõ một người: theo Excel
+    for nguoi_chon in ("", "c.tnmt"):  # chưa chọn, hoặc chọn người không mang tên đó: không đoán
+        with pytest.raises(RuntimeError, match="khớp 2"):
+            chon_tai_khoan(ds, "Thử", nguoi_chon)
+
+
 def test_chon_tai_khoan_doi_ten_tron_tu():
     ds = {"ltoanh": "Lê Thị Oanh", "ndanh.tnmt": "Nguyễn Đức Anh"}
     assert chon_tai_khoan(ds, "Anh") == "ndanh.tnmt"  # "Oanh" không khớp "Anh"
