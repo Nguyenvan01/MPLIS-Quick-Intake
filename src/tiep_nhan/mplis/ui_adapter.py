@@ -94,6 +94,7 @@ class PlaywrightMplis:
         self.trinh_duyet = trinh_duyet or TrinhDuyet(settings)
         self.hoi_so_moi = None  # giao diện gán vào để hỏi số mới khi MPLIS báo trùng
         self.ghi_api = False    # Worker bật khi chạy thật: Lưu, gắn GCN, chuyển Thụ lý gọi thẳng API (Đợt 1)
+        self.nguoi_chon = ""    # Worker gán: tài khoản chọn trên màn hình, dùng khi Cán bộ XL trong Excel khớp nhiều người
         self._cho_luu: dict | None = None
         self._da_luu: G.KetQuaLuu | None = None
         # nhớ trong một lượt chạy để không hỏi MPLIS lặp lại (mỗi lệnh 1–4 giây)
@@ -369,10 +370,10 @@ class PlaywrightMplis:
     def chuyen_xu_ly(self, hs: HoSo, ma_ho_so: str) -> str:
         r = self._cua_ho_so(hs, ma_ho_so)
         if not r:
-            return self.form.chuyen_xu_ly(hs)
+            return self.form.chuyen_xu_ly(hs, self.nguoi_chon)
         if not hs.dau.can_bo:
             raise ValueError("Excel thiếu Cán bộ XL")
-        tk = G.chon_tai_khoan(self.ds_nguoi_xu_ly(), hs.dau.can_bo)
+        tk = G.chon_tai_khoan(self.ds_nguoi_xu_ly(), hs.dau.can_bo, self.nguoi_chon)
         kq = self._goi_json(G.API_DA_XU_LY, {"hoSoTiepNhanId": r.id, "actionCode": "XuLyHoSo", "daXuLy": True})
         if not kq.get("success"):
             raise RuntimeError(f"MPLIS không đánh dấu được đã xử lý: {kq.get('message') or kq.get('status') or ''}")

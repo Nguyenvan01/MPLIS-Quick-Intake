@@ -24,6 +24,7 @@ class RunOptions:
     chay_lai_loi: bool = True
     tim_trung_truoc: bool = True
     tai_khoan: str = ""  # tài khoản đang đăng nhập; chuyển cho người khác thì không làm wizard
+    nguoi_chon: str = ""  # người xử lý chọn trên màn hình; chỉ dùng khi Cán bộ XL trong Excel khớp nhiều người
 
 
 MOC_SAU_LUU = (TrangThai.DA_LUU, TrangThai.DA_CHON_GCN, TrangThai.DA_CHUYEN_XU_LY, TrangThai.DANG_HOAN_TAT)

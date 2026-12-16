@@ -310,13 +310,14 @@ class TiepNhanPage(BasePage):
                 continue
         raise RuntimeError("Không chọn được dòng người xử lý")
 
-    def chuyen_xu_ly(self, hs: HoSo) -> str:
+    def chuyen_xu_ly(self, hs: HoSo, nguoi_chon: str = "") -> str:
         if not hs.dau.can_bo:
             raise ValueError("Excel thiếu Cán bộ XL")
-        return self.chuyen_phan_cong(hs.dau.can_bo)
+        return self.chuyen_phan_cong(hs.dau.can_bo, nguoi_chon)
 
-    def chuyen_phan_cong(self, ten: str) -> str:
-        """Quy trình xử lý → (tick Đã xử lý) → Chuyển phân công → chọn người ở bước Thụ lý → Thực thi. Trả tài khoản đã nhận."""
+    def chuyen_phan_cong(self, ten: str, nguoi_chon: str = "") -> str:
+        """Quy trình xử lý → (tick Đã xử lý) → Chuyển phân công → chọn người ở bước Thụ lý → Thực thi. Trả tài khoản đã nhận.
+        nguoi_chon: tài khoản chọn trên màn hình, chỉ dùng khi ten khớp nhiều người và người đó nằm trong số khớp."""
         if not ten:
             raise ValueError("Chưa có người nhận bước Thụ lý")
         self._ve_ho_so()
@@ -345,6 +346,10 @@ class TiepNhanPage(BasePage):
                 self._el("tai_lai_can_bo", m).first.click()
             self._cho()
             khop = self._dong_can_bo(m, ten)
+        if len(khop) > 1 and nguoi_chon:
+            dung = [x for x in khop if self._el("o_bang", x).all_inner_texts()[1].strip() == nguoi_chon]
+            if dung:
+                khop, ten = dung, nguoi_chon
         if khop and ten.isascii() and " " not in ten:  # là tài khoản; ô lọc của MPLIS không tìm được họ tên có dấu
             self._el("o_loc_can_bo", m).press_sequentially(ten)
             expect(self._el("dong_can_bo", m).filter(visible=True)).to_have_count(1)

@@ -25,6 +25,7 @@ class FakeMplis:
     loi_chuyen_quyen: set[str] = field(default_factory=set)          # key hồ sơ lỗi trong wizard
     so_phat_hanh_trung: set[str] = field(default_factory=set)        # key hồ sơ bị MPLIS báo trùng số phát hành
     hoi_so_moi: Callable[[str, str], str | None] | None = None
+    nguoi_chon: str = ""
     so_moi_nhan: list[str] = field(default_factory=list)
     loi_hoan_tat: set[str] = field(default_factory=set)              # key hồ sơ lỗi khi Hoàn tất
     loi_du_thao: set[str] = field(default_factory=set)               # key hồ sơ lỗi khi mở Dự thảo GCN
