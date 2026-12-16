@@ -2,7 +2,7 @@
 import pytest
 from loguru import logger
 
-from tiep_nhan.core.runner import Runner, RunOptions
+from tiep_nhan.core.runner import Runner, RunOptions, mo_lai_doi_so
 from tiep_nhan.core.state import StateStore, TrangThai
 from tiep_nhan.domain.gom_ho_so import gom
 from tiep_nhan.domain.rules import kiem_tra_file
@@ -465,6 +465,34 @@ def test_bo_qua_can_kiem_tra_da_co_ma_thi_chi_xu_ly_tren_mplis(ho_so, store):
     store.mark(ho_so[0].key, TrangThai.CAN_KIEM_TRA, "Wizard dở", "120311")
     note = next(e[2] for e in run(ho_so[:1], FakeMplis(), store) if e[1] == "Bỏ qua")
     assert "Wizard dở" in note and "120311" in note and "Chạy lại" not in note
+
+
+def test_doi_so_phat_hanh_trong_excel_thi_chay_lai_bang_so_moi(ho_so, store):
+    cu, moi = _voi_so(ho_so[0], "AA 1"), _voi_so(ho_so[0], "AB 9")
+    port = FakeMplis(so_da_cap_san={"AA 1"})
+    run([cu], port, store)
+    assert mo_lai_doi_so([cu], store) == []  # Excel vẫn ghi số cũ: giữ Cần kiểm tra
+    assert store.get(cu.key).trang_thai is TrangThai.CAN_KIEM_TRA
+    assert mo_lai_doi_so([moi], store) == [moi.key]
+    run([moi], port, store)
+    assert store.get(moi.key).trang_thai is TrangThai.THANH_CONG and port.so_dung[moi.key] == "AB 9" and port.so_lan_luu == 1
+
+
+@pytest.mark.parametrize(("tt", "ghi_chu", "ma"), [
+    (TrangThai.CAN_KIEM_TRA, 'Cần kiểm tra lại số phát hành "AA 1"', "120311"),  # đã có hồ sơ trên MPLIS
+    (TrangThai.CAN_KIEM_TRA, "Wizard dở", ""),
+    (TrangThai.DA_CHON_GCN, "Đã chọn GCN, chưa chuyển xử lý", "120311"),
+    (TrangThai.DANG_TAO, "Đã bấm Lưu, chưa xác nhận", "")])
+def test_doi_so_khong_mo_lai_ho_so_co_the_da_tao(ho_so, store, tt, ghi_chu, ma):
+    hs = _voi_so(ho_so[0], "AB 9")
+    store.mark(hs.key, tt, ghi_chu, ma)
+    assert mo_lai_doi_so([hs], store) == [] and store.get(hs.key).trang_thai is tt
+
+
+def test_xoa_trong_so_phat_hanh_thi_khong_mo_lai(ho_so, store):
+    hs = _voi_so(ho_so[0], None)
+    store.mark(hs.key, TrangThai.CAN_KIEM_TRA, 'Cần kiểm tra lại số phát hành "AA 1"')
+    assert mo_lai_doi_so([hs], store) == []
 
 
 class _FakeQuet(FakeMplis):
