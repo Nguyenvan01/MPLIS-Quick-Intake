@@ -10,9 +10,9 @@ from loguru import logger
 from ..domain.chuan_hoa import chuan_ma_phat_hanh
 from ..domain.models import HoSo
 from ..infra.logging import che_so_trong_chu
-from ..mplis.port import MplisPort, SoPhatHanhTrung, so_sanh
+from ..mplis.port import BuocHoSo, KhongDungApi, MplisPort, SoPhatHanhTrung, so_sanh
 from .loi import ly_do_loi
-from .state import StateStore, TrangThai
+from .state import BanGhi, StateStore, TrangThai
 
 # on_event(key, trang_thai, ghi_chu, ma_ho_so)
 EventFn = Callable[[str, str, str, str], None]
@@ -28,6 +28,19 @@ class RunOptions:
 
 
 MOC_SAU_LUU = (TrangThai.DA_LUU, TrangThai.DA_CHON_GCN, TrangThai.DA_CHUYEN_XU_LY, TrangThai.DANG_HOAN_TAT)
+
+CO_SAN_CHUA_RO = "Đã có trên MPLIS, không tạo mới"  # bản cũ ghi vậy cho mọi hồ sơ có sẵn, không xem nó đang ở bước nào
+MOC_THEO_BUOC = {BuocHoSo.CHUA_GAN_GCN: TrangThai.DA_LUU, BuocHoSo.DA_GAN_GCN: TrangThai.DA_CHON_GCN}
+
+
+def con_lam_tiep(bg: BanGhi, tai_khoan: str) -> bool:
+    """Hồ sơ từng ghi là xong nhưng có thể còn bước: "Đã có sẵn" chưa xem bước, hoặc đã chuyển cho chính tài khoản nay đang dùng."""
+    if not bg.ma_ho_so:
+        return False
+    if bg.trang_thai is TrangThai.DA_CO_SAN:
+        return bg.ghi_chu == CO_SAN_CHUA_RO
+    tk = tai_khoan.strip()
+    return bg.trang_thai is TrangThai.DA_CHUYEN_NGUOI_KHAC and bool(tk) and bg.ghi_chu.casefold() == f"Đã chuyển cho {tk}".casefold()
 
 
 def _doi_so_phat_hanh(hs: HoSo, so: str) -> HoSo:
@@ -55,8 +68,9 @@ def mo_lai_doi_so(ho_so: list[HoSo], store: StateStore) -> list[str]:
 
 class _DoGio:
     """Bọc port để cộng dồn thời gian các bước gọi lên MPLIS (task 3.5)."""
-    BUOC = ("tim_trung", "mo_form", "dien", "luu", "chon_gcn", "chuyen_xu_ly", "dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao", "doc")
-    NHAN = {"tim_trung": "Đang tra trùng trên MPLIS…", "dien": "Đang kiểm tra trước khi lưu…", "luu": "Đang lưu hồ sơ…",
+    BUOC = ("tim_trung", "buoc_hien_tai", "mo_form", "dien", "luu", "chon_gcn", "chuyen_xu_ly", "dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao", "doc")
+    NHAN = {"tim_trung": "Đang tra trùng trên MPLIS…", "buoc_hien_tai": "Đang xem hồ sơ ở bước nào…",
+            "dien": "Đang kiểm tra trước khi lưu…", "luu": "Đang lưu hồ sơ…",
             "chon_gcn": "Đang gắn GCN…", "chuyen_xu_ly": "Đang chuyển Thụ lý…", "dien_chuyen_quyen": "Đang điền wizard chuyển quyền…",
             "hoan_tat": "Đang hoàn tất…", "mo_du_thao": "Đang mở Dự thảo GCN…", "luu_du_thao": "Đang tạo QR và lưu dự thảo…",
             "doc": "Đang tra cứu lại để đối chiếu…"}
@@ -163,7 +177,8 @@ class Runner:
     def mot_ho_so(self, hs: HoSo) -> None:
         self._dang = hs.key
         bg = self.store.get(hs.key)
-        if bg.trang_thai.ket_thuc:
+        lam_tiep = con_lam_tiep(bg, self.opts.tai_khoan)
+        if bg.trang_thai.ket_thuc and not lam_tiep:
             self.emit(hs.key, "Bỏ qua", "Đã xong ở lần chạy trước", bg.ma_ho_so)
             return
         if bg.trang_thai is TrangThai.CAN_KIEM_TRA:
@@ -182,7 +197,7 @@ class Runner:
             return
         thieu = [ten for ten, v in (("Số phát hành", hs.dau.thua.ma_phat_hanh), ("Diện tích xây dựng", hs.dau.nha.dt_xay_dung),
                                     ("Diện tích sàn", hs.dau.nha.dt_san)) if not v]
-        if thieu and not self.opts.dry_run and bg.trang_thai in (TrangThai.CHO, TrangThai.LOI):
+        if thieu and not self.opts.dry_run and (lam_tiep or bg.trang_thai in (TrangThai.CHO, TrangThai.LOI)):
             note = f"Thiếu {', '.join(thieu)}: wizard bắt buộc có nên không tạo hồ sơ"
             self.store.mark(hs.key, TrangThai.LOI, note)
             self.emit(hs.key, "Lỗi", note, "")
@@ -192,9 +207,16 @@ class Runner:
         self.port.trace_start(hs.key)
         try:
             if dang_do:  # đã có mã hồ sơ: đi tiếp từ mốc còn dở, tuyệt đối không tạo mới
-                if bg.duong_dan:
-                    self.port.mo_ho_so(bg.duong_dan)
-                self._sau_luu(hs, bg.ma_ho_so, "Hoàn tất phần còn dở")
+                self.port.mo_ho_so(bg.duong_dan)  # kể cả trống: xoá địa chỉ hồ sơ chạy trước, không thì wizard ghi nhầm vào hồ sơ đó
+                if bg.trang_thai is TrangThai.DANG_HOAN_TAT:
+                    self._sau_luu(hs, bg.ma_ho_so, "")
+                else:
+                    self._lam_tiep(hs, bg.ma_ho_so, chua_vao_wizard=True)
+                self.port.trace_stop(hs.key, keep=False)
+                return
+
+            if lam_tiep:
+                self._lam_tiep(hs, bg.ma_ho_so, chua_vao_wizard=bg.trang_thai is TrangThai.DA_CHUYEN_NGUOI_KHAC)
                 self.port.trace_stop(hs.key, keep=False)
                 return
 
@@ -206,9 +228,7 @@ class Runner:
                         self.store.mark(hs.key, TrangThai.DA_LUU, "Tìm lại được sau lần chạy bị ngắt", ma)
                         self._sau_luu(hs, ma, "Xác nhận sau lần chạy bị ngắt")
                     else:
-                        if not self.opts.dry_run:  # chạy thử không ghi trạng thái
-                            self.store.mark(hs.key, TrangThai.DA_CO_SAN, "Đã có trên MPLIS, không tạo mới", ma)
-                        self.emit(hs.key, "Đã có sẵn", "Tìm thấy hồ sơ trùng", ma)
+                        self._lam_tiep(hs, ma)
                     self.port.trace_stop(hs.key, keep=False)
                     return
 
@@ -249,6 +269,35 @@ class Runner:
             except Exception:  # noqa: BLE001
                 pass
 
+    def _lam_tiep(self, hs: HoSo, ma: str, chua_vao_wizard: bool = False) -> None:
+        """Hồ sơ đã có trên MPLIS: xem nó đang ở bước nào rồi làm tiếp từ đó, không tạo mới. Chạy thử chỉ báo, không ghi gì."""
+        try:
+            buoc = self.port.buoc_hien_tai(hs, ma)
+        except KhongDungApi:
+            buoc = None
+            if self.store.get(hs.key).trang_thai in MOC_SAU_LUU:  # không hỏi được MPLIS: theo mốc đã lưu
+                self._sau_luu(hs, ma, "Hoàn tất phần còn dở")
+                return
+        moc = MOC_THEO_BUOC.get(buoc)
+        if buoc is BuocHoSo.THU_LY and chua_vao_wizard and self.opts.tai_khoan:
+            moc = TrangThai.DA_CHUYEN_XU_LY
+        if moc and self.opts.dry_run:
+            self.emit(hs.key, "Chạy thử", f"Hồ sơ {ma} {buoc}. Chạy thật sẽ làm tiếp, không tạo mới", ma)
+        elif moc:
+            self.store.mark(hs.key, moc, f"Làm tiếp hồ sơ {buoc}", ma, duong_dan=self.port.dia_chi_ho_so())
+            self._sau_luu(hs, ma, f"Làm tiếp hồ sơ đã có ({buoc})")
+        elif buoc is BuocHoSo.THU_LY:
+            # ponytail: không biết wizard đã nhập dở chưa (có thể do máy khác) nên chưa tự làm; bỏ chặn khi đã xem MPLIS hiện gì ở wizard dở
+            note = f"Hồ sơ {buoc}, tool không rõ đã nhập dở chưa: làm tiếp chuyển quyền trên MPLIS"
+            if not self.opts.dry_run:
+                self.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, note, ma)
+            self.emit(hs.key, "Cần kiểm tra", note, ma)
+        else:
+            note = f"Đã có trên MPLIS, {buoc}" if buoc else CO_SAN_CHUA_RO
+            if not self.opts.dry_run:
+                self.store.mark(hs.key, TrangThai.DA_CO_SAN, note, ma)
+            self.emit(hs.key, "Đã có sẵn", note, ma)
+
     def _sau_luu(self, hs: HoSo, ma: str, note_ok: str) -> None:
         if self.store.get(hs.key).trang_thai is TrangThai.DA_LUU:
             self.port.chon_gcn(hs, ma)
@@ -278,6 +327,9 @@ class Runner:
             self.emit(hs.key, "Cần kiểm tra", note, ma)
             return
         except Exception as e:
+            if not self.port.wizard_da_ghi():  # Bước 1 chưa gửi đi: trên MPLIS wizard vẫn trống, chạy lại làm từ đầu wizard được
+                self.store.mark(hs.key, TrangThai.DA_CHUYEN_XU_LY, "Wizard lỗi khi chưa ghi gì, chạy lại sẽ làm tiếp", ma)
+                raise
             # wizard ghi dần lên máy chủ nên chạy lại có thể ghi lặp: để người kiểm tra
             self.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, che_so_trong_chu(f"Wizard dở: {str(e).splitlines()[0][:150]}"), ma)
             raise

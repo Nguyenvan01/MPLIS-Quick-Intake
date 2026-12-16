@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..domain.models import HoSo, Nguoi
+from .port import BuocHoSo
 
 API_NGAN_CHAN_THUA = "/dc/DangKyAjax/KiemTraNganChanThua"
 API_LUU = "/dc/DangKyAjax/TiepNhanHoSo"
@@ -22,6 +23,7 @@ API_THEM_GCN = "/dc/DangKyAjax/AddGiayChungNhanVaoThanhPhanHoSo"
 API_DA_XU_LY = "/dc/DangKyAjax/UpdateTacVuDaXuLy"
 API_CHUYEN = "/dc/WorkflowAjax/executeCommand"
 API_TIM_GCN = "/dc/DangKyAjax/AdvancedSearchGiayChungNhan"  # chỉ đọc; trả GCN theo thửa kèm daCongNhanPhapLy
+API_THANH_PHAN = "/dc/BienDongAjax/GetTraCuuBienDongChuyenQuyenTronGiay"  # chỉ đọc; wizard gọi khi mở, trả GCN đã gắn vào hồ sơ
 DUONG_DAN_HO_SO = "/dc/TiepNhanHoSo/CapNhatHoSo?id="
 
 _GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -169,6 +171,27 @@ def chon_tai_khoan(ds: dict[str, str], ten: str, nguoi_chon: str = "") -> str:
     if len(khop) != 1:
         raise RuntimeError(f"Cán bộ xử lý '{ten}' khớp {len(khop)} tài khoản nhận bước Thụ lý")
     return khop[0]
+
+
+def buoc_cua_ho_so(r: dict) -> BuocHoSo:
+    """Bước của một dòng kết quả tra cứu hồ sơ. Giá trị StateName, TacVuDaXuLy, daTra đối chiếu trace 11/2026 và MPLIS 16/12/2026."""
+    tac_vu = set(str(r.get("TacVuDaXuLy") or "").split("|"))
+    if r.get("daTra") is True:
+        return BuocHoSo.KHAC
+    if "ChuyenQuyenTronGiay" in tac_vu:
+        return BuocHoSo.DA_CHUYEN_QUYEN
+    if r.get("StateName") == "ThuLyHoSo":
+        return BuocHoSo.THU_LY
+    if r.get("StateName") == "TiepNhan":
+        return BuocHoSo.DA_GAN_GCN if "XuLyHoSo" in tac_vu else BuocHoSo.CHUA_GAN_GCN
+    return BuocHoSo.KHAC
+
+
+def so_gcn_da_gan(kq: dict) -> int:
+    """Số GCN đã gắn vào hồ sơ. MPLIS không trả lời rõ thì báo lỗi: đoán là chưa gắn sẽ gắn hai lần."""
+    if kq.get("success") is not True or not isinstance(kq.get("value"), dict):
+        raise RuntimeError(f"Không đọc được GCN đã gắn vào hồ sơ: {kq.get('Error') or kq.get('message') or kq.get('status') or ''}")
+    return len(_ds(((kq["value"].get("thanhPhanHoSo") or {}).get("ThanhPhanHoSoTruocBienDong") or {}).get("ListGiayChungNhan")))
 
 
 def than_chuyen(quy_trinh: str, id_ho_so: str, process_id: str, tai_khoan: str) -> dict:

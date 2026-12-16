@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from ..domain.kiem_mplis import TrenMplis
 from ..domain.models import HoSo
-from .port import SoPhatHanhTrung, gia_tri_so_khop
+from .port import BuocHoSo, SoPhatHanhTrung, gia_tri_so_khop
 
 
 class GiaLapNgat(RuntimeError):
@@ -27,6 +27,9 @@ class FakeMplis:
     hoi_so_moi: Callable[[str, str], str | None] | None = None
     nguoi_chon: str = ""
     so_moi_nhan: list[str] = field(default_factory=list)
+    loi_dau_wizard: set[str] = field(default_factory=set)            # key hồ sơ lỗi một lần ở wizard trước khi gửi Bước 1
+    buoc: BuocHoSo | None = None                                     # bước MPLIS báo cho hồ sơ đã có; None = theo các lệnh ghi đã nhận
+    loi_buoc: Exception | None = None                                # lỗi khi đọc bước
     loi_hoan_tat: set[str] = field(default_factory=set)              # key hồ sơ lỗi khi Hoàn tất
     loi_du_thao: set[str] = field(default_factory=set)               # key hồ sơ lỗi khi mở Dự thảo GCN
     loi_luu_du_thao: set[str] = field(default_factory=set)           # key hồ sơ lỗi khi tạo QR / Lưu dự thảo
@@ -41,6 +44,8 @@ class FakeMplis:
     loi_kiem_thua: bool = False                                      # giả lập không gọi được lệnh tìm thửa
     _form: HoSo | None = None
     _dem: int = 0
+    _da_ghi: bool = False
+    _da_lam: dict[str, set[str]] = field(default_factory=dict)       # key hồ sơ -> lệnh ghi MPLIS đã làm xong
 
     def cho_dang_nhap(self) -> None: ...
 
@@ -56,6 +61,18 @@ class FakeMplis:
             if all(data.get(k) == can.get(k) for k in ("so_to", "so_thua")) and data.get("_key") == hs.key:
                 return ma
         return None
+
+    def buoc_hien_tai(self, hs: HoSo, ma_ho_so: str) -> BuocHoSo:
+        if self.loi_buoc:
+            raise self.loi_buoc
+        if self.buoc:
+            return self.buoc
+        da = self._da_lam.get(hs.key, set())
+        return (BuocHoSo.DA_CHUYEN_QUYEN if "hoan_tat" in da else BuocHoSo.THU_LY if "chuyen_xu_ly" in da
+                else BuocHoSo.DA_GAN_GCN if "chon_gcn" in da else BuocHoSo.CHUA_GAN_GCN)
+
+    def wizard_da_ghi(self) -> bool:
+        return self._da_ghi
 
     def mo_form(self) -> None:
         self._form = None
@@ -90,12 +107,14 @@ class FakeMplis:
         if hs.key in self.loi_chon_gcn:
             self.loi_chon_gcn.discard(hs.key)
             raise RuntimeError("lỗi giả lập khi chọn GCN")
+        self._da_lam.setdefault(hs.key, set()).add("chon_gcn")
 
     def chuyen_xu_ly(self, hs: HoSo, ma_ho_so: str) -> str:
         self.goi.append("chuyen_xu_ly")
         if hs.key in self.loi_chuyen:
             self.loi_chuyen.discard(hs.key)
             raise RuntimeError("lỗi giả lập khi chuyển xử lý")
+        self._da_lam.setdefault(hs.key, set()).add("chuyen_xu_ly")
         return self.tai_khoan_chuyen
 
     def kiem_thua(self, hs: HoSo) -> str | None:
@@ -114,6 +133,11 @@ class FakeMplis:
 
     def dien_chuyen_quyen(self, hs: HoSo, ma_ho_so: str) -> None:
         self.goi.append("dien_chuyen_quyen")
+        self._da_ghi = False
+        if hs.key in self.loi_dau_wizard:
+            self.loi_dau_wizard.discard(hs.key)
+            raise RuntimeError("lỗi giả lập ở Bước 1 wizard")
+        self._da_ghi = True
         self.so_dung[hs.key] = hs.dau.thua.ma_phat_hanh
         if hs.key in self.so_phat_hanh_trung:
             moi = self.hoi_so_moi("tờ/thửa", "AA 1") if self.hoi_so_moi else None
@@ -128,6 +152,7 @@ class FakeMplis:
         self.goi.append("hoan_tat")
         if hs.key in self.loi_hoan_tat:
             raise RuntimeError("lỗi giả lập khi Hoàn tất")
+        self._da_lam.setdefault(hs.key, set()).add("hoan_tat")
 
     def mo_du_thao(self, hs: HoSo, ma_ho_so: str) -> None:
         self.goi.append("mo_du_thao")

@@ -124,7 +124,7 @@ lk_xu_ly       = { by = "text", text = "Xử lý tác vụ" }
 nut_sua_ts     = { by = "css", value = "#btnSuaTaiSan" }
 nut_them_ts    = { by = "css", value = "#btnThemTaiSan" }
 modal_tai_san  = { by = "css", value = "[id^=mdlChiTietTaiSan]" }
-dong_mdsd      = { by = "css", value = ".string-wrapper:text-matches(\"^\\\\s*ODT\")" }
+dong_mdsd      = { by = "css", value = ".string-wrapper:text-matches(\"^\\\\s*(ODT|ONT)\")" }
 o_thoi_han     = { by = "css", value = "[name=thoiHanSuDung]" }
 nut_luu_thua   = { by = "css", value = "[id^=btnSaveThuaDat]" }
 
@@ -135,6 +135,7 @@ select2_tim    = { by = "css", value = ".select2-container--open .select2-search
 select2_lua_chon = { by = "css", value = ".select2-container--open .select2-results__option" }
 o_so_nha       = { by = "css", value = "[name=soNha]" }
 o_dt_xay_dung  = { by = "css", value = "[name=dienTichXayDung]" }
+o_dt_san       = { by = "css", value = "[name=dienTichSan]" }   # ô đầu ở Thông tin cơ bản; ô cùng tên thứ hai thuộc Hạng mục nhà (DOM trace 10/11/2026)
 o_dt_su_dung   = { by = "css", value = "[name=dienTichSuDung]" }
 mo_dia_chi     = { by = "text", text = "Địa chỉ chi tiết:", exact = false }
 o_dia_chi_chinh = { by = "css", value = "[name=laDiaChiChinh]" }

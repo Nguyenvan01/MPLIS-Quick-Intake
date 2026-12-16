@@ -218,6 +218,16 @@ def test_hop_thong_bao_trong_thi_bam_dong_y_roi_chay_tiep(mplis, gia, store, tmp
     assert "phieu_chuyen" in gia.ho_so[0]["ghi"]
 
 
+def test_nut_buoc_sau_xe_dich_luc_dang_bam_van_sang_buoc(mplis, gia, store, tmp_path):
+    """Nội dung bước hiện trễ đẩy nút Bước sau xuống đúng lúc nhấn chuột: cú bấm không được mất (gặp khi chạy e2e 16/12/2026)."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    mplis.page.add_init_script("""addEventListener('mousedown', e => {
+        const nut = e.target.closest('[data-lam=buocSau]');
+        if (nut) nut.parentElement.style.paddingTop = '80px'; }, true);""")
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+
+
 def test_dat_nong_nghiep_chay_tiep_tu_buoc_loi_khong_tao_ho_so_moi(mplis, gia, store, tmp_path):
     """Dòng Cần kiểm tra (đã Lưu, dừng ở bước sau): sửa xong chạy lại thì mở đúng hồ sơ, làm lại bước lỗi rồi đi tiếp."""
     cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])

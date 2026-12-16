@@ -40,11 +40,17 @@ stateDiagram-v2
 
 - Khóa hồ sơ: `Mã đầu vào|to<số tờ>|thua<số thửa>` (chế độ gộp: `Mã đầu vào|gop`).
 - Chạy lại bỏ qua `THANH_CONG`, `DA_CO_SAN`, `CAN_KIEM_TRA`.
+- Hồ sơ tra thấy trên MPLIS mà tool không có mốc: `buoc_hien_tai` đọc `StateName`, `TacVuDaXuLy` rồi làm tiếp, không tạo mới.
+  Tiếp nhận chưa gắn GCN → `DA_LUU`; đã gắn → `DA_CHON_GCN`; đã Hoàn tất chuyển quyền hoặc đã trả → `DA_CO_SAN`;
+  Thụ lý chưa Hoàn tất → `CAN_KIEM_TRA` vì không biết wizard đã nhập dở chưa.
+- `DA_CHUYEN_NGUOI_KHAC` mà người nhận chính là "Tài khoản của tôi" hiện tại (khai sau): vào wizard làm tiếp.
 - Nhà ở liền kề: hồ sơ `CAN_KIEM_TRA` vì trùng số phát hành, chưa có mã hồ sơ, mà cột Mã phát hành nay ghi số khác thì nạp file
   đưa về `CHO` (`runner.py::mo_lai_doi_so`) và buộc tra trùng trước khi tạo.
 - `DANG_TAO` khi chạy lại: **bắt buộc** `tim_trung` trước; thấy thì xác nhận, không thấy mới tạo lại.
-- `DA_LUU`, `DA_CHON_GCN` khi chạy lại: đi tiếp từ mốc còn dở bằng mã đã có, không tạo mới. Chạy thử bỏ qua các hồ sơ này.
-- Lỗi trong wizard hoặc lúc Hoàn tất chuyển `CAN_KIEM_TRA`, không tự chạy lại vì wizard ghi dần lên máy chủ.
+- `DA_LUU`, `DA_CHON_GCN`, `DA_CHUYEN_XU_LY` khi chạy lại: hỏi MPLIS hồ sơ đang ở bước nào (`buoc_hien_tai`) rồi đi tiếp bằng mã đã có,
+  không tạo mới và không ghi lặp khi lần trước MPLIS đã ghi mà mất phản hồi. Bật chạy trên giao diện thì theo mốc đã lưu. Chạy thử bỏ qua các hồ sơ này.
+- Lỗi trong wizard trước khi gửi Bước 1: về `DA_CHUYEN_XU_LY`, chạy lại được vì MPLIS chưa ghi gì.
+- Lỗi trong wizard sau đó hoặc lúc Hoàn tất chuyển `CAN_KIEM_TRA`, không tự chạy lại vì wizard ghi dần lên máy chủ.
 - Chạy thử không ghi trạng thái.
 
 ## Bộ công nghệ

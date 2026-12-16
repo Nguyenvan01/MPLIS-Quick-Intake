@@ -5,7 +5,8 @@ from tiep_nhan.domain.gom_ho_so import gom
 from tiep_nhan.domain.rules import kiem_tra_file
 from tiep_nhan.infra.excel_in import read_phieu
 from tiep_nhan.mplis.pages.tra_cuu import tham_so_tim_ca_nhan, tham_so_tim_gcn
-from tiep_nhan.mplis.api_ghi import (chon_ban_ghi_ca_nhan, chon_gcn_hien_hanh, kiem_phap_ly, kiem_so_khac_gcn_cu, chon_tai_khoan, doc_ket_qua_luu, doc_ngay_hen_tra, kiem_ngan_chan,
+from tiep_nhan.mplis.port import BuocHoSo
+from tiep_nhan.mplis.api_ghi import (buoc_cua_ho_so, so_gcn_da_gan, chon_ban_ghi_ca_nhan, chon_gcn_hien_hanh, kiem_phap_ly, kiem_so_khac_gcn_cu, chon_tai_khoan, doc_ket_qua_luu, doc_ngay_hen_tra, kiem_ngan_chan,
                                      than_chuyen, than_luu, than_ngan_chan_thua, ten_quy_trinh)
 
 GUID = "d3022e23-3933-4d30-8182-bea1097ed8c9"
@@ -175,3 +176,20 @@ def test_so_phat_hanh_trung_gcn_cu_thi_dung():
     kiem_so_khac_gcn_cu({"soPhatHanh": "AA 00000001"}, "AA 12345678")
     with pytest.raises(RuntimeError, match="GCN cũ"):
         kiem_so_khac_gcn_cu({"soPhatHanh": "AA 00000001"}, "aa00000001")
+
+
+@pytest.mark.parametrize(("state", "tac_vu", "tra", "buoc"), [
+    ("TiepNhan", None, False, BuocHoSo.CHUA_GAN_GCN), ("TiepNhan", "XuLyHoSo", False, BuocHoSo.DA_GAN_GCN),
+    ("ThuLyHoSo", "XuLyHoSo", False, BuocHoSo.THU_LY), ("ThuLyHoSo", "XuLyHoSo|ChuyenQuyenTronGiay", False, BuocHoSo.DA_CHUYEN_QUYEN),
+    ("ThuLyHoSo", "KetISO|TraHoSo", True, BuocHoSo.KHAC), ("TraKetQua", "CapNhatThanhPhanHoSo|KetISO|TraHoSo", True, BuocHoSo.KHAC),
+    ("BuocLa", "XuLyHoSo", False, BuocHoSo.KHAC)])
+def test_buoc_cua_ho_so(state, tac_vu, tra, buoc):
+    assert buoc_cua_ho_so({"StateName": state, "TacVuDaXuLy": tac_vu, "daTra": tra}) is buoc
+
+
+def test_so_gcn_da_gan():
+    def kq(ds):
+        return {"success": True, "value": {"thanhPhanHoSo": {"ThanhPhanHoSoTruocBienDong": {"ListGiayChungNhan": ds}}}}
+    assert so_gcn_da_gan(kq([{}])) == 1 and so_gcn_da_gan(kq([])) == 0 and so_gcn_da_gan({"success": True, "value": {}}) == 0
+    with pytest.raises(RuntimeError, match="Không có quyền"):
+        so_gcn_da_gan({"success": False, "Error": "Không có quyền truy cập hồ sơ"})
