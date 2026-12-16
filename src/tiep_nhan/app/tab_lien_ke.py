@@ -13,7 +13,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
 from ..core.batch import LoLuong, nap_lo_luong, xuat_ket_qua
-from ..core.runner import MOC_SAU_LUU, RunOptions, mo_lai_doi_so
+from ..core.runner import MOC_SAU_LUU, RunOptions, con_lam_tiep, mo_lai_doi_so
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.luong import DongLuong, so_chu
@@ -98,7 +98,8 @@ class TabLienKe(TabLuong):
         return next((h for h in self.p.lo.ho_so if h.key == k), None)
 
     def _tiep_duoc(self, k: str) -> bool:
-        return self.p.store.get(k).trang_thai in (TrangThai.DANG_TAO, *MOC_SAU_LUU)
+        bg = self.p.store.get(k)
+        return bg.trang_thai in (TrangThai.DANG_TAO, *MOC_SAU_LUU) or con_lam_tiep(bg, self.p.settings.username)
 
     def _dong_thue(self, k: str) -> DongLuong | None:
         hs = self._ho_so(k)

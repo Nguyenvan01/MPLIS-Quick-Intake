@@ -15,7 +15,7 @@ from ..domain.models import HoSo
 from ..infra.config import SHOT_DIR, TRACE_DIR, Settings, doc_luong
 from . import api_ghi as G
 from .locators import Locators
-from .port import HetPhien, KhongDungApi
+from .port import BuocHoSo, HetPhien, KhongDungApi
 from .trinh_duyet import TrinhDuyet
 from .pages.chung_cu import ChungCuPage
 from .pages.chuyen_quyen import ChuyenQuyenPage
@@ -247,6 +247,18 @@ class PlaywrightMplis:
             return self.tra_cuu.tim(hs)
         return chon_trung(ds, hs)
 
+    def buoc_hien_tai(self, hs: HoSo, ma_ho_so: str) -> BuocHoSo:
+        self._can_api()
+        ds = self._tra_ho_so(hs, so_bien_nhan=ma_ho_so)
+        if len(ds) != 1:
+            raise RuntimeError(f"Tra cứu thấy {len(ds)} hồ sơ {ma_ho_so}")
+        self.form.url_ho_so = urljoin(self.settings.mplis_url, G.DUONG_DAN_HO_SO + str(ds[0]["Id"]))
+        buoc = G.buoc_cua_ho_so(ds[0])
+        if buoc is BuocHoSo.CHUA_GAN_GCN and G.so_gcn_da_gan(self._doc_cho(
+                lambda: self._goi_json(G.API_THANH_PHAN, {"hoSoTiepNhanId": ds[0]["Id"]}))):
+            return BuocHoSo.DA_GAN_GCN  # đã gắn GCN mà chưa kịp đánh dấu xử lý
+        return buoc
+
     def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]:
         """Chỉ đọc: hồ sơ trên thửa chưa trả kết quả. Bật chạy trên giao diện thì tra qua màn Tra cứu như tim_trung."""
         if self.settings.chay_giao_dien:
@@ -386,6 +398,9 @@ class PlaywrightMplis:
         self.wizard.url_ho_so = self.form.url_ho_so
         self.wizard.hoi_so_moi = self.hoi_so_moi
         self.wizard.dien(hs)
+
+    def wizard_da_ghi(self) -> bool:
+        return self.wizard.da_ghi
 
     def hoan_tat(self, hs: HoSo, ma_ho_so: str) -> None:
         self.wizard.hoan_tat()

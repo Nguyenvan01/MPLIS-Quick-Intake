@@ -7,6 +7,7 @@ Có 2 bản cài:
 from __future__ import annotations
 
 from collections.abc import Callable
+from enum import StrEnum
 from typing import Protocol
 
 from ..domain.chuan_hoa import to_decimal
@@ -27,12 +28,22 @@ class KhongDungApi(RuntimeError):
     """Người dùng bật "Chạy hoàn toàn trên giao diện": các bước chỉ làm được bằng API (quét trước, danh sách người xử lý) bỏ qua."""
 
 
+class BuocHoSo(StrEnum):
+    """Hồ sơ đang ở đâu trên MPLIS (giá trị là chữ hiện cho người dùng)."""
+    CHUA_GAN_GCN = "ở Tiếp nhận, chưa gắn GCN"
+    DA_GAN_GCN = "ở Tiếp nhận, đã gắn GCN"
+    THU_LY = "ở Thụ lý, chưa Hoàn tất chuyển quyền"
+    DA_CHUYEN_QUYEN = "đã Hoàn tất chuyển quyền"
+    KHAC = "đã trả hoặc ở bước khác"
+
+
 class MplisPort(Protocol):
     hoi_so_moi: Callable[[str, str], str | None] | None  # (mô tả thửa, số bị trùng) -> số mới, None nếu không nhập
     nguoi_chon: str  # người xử lý chọn trên màn hình, dùng khi Cán bộ XL trong Excel khớp nhiều người
 
     def cho_dang_nhap(self) -> None: ...                       # người dùng tự đăng nhập (captcha, Authenticator)
     def tim_trung(self, hs: HoSo) -> str | None: ...          # mã hồ sơ nếu MPLIS đã có (BR-04)
+    def buoc_hien_tai(self, hs: HoSo, ma_ho_so: str) -> BuocHoSo: ...  # đọc bước của hồ sơ và đặt nó làm hồ sơ đang làm (chỉ đọc)
     def so_da_cap(self, ds: list[str]) -> set[str]: ...        # các số phát hành MPLIS báo đã cấp (chỉ đọc)
     def ds_nguoi_xu_ly(self) -> dict[str, str]: ...            # tài khoản -> họ tên người nhận bước Thụ lý (chỉ đọc)
     def kiem_thua(self, hs: HoSo) -> str | None: ...           # thửa không có hoặc lệch diện tích trên MPLIS; None là khớp (chỉ đọc)
@@ -46,6 +57,7 @@ class MplisPort(Protocol):
     def chon_gcn(self, hs: HoSo, ma_ho_so: str) -> None: ...   # chọn GCN cũ trong popup sau khi lưu
     def chuyen_xu_ly(self, hs: HoSo, ma_ho_so: str) -> str: ...  # trả tài khoản đã nhận; đánh dấu đã xử lý, chuyển Cán bộ XL
     def dien_chuyen_quyen(self, hs: HoSo, ma_ho_so: str) -> None: ...  # wizard đến Bước 4, chưa Hoàn tất
+    def wizard_da_ghi(self) -> bool: ...                       # wizard vừa chạy đã gửi Bước 1 lên máy chủ chưa
     def hoan_tat(self, hs: HoSo, ma_ho_so: str) -> None: ...
     def mo_du_thao(self, hs: HoSo, ma_ho_so: str) -> None: ...  # mở màn "Dự thảo giấy chứng nhận"
     def luu_du_thao(self, hs: HoSo, ma_ho_so: str) -> None: ...  # trên màn dự thảo đang mở: Tạo QR mới rồi Lưu dự thảo

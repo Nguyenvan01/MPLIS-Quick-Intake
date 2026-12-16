@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8"><title>Wizard chuyển quyền trọn giấy — MPLIS giả</title>
+<link rel="stylesheet" href="/dc/__gia__/mplis_gia.css">
+<!-- Chỉ dựng phần tử mà [chuyen_quyen] trong locators.toml trỏ tới. Dữ liệu nhập gom vào D, gửi lên khi bấm Bước sau như MPLIS. -->
+<a href="#" id="btnXuLyHoSo" onclick="mo('modalQuyTrinhXuLy')">Xử lý hồ sơ</a>
+<div class="modal" id="modalQuyTrinhXuLy"><table><tbody>
+  <tr><td>Chuyển quyền trọn giấy</td><td><a href="#" onclick="dong('modalQuyTrinhXuLy');mo('mdlRemoteForm')">Xử lý tác vụ</a></td></tr>
+  <tr><td>Chuyển quyền trọn giấy có thế chấp</td><td><a href="#">Xử lý tác vụ</a></td></tr>
+</tbody></table></div>
+
+<div class="modal" id="mdlRemoteForm">
+  <ul class="wizard-steps"><li class="active"><a href="#">Bước 1</a></li><li><a href="#">Bước 2</a></li><li><a href="#">Bước 3</a></li><li><a href="#">Bước 4</a></li></ul>
+  <div id="b1"><span class="btn-group"><button id="btnThemChuSuDung" onclick="menu(this)">Thêm</button>
+    <ul class="dropdown-menu"><li><a href="#" onclick="themNguoi()">Cá nhân</a></li><li><a href="#" onclick="mo('mdlChiTietChuSuDung-1')">Vợ chồng</a></li></ul></span></div>
+  <div id="b3" hidden>
+    <ul class="nav-tabs"><li><a href="#">Thông tin đăng ký</a></li><li class="tour_kekhaidangky_step16"><a href="#" onclick="gcn.hidden=false">Giấy chứng nhận</a></li></ul>
+    <a class="jstree-anchor" href="#">Thửa đất</a>
+    <button id="btnSuaTaiSan" onclick="mo('mdlChiTietTaiSan-thua')">Sửa</button>
+    <span class="btn-group"><button id="btnThemTaiSan" onclick="menu(this)">Thêm</button>
+      <ul class="dropdown-menu"><li><a href="#">Thửa đất</a></li><li><a href="#" onclick="mo('mdlChiTietTaiSan-nha')">Nhà riêng lẻ</a></li><li><a href="#">Nhà chung cư</a></li></ul></span>
+    <label><input type="checkbox" name="coQuyenSuDung">Quyền sử dụng</label><label><input type="checkbox" name="coQuyenSoHuu">Quyền sở hữu</label>
+    <button id="btnLuuDangKyThongTinDangKy" onclick="goi('DangKyAjax/ValidateThongTinDangKyJson',{})">Lưu</button>
+    <div id="gcn" hidden><button id="btnThemGiayChungNhan" onclick="mo('mdlGiayChungNhanChiTiet-1')">Thêm</button></div>
+  </div>
+  <button onclick="buocSau()" id="sau">Bước sau</button><button onclick="goi('DangKyAjax/UpdateTacVuDaXuLy',{actionCode:'ChuyenQuyenTronGiay',daXuLy:true})">Hoàn tất</button>
+</div>
+
+<div class="modal" id="mdlChiTietChuSuDung-1">
+  <div>Chồng <a href="#" onclick="themNguoi()"><i class="fa fa-plus"></i></a></div><div>Vợ <a href="#" onclick="themNguoi()"><i class="fa fa-plus"></i></a></div>
+  <button id="btnSaveVoChong-1" onclick="dong('mdlChiTietChuSuDung-1')">Lưu</button></div>
+<div class="modal" id="vModuleCaNhanChiTietV2-1">
+  <input name="hoTen"><input name="namSinh"><label><input type="checkbox" name="gioiTinh">Nam</label>
+  <input name="soGiayTo"><input name="diaChiChiTiet"><a href="#" class="btn" onclick="luuNguoi()">Lưu</a></div>
+
+<div class="modal" id="mdlChiTietTaiSan-thua">
+  <div class="string-wrapper" onclick="mdsd.hidden=false">CLN (Đất trồng cây lâu năm) - Diện tích: 5 m²</div>
+  <div class="string-wrapper" id="mucDich" onclick="mdsd.hidden=false"></div>
+  <div id="mdsd" hidden><input name="thoiHanSuDung" value="Đến ngày 24/6/2072"></div>
+  <a href="#" onclick="dcThua.hidden=false">Địa chỉ chi tiết: xã A</a><div id="dcThua" hidden><input type="checkbox" name="laDiaChiChinh"><input name="diaChiChiTiet"></div>
+  <button id="btnSaveThuaDat-1" onclick="D.thua=doc('mdlChiTietTaiSan-thua');dong('mdlChiTietTaiSan-thua')">Lưu</button></div>
+
+<div class="modal" id="mdlChiTietTaiSan-nha">
+  <div><select name="loaiNhaRiengLeId" hidden></select><span class="select2"><span class="select2-selection" onclick="s2(this,'loaiNha')"></span></span></div>
+  <div><select name="loaiCapNhaId" hidden></select><span class="select2"><span class="select2-selection" onclick="s2(this,'capNha')"></span></span></div>
+  <div><select id="ddlKetCauNhaO-1" hidden></select><span class="select2"><span class="select2-selection" onclick="s2(this,'ketCau')"></span></span></div>
+  <input name="soNha"><input name="dienTichSan"><input name="dienTichXayDung"><input name="dienTichSuDung"><input name="soTang">
+  <a href="#" onclick="dcNha.hidden=false">Địa chỉ chi tiết: xã A</a><div id="dcNha" hidden><input type="checkbox" name="laDiaChiChinh"><input name="diaChiChiTiet"></div>
+  <fieldset>Hạng mục nhà<input name="dienTich"><input name="dienTichSan" id="sanHangMuc"></fieldset>
+  <button id="btnSaveNhaRiengLe-1" onclick="(D.nha??=[]).push({...doc('mdlChiTietTaiSan-nha'),dienTichSan:document.querySelector('[name=dienTichSan]').value,sanHangMuc:e('sanHangMuc').value,...S});dong('mdlChiTietTaiSan-nha')">Lưu</button></div>
+
+<div class="modal" id="mdlGiayChungNhanChiTiet-1">
+  <input name="soPhatHanh"><label><input type="radio" id="rdVPCap" onclick="soVao.value='VP'">VPĐK cấp</label><input name="soVaoSo" id="soVao"><input name="tenNguoiKy">
+  <a class="jstree-anchor" href="#"><i class="jstree-checkbox" onclick="this.parentElement.classList.add('jstree-checked')">☐</i> Đăng ký</a>
+  <button id="btnLuuChiTietGiayChungNhan" onclick="(D.gcn??=[]).push(doc('mdlGiayChungNhanChiTiet-1'));dong('mdlGiayChungNhanChiTiet-1')">Lưu</button></div>
+
+<script>
+const D = {}, S = {}, HS = new URLSearchParams(location.search).get('id'), e = id => document.getElementById(id);
+let Z = 1000, buoc = 1;
+const OP = {loaiNha: __LOAI_NHA__, capNha: __CAP_NHA__, ketCau: __KET_CAU__};
+e('mucDich').textContent = __MUC_DICH__ + ' - Diện tích: 75 m² - Thời hạn sử dụng: Đến ngày 24/6/2072';
+function mo(id) { e(id).style.display = 'block'; e(id).style.zIndex = ++Z; }
+function dong(id) { e(id).style.display = 'none'; }
+function menu(b) { b.nextElementSibling.classList.toggle('open'); }
+document.addEventListener('click', ev => { if (ev.target.closest('.dropdown-menu a')) ev.target.closest('.dropdown-menu').classList.remove('open'); });
+function doc(id) { return Object.fromEntries([...e(id).querySelectorAll('input[name]')].map(x => [x.name, x.type === 'checkbox' ? x.checked : x.value])); }
+async function goi(lenh, than) {
+  const r = await fetch('/dc/' + lenh, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({hoSoTiepNhanId: HS, ...than})});
+  return r.json();
+}
+function themNguoi() { for (const x of e('vModuleCaNhanChiTietV2-1').querySelectorAll('input')) { x.value = ''; x.checked = false; } mo('vModuleCaNhanChiTietV2-1'); }
+async function luuNguoi() {
+  const n = doc('vModuleCaNhanChiTietV2-1'); await goi('ChuSoHuuAjax/CheckCaNhanIsExist', n);
+  (D.chu ??= []).push(n); dong('vModuleCaNhanChiTietV2-1');
+}
+function s2(o, ten) {
+  const d = document.createElement('span'); d.className = 'select2-container select2-container--open'; d.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:#fff';
+  d.innerHTML = '<input class="select2-search__field">' + OP[ten].map(t => `<div class="select2-results__option">${t}</div>`).join('');
+  d.onclick = ev => { if (ev.target.matches('.select2-results__option')) { S[ten] = o.textContent = ev.target.textContent; d.remove(); } };
+  document.body.append(d);
+}
+async function buocSau() {
+  const kq = await goi('BienDongAjax/XuLyDuLieuChuyenQuyenTronGiayBuoc' + buoc, {du_lieu: D});
+  if (!kq.success) return;
+  document.querySelectorAll('.wizard-steps li').forEach((li, i) => li.classList.toggle('active', i === buoc)); buoc++;
+  e('b1').hidden = buoc !== 1; e('b3').hidden = buoc !== 3;
+}
+</script>

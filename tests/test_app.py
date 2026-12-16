@@ -1031,6 +1031,17 @@ def test_lien_ke_chay_lai_ho_so_dang_tao_giu_trang_thai_de_bat_buoc_tra_trung(cu
     assert p.store.get(k).trang_thai is TrangThai.DANG_TAO and [h.key for h in p.can_chay] == [k] and p.da_reset
 
 
+def test_lien_ke_ho_so_da_chuyen_cho_minh_hoac_co_san_chua_xem_buoc_thi_con_viec(cua_so, mau):
+    _nap(cua_so, mau)
+    p, t = cua_so.phien, _tab(cua_so)
+    k = p.lo.ho_so[0].key
+    p.settings.username = "a.tnmt"
+    for tt, ghi_chu, con in ((TrangThai.DA_CHUYEN_NGUOI_KHAC, "Đã chuyển cho a.tnmt", True), (TrangThai.DA_CHUYEN_NGUOI_KHAC, "Đã chuyển cho b.tnmt", False),
+                             (TrangThai.DA_CO_SAN, "Đã có trên MPLIS, không tạo mới", True), (TrangThai.DA_CO_SAN, "Đã có trên MPLIS, đã Hoàn tất chuyển quyền", False)):
+        p.store.mark(k, tt, ghi_chu, "HS-1")
+        assert t._tiep_duoc(k) is con, ghi_chu
+
+
 def test_lien_ke_chay_lai_hien_dai_va_bo_duoc(cua_so, mau, qtbot, monkeypatch):
     monkeypatch.setattr("tiep_nhan.app.tab_lien_ke.hop_xac_nhan", lambda *a, **k: True)
     _nap(cua_so, mau)

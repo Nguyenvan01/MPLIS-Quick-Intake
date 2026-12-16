@@ -2,12 +2,13 @@
 import pytest
 from loguru import logger
 
-from tiep_nhan.core.runner import Runner, RunOptions, mo_lai_doi_so
+from tiep_nhan.core.runner import Runner, RunOptions, con_lam_tiep, mo_lai_doi_so
 from tiep_nhan.core.state import StateStore, TrangThai
 from tiep_nhan.domain.gom_ho_so import gom
 from tiep_nhan.domain.rules import kiem_tra_file
 from tiep_nhan.infra.excel_in import read_phieu
 from tiep_nhan.mplis.fake import FakeMplis
+from tiep_nhan.mplis.port import BuocHoSo, KhongDungApi
 
 
 @pytest.fixture
@@ -177,7 +178,7 @@ def test_ngat_giua_hoan_tat_chuyen_can_kiem_tra(ho_so, store):
 
 def test_chuyen_xong_chay_lai_chi_lam_wizard(ho_so, store):
     store.mark(ho_so[0].key, TrangThai.DA_CHUYEN_XU_LY, "giả lập", "HS-9")
-    port = FakeMplis(da_co={"HS-9": {}})
+    port = FakeMplis(da_co={"HS-9": {}}, buoc=BuocHoSo.THU_LY)
     port.doc = lambda hs, ma: __import__("tiep_nhan.mplis.port", fromlist=["gia_tri_so_khop"]).gia_tri_so_khop(hs)
     run(ho_so[:1], port, store)
     assert port.goi == ["dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao"]
@@ -595,3 +596,100 @@ def test_runner_ghi_loi_de_hieu(ho_so, store):
     ev = run(ho_so[:1], _FakeCham(), store)
     assert ev[-1][1] == "Lỗi" and ev[-1][2].startswith("MPLIS không trả lời sau 30 giây")
     assert "TimeoutError" not in store.get(ho_so[0].key).ghi_chu
+
+
+# ----- hồ sơ đã có trên MPLIS: xem đang ở bước nào rồi làm tiếp -----
+def _co_san(ho_so, buoc, **k):
+    """MPLIS đã có hồ sơ của dòng đầu, tool không có mốc nào (máy khác tạo hoặc mất file trạng thái)."""
+    from tiep_nhan.mplis.port import gia_tri_so_khop
+    return FakeMplis(da_co={"HS-9": dict(gia_tri_so_khop(ho_so[0]), _key=ho_so[0].key)}, buoc=buoc, **k)
+
+
+@pytest.mark.parametrize(("buoc", "goi"), [
+    (BuocHoSo.CHUA_GAN_GCN, ["chon_gcn", "chuyen_xu_ly", "dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao"]),
+    (BuocHoSo.DA_GAN_GCN, ["chuyen_xu_ly", "dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao"])])
+def test_ho_so_co_san_lam_tiep_dung_buoc(ho_so, store, buoc, goi):
+    port = _co_san(ho_so, buoc)
+    run(ho_so[:1], port, store)
+    bg = store.get(ho_so[0].key)
+    assert port.goi == goi and port.so_lan_luu == 0
+    assert bg.trang_thai is TrangThai.THANH_CONG and bg.ma_ho_so == "HS-9" and bg.duong_dan
+
+
+@pytest.mark.parametrize(("buoc", "tt"), [(BuocHoSo.DA_CHUYEN_QUYEN, TrangThai.DA_CO_SAN), (BuocHoSo.KHAC, TrangThai.DA_CO_SAN),
+                                          (BuocHoSo.THU_LY, TrangThai.CAN_KIEM_TRA)])
+def test_ho_so_co_san_khong_con_viec_hoac_khong_ro_thi_khong_ghi(ho_so, store, buoc, tt):
+    port = _co_san(ho_so, buoc)
+    run(ho_so[:1], port, store)
+    bg = store.get(ho_so[0].key)
+    assert port.goi == [] and bg.trang_thai is tt and buoc in bg.ghi_chu and not con_lam_tiep(bg, "toi")
+
+
+def test_chay_thu_ho_so_co_san_chi_bao_buoc(ho_so, store):
+    port = _co_san(ho_so, BuocHoSo.DA_GAN_GCN)
+    ev = run(ho_so[:1], port, store, dry=True)
+    assert ev[-1][1] == "Chạy thử" and "làm tiếp" in ev[-1][2] and port.goi == []
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.CHO
+
+
+def test_khong_doc_duoc_buoc_thi_loi_va_khong_tao_moi(ho_so, store):
+    port = _co_san(ho_so, BuocHoSo.DA_GAN_GCN, loi_buoc=RuntimeError("không đọc được"))
+    run(ho_so[:1], port, store)
+    assert port.goi == [] and store.get(ho_so[0].key).trang_thai is TrangThai.LOI
+
+
+def test_chay_giao_dien_khong_doc_buoc_thi_giu_da_co_san_va_xem_lai_duoc(ho_so, store):
+    port = _co_san(ho_so, BuocHoSo.DA_GAN_GCN, loi_buoc=KhongDungApi("x"))
+    run(ho_so[:1], port, store)
+    assert port.goi == [] and store.get(ho_so[0].key).trang_thai is TrangThai.DA_CO_SAN
+    port.loi_buoc = None  # tắt "Chạy hoàn toàn trên giao diện" rồi chạy lại
+    run(ho_so[:1], port, store)
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.THANH_CONG and port.so_lan_luu == 0
+
+
+def test_da_chuyen_cho_minh_truoc_khi_khai_tai_khoan_thi_lam_tiep_wizard(ho_so, store):
+    port = FakeMplis(tai_khoan_chuyen="Toi")
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False)).run()  # chưa khai "Tài khoản của tôi"
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.DA_CHUYEN_NGUOI_KHAC
+    port.goi.clear()
+    port.buoc = BuocHoSo.THU_LY
+    run(ho_so[:1], port, store)
+    assert port.goi == ["dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao"]
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_wizard_loi_khi_chua_ghi_gi_thi_chay_lai_lam_tiep(ho_so, store):
+    port = FakeMplis(loi_dau_wizard={ho_so[0].key})
+    ev = run(ho_so[:1], port, store)
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.DA_CHUYEN_XU_LY and ev[-1][1] == "Lỗi"
+    port.goi.clear()
+    run(ho_so[:1], port, store)
+    assert port.goi == ["dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao"] and port.so_lan_luu == 1
+
+
+def test_chay_thu_ho_so_dang_thu_ly_khong_ghi_trang_thai(ho_so, store):
+    run(ho_so[:1], _co_san(ho_so, BuocHoSo.THU_LY), store, dry=True)
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.CHO
+
+
+def test_da_chuyen_thu_ly_ma_bo_trong_tai_khoan_thi_khong_vao_wizard(ho_so, store):
+    store.mark(ho_so[0].key, TrangThai.DA_CHON_GCN, "Đã chọn GCN, chưa chuyển xử lý", "HS-9")  # MPLIS đã chuyển, mất phản hồi
+    port = _co_san(ho_so, BuocHoSo.THU_LY)
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False)).run()
+    assert port.goi == [] and store.get(ho_so[0].key).trang_thai is TrangThai.CAN_KIEM_TRA
+
+
+def test_lam_tiep_ho_so_co_san_ma_excel_thieu_so_phat_hanh_thi_khong_ghi(ho_so, store):
+    hs = _voi_so(ho_so[0], None)
+    store.mark(hs.key, TrangThai.DA_CO_SAN, "Đã có trên MPLIS, không tạo mới", "HS-9")
+    port = _co_san([hs], BuocHoSo.DA_GAN_GCN)
+    run([hs], port, store)
+    bg = store.get(hs.key)
+    assert port.goi == [] and bg.trang_thai is TrangThai.LOI and "Số phát hành" in bg.ghi_chu and bg.ma_ho_so == "HS-9"
+
+
+def test_chay_giao_dien_khong_hoi_duoc_buoc_thi_theo_moc_da_luu(ho_so, store):
+    store.mark(ho_so[0].key, TrangThai.DA_CHON_GCN, "Đã chọn GCN, chưa chuyển xử lý", "HS-9", duong_dan="fake://HS-9")
+    port = _co_san(ho_so, None, loi_buoc=KhongDungApi("x"))
+    run(ho_so[:1], port, store)
+    assert port.goi[0] == "chuyen_xu_ly" and store.get(ho_so[0].key).trang_thai is TrangThai.THANH_CONG

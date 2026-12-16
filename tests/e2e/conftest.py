@@ -14,7 +14,7 @@ from tiep_nhan.mplis.ui_adapter import PlaywrightMplis
 from ..conftest import CONFIG
 from .mplis_gia import MplisGia
 
-CHO_MS = 5000  # thời gian chờ ngắn để test nhanh; code đặt riêng timeout dài hơn ở vài chỗ (chỉ tốn khi lỗi)
+CHO_MS = Settings().timeout_ms  # đúng bằng tool thật; 5 giây làm test hỏng oan khi máy tải nặng
 
 
 @pytest.fixture(scope="session")

@@ -172,6 +172,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   Ba ô mới lấy từ DOM thật đã lưu: `ngayVaoSo`, `hinhThucSuDungSoHuu`, `nguonGocNha`
 - [x] 6.19 Bản 0.6.7: Chung cư: ô Người nộp hồ sơ lúc tiếp nhận điền Mã căn hộ (cột Y) thay cho `lhp` (người dùng yêu cầu 15/12/2026)
   · Sửa lỗi có từ 0.4.1: hộp người thứ hai (vợ) tự xoá trắng đúng lúc đặt Năm sinh thì điền lại, không thành Cần kiểm tra
+- [ ] 6.20 Liền kề (người dùng yêu cầu 16/12/2026): (a) xong: Bước 3 wizard nhận cả thửa ONT khi đặt Lâu dài; (b) xong: hồ sơ đã có
+  trên MPLIS thì xem đang ở bước nào và làm tiếp; (c) còn: hồ sơ đã gửi Bước 1–2 rồi đứt, cần xem MPLIS hiện gì khi mở lại wizard
+  bằng đúng tài khoản giữ hồ sơ (tài khoản khác bị báo "Không có quyền truy cập hồ sơ")
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

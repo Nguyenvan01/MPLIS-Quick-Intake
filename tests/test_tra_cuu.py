@@ -321,3 +321,39 @@ def test_tra_mplis_chung_cu_goi_lai_khi_429():
     m.page = type("P", (), {"url": m.settings.mplis_url.rstrip("/") + "/dc/TiepNhanHoSo", "evaluate": lambda _s, *_a: next(tra),
                             "wait_for_timeout": lambda _s, ms: cho.append(ms)})()
     assert m.tra_mplis(cfg, d).so_ph_moi_da_cap is True and cho == [5000]
+
+
+def test_doc_buoc_ho_so_chi_hoi_gcn_khi_chua_danh_dau_xu_ly():
+    from tiep_nhan.mplis.port import BuocHoSo
+    m, _ = _adapter(False)
+    r = {"Id": "guid-1", "StateName": "TiepNhan", "TacVuDaXuLy": "XuLyHoSo", "daTra": False}
+    m.form = type("F", (), {"url_ho_so": ""})()
+    m._tra_ho_so = lambda hs, **k: [r]
+    hoi, gcn = [], [{}]
+
+    def goi(url, than):
+        hoi.append((url, than))
+        return {"success": True, "value": {"thanhPhanHoSo": {"ThanhPhanHoSoTruocBienDong": {"ListGiayChungNhan": gcn}}}}
+    m._goi_json = goi
+    assert m.buoc_hien_tai(_hs(), "HS-1") is BuocHoSo.DA_GAN_GCN and hoi == [] and m.form.url_ho_so.endswith("CapNhatHoSo?id=guid-1")
+    r["TacVuDaXuLy"] = None
+    assert m.buoc_hien_tai(_hs(), "HS-1") is BuocHoSo.DA_GAN_GCN  # tool đứt giữa gắn GCN và đánh dấu: không gắn lần hai
+    gcn.clear()
+    assert m.buoc_hien_tai(_hs(), "HS-1") is BuocHoSo.CHUA_GAN_GCN and hoi[0][1] == {"hoSoTiepNhanId": "guid-1"}
+    m._tra_ho_so = lambda hs, **k: []
+    with pytest.raises(RuntimeError, match="thấy 0 hồ sơ"):
+        m.buoc_hien_tai(_hs(), "HS-1")
+
+
+@pytest.mark.parametrize(("hong", "da_ghi"), [("_them_chu", False), ("_sau", True)])
+def test_wizard_biet_da_gui_buoc_1_chua(hong, da_ghi):
+    from tiep_nhan.mplis.pages.chuyen_quyen import ChuyenQuyenPage
+    w = ChuyenQuyenPage.__new__(ChuyenQuyenPage)
+    w._mo = w._them_chu = w._sau = lambda *a: None
+
+    def loi(*a):
+        raise RuntimeError("x")
+    setattr(w, hong, loi)
+    with pytest.raises(RuntimeError):
+        w.dien(_hs())
+    assert w.da_ghi is da_ghi

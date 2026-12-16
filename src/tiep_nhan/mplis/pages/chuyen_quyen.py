@@ -14,6 +14,7 @@ from .tiep_nhan import TiepNhanPage, _chuan
 
 class ChuyenQuyenPage(TiepNhanPage):
     P = "chuyen_quyen"
+    da_ghi = False  # wizard đã gửi Bước 1 lên máy chủ; trước đó mọi thứ chỉ nằm trên trang, mở lại là trống
     hoi_so_moi = None  # (mô tả thửa, số bị trùng) -> số mới
 
     def __init__(self, page, L, base_url: str, dm: DanhMuc, nguoi_ky: str):
@@ -129,7 +130,9 @@ class ChuyenQuyenPage(TiepNhanPage):
         nghe = lambda r: "ChuyenQuyenTronGiayBuoc" in r.url and phan_hoi.append(r)  # noqa: E731
         self.page.on("response", nghe)
         try:
-            self._el("nut_buoc_sau", self._wiz()).click()
+            nut = self._el("nut_buoc_sau", self._wiz())
+            nut.click(trial=True)  # chờ bấm được; nội dung bước hiện trễ đẩy nút đi giữa lúc nhấn chuột nên không bấm theo toạ độ
+            nut.dispatch_event("click")
             expect(self._el("buoc_hien", self._wiz()).filter(has_text=f"Bước {den_buoc}")).to_be_visible(timeout=90_000)
         except AssertionError:
             for r in phan_hoi:
@@ -253,11 +256,13 @@ class ChuyenQuyenPage(TiepNhanPage):
         self._chon_dung("sel_ket_cau", m, self._da_map("ket_cau", d.nha.ket_cau))
         self._o("o_so_nha", m).fill(d.so_nha)
         self._o("o_dt_xay_dung", m).fill(f"{d.nha.dt_xay_dung:g}")
-        o = self._o("o_dt_su_dung", m)
-        o.click()
-        o.press_sequentially(f"{d.nha.dt_san:g}", delay=120)  # fill() làm ô này trống
-        self._o("o_so_nha", m).click()
-        expect(o).to_have_value(re.compile(rf"^{re.escape(f'{d.nha.dt_san:g}')}"))
+        # người dùng chốt 16/12/2026: ô Diện tích sàn ghi cột Diện tích xây dựng, cột Diện tích sàn của Excel vào ô Diện tích sử dụng
+        for ten, so in (("o_dt_san", d.nha.dt_xay_dung), ("o_dt_su_dung", d.nha.dt_san)):
+            o = self._o(ten, m)
+            o.click()
+            o.press_sequentially(f"{so:g}", delay=120)  # fill() làm ô Diện tích sử dụng trống
+            self._o("o_so_nha", m).click()
+            expect(o).to_have_value(re.compile(rf"^{re.escape(f'{so:g}')}"))
         if d.nha.so_tang:
             self._o("o_so_tang", m).fill(str(d.nha.so_tang))
         self._dia_chi_chi_tiet(m, d.dia_chi_tai_san)  # địa chỉ tài sản đủ tên căn
@@ -341,8 +346,10 @@ class ChuyenQuyenPage(TiepNhanPage):
     # ----- Port -----
     def dien(self, hs: HoSo) -> None:
         d = hs.dau
+        self.da_ghi = False
         self._mo()
         self._them_chu(d)
+        self.da_ghi = True
         self._sau(2)
         self._sau(3)
         self._sua_thoi_han(d)
