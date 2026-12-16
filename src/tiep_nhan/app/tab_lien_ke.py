@@ -13,7 +13,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
 from ..core.batch import LoLuong, nap_lo_luong, xuat_ket_qua
-from ..core.runner import MOC_SAU_LUU, RunOptions
+from ..core.runner import MOC_SAU_LUU, RunOptions, mo_lai_doi_so
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.luong import DongLuong, so_chu
@@ -203,6 +203,9 @@ class TabLienKe(TabLuong):
             return
         self.file = f
         self._doc_cot_thue()
+        if doi_so := mo_lai_doi_so(p.lo.ho_so, p.store):
+            p.da_reset = True  # buộc tra trùng trên MPLIS trước khi tạo, như nút Chạy lại
+            logger.info(f"Mở lại {len(doi_so)} hồ sơ có số phát hành mới trong Excel")
         self._nap_ket_qua(h.key for h in p.lo.ho_so)
         self.hien_lo(tich_mac_dinh=True)
         self.doi()

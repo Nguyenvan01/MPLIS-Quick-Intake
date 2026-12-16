@@ -990,6 +990,20 @@ def test_lien_ke_tra_loi_sai_dang_coi_nhu_bo_qua(cua_so, mau, qtbot, monkeypatch
     assert bg.trang_thai is TrangThai.CAN_KIEM_TRA and cua_so.fake.so_moi_nhan == []
 
 
+def test_lien_ke_nap_lai_file_da_doi_so_thi_bo_loi_so_cu(cua_so, mau, qtbot, monkeypatch):
+    _tab(cua_so).mo_file(mau)
+    p = cua_so.phien
+    hs = next(h for h in p.lo.ho_so if h.dau.thua.ma_phat_hanh)  # trước _het_loi: hàm đó điền số giả vào dòng trống
+    _het_loi(cua_so)  # ánh xạ danh mục, không thì dòng bị chặn vì BR-05
+    p.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, f'Cần kiểm tra lại số phát hành "{hs.dau.thua.ma_phat_hanh}"')
+    _tab(cua_so).mo_file(mau)
+    assert p.ket_qua[hs.key][0] == "Cần kiểm tra" and not p.da_reset  # số trong Excel chưa đổi
+    p.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, 'Cần kiểm tra lại số phát hành "ZZ 00000001"')
+    _tab(cua_so).mo_file(mau)
+    assert hs.key not in p.ket_qua and p.store.get(hs.key).trang_thai is TrangThai.CHO
+    assert p.da_reset and hs.key in _tab(cua_so)._mac_dinh()  # được tích sẵn, buộc tra trùng trước khi tạo
+
+
 def test_lien_ke_chay_lai_khong_xoa_ho_so_da_co_ma(cua_so, mau, qtbot, monkeypatch):
     from tiep_nhan.app import tab_lien_ke
     _nap(cua_so, mau)

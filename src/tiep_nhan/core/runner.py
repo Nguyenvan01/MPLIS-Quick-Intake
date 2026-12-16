@@ -35,6 +35,23 @@ def _doi_so_phat_hanh(hs: HoSo, so: str) -> HoSo:
     return hs.model_copy(update={"dong": (d.model_copy(update={"thua": thua}),) + hs.dong[1:]})
 
 
+def _ghi_chu_trung_so(so: object) -> str:
+    return f'Cần kiểm tra lại số phát hành "{so}"'
+
+
+def mo_lai_doi_so(ho_so: list[HoSo], store: StateStore) -> list[str]:
+    """Hồ sơ từng dừng vì trùng số phát hành mà Excel nay ghi số khác thì đưa về Chờ để chạy bằng số mới. Trả về các key đã mở lại.
+    Chỉ mở khi chưa có mã hồ sơ: đã có mã thì chạy lại sẽ tạo trùng."""
+    ra = []
+    for hs in ho_so:
+        bg, so = store.get(hs.key), chuan_ma_phat_hanh(hs.dau.thua.ma_phat_hanh)
+        if (so and bg.trang_thai is TrangThai.CAN_KIEM_TRA and not bg.ma_ho_so
+                and bg.ghi_chu.startswith(_ghi_chu_trung_so("")[:-1]) and bg.ghi_chu != _ghi_chu_trung_so(so)):
+            store.mark(hs.key, TrangThai.CHO, f'Excel đã đổi sang số phát hành "{so}"')
+            ra.append(hs.key)
+    return ra
+
+
 class _DoGio:
     """Bọc port để cộng dồn thời gian các bước gọi lên MPLIS (task 3.5)."""
     BUOC = ("tim_trung", "mo_form", "dien", "luu", "chon_gcn", "chuyen_xu_ly", "dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao", "doc")
@@ -129,7 +146,7 @@ class Runner:
             while trung:
                 moi = self.port.hoi_so_moi(f"tờ {hs.dau.thua.so_to}, thửa {hs.dau.thua.so_thua}", so) if self.port.hoi_so_moi else None
                 if not moi:
-                    note = f'Cần kiểm tra lại số phát hành "{so}"'
+                    note = _ghi_chu_trung_so(so)
                     self.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, note)
                     self.emit(hs.key, "Cần kiểm tra", note, "")
                     bo_qua.add(hs.key)
@@ -255,7 +272,7 @@ class Runner:
             self.store.mark(hs.key, TrangThai.DANG_HOAN_TAT, "Đã điền wizard, sắp Hoàn tất", ma)
             self.port.hoan_tat(hs, ma)
         except SoPhatHanhTrung as e:
-            note = f'Cần kiểm tra lại số phát hành "{e}"'
+            note = _ghi_chu_trung_so(e)
             self.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, note, ma)
             self.emit(hs.key, "Cần kiểm tra", note, ma)
             return

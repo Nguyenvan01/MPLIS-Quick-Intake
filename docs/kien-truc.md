@@ -35,10 +35,13 @@ stateDiagram-v2
   DANG_HOAN_TAT --> CAN_KIEM_TRA: bị ngắt hoặc lỗi lúc Hoàn tất
   DANG_TAO --> DANG_TAO: bị ngắt → lần sau tìm trùng trước
   CAN_KIEM_TRA --> THANH_CONG: xử lý tay
+  CAN_KIEM_TRA --> CHO: Excel đổi số phát hành, chưa có mã hồ sơ
 ```
 
 - Khóa hồ sơ: `Mã đầu vào|to<số tờ>|thua<số thửa>` (chế độ gộp: `Mã đầu vào|gop`).
 - Chạy lại bỏ qua `THANH_CONG`, `DA_CO_SAN`, `CAN_KIEM_TRA`.
+- Nhà ở liền kề: hồ sơ `CAN_KIEM_TRA` vì trùng số phát hành, chưa có mã hồ sơ, mà cột Mã phát hành nay ghi số khác thì nạp file
+  đưa về `CHO` (`runner.py::mo_lai_doi_so`) và buộc tra trùng trước khi tạo.
 - `DANG_TAO` khi chạy lại: **bắt buộc** `tim_trung` trước; thấy thì xác nhận, không thấy mới tạo lại.
 - `DA_LUU`, `DA_CHON_GCN` khi chạy lại: đi tiếp từ mốc còn dở bằng mã đã có, không tạo mới. Chạy thử bỏ qua các hồ sơ này.
 - Lỗi trong wizard hoặc lúc Hoàn tất chuyển `CAN_KIEM_TRA`, không tự chạy lại vì wizard ghi dần lên máy chủ.
