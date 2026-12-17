@@ -177,6 +177,8 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   bằng đúng tài khoản giữ hồ sơ (tài khoản khác bị báo "Không có quyền truy cập hồ sơ")
   (d) xong 17/12/2026: hồ sơ đã ở Thụ lý mà tool không rõ wizard nhập dở chưa (Cần kiểm tra): chuột phải → Chạy lại, người dùng
   xác nhận chưa ai bấm "Bước sau" thì tool làm Chuyển quyền trọn giấy từ Bước 1
+  (e) xong 17/12/2026, bản 0.7.5: file mẫu Liền kề thêm nhóm cột Thuế (AF–AX, sau "Mã đầu vào") theo `config/luong/lien_ke.toml`,
+  dòng ví dụ đọc được cho bước Chuyển thuế
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).
