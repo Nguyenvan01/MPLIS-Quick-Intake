@@ -30,6 +30,7 @@ class RunOptions:
 MOC_SAU_LUU = (TrangThai.DA_LUU, TrangThai.DA_CHON_GCN, TrangThai.DA_CHUYEN_XU_LY, TrangThai.DANG_HOAN_TAT)
 
 CO_SAN_CHUA_RO = "Đã có trên MPLIS, không tạo mới"  # bản cũ ghi vậy cho mọi hồ sơ có sẵn, không xem nó đang ở bước nào
+THU_LY_CHUA_RO = f"Hồ sơ {BuocHoSo.THU_LY}, tool không rõ đã nhập dở chưa: làm tiếp chuyển quyền trên MPLIS"
 MOC_THEO_BUOC = {BuocHoSo.CHUA_GAN_GCN: TrangThai.DA_LUU, BuocHoSo.DA_GAN_GCN: TrangThai.DA_CHON_GCN}
 
 
@@ -288,7 +289,7 @@ class Runner:
             self._sau_luu(hs, ma, f"Làm tiếp hồ sơ đã có ({buoc})")
         elif buoc is BuocHoSo.THU_LY:
             # ponytail: không biết wizard đã nhập dở chưa (có thể do máy khác) nên chưa tự làm; bỏ chặn khi đã xem MPLIS hiện gì ở wizard dở
-            note = f"Hồ sơ {buoc}, tool không rõ đã nhập dở chưa: làm tiếp chuyển quyền trên MPLIS"
+            note = THU_LY_CHUA_RO
             if not self.opts.dry_run:
                 self.store.mark(hs.key, TrangThai.CAN_KIEM_TRA, note, ma)
             self.emit(hs.key, "Cần kiểm tra", note, ma)
