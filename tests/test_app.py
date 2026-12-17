@@ -1031,6 +1031,26 @@ def test_lien_ke_chay_lai_ho_so_dang_tao_giu_trang_thai_de_bat_buoc_tra_trung(cu
     assert p.store.get(k).trang_thai is TrangThai.DANG_TAO and [h.key for h in p.can_chay] == [k] and p.da_reset
 
 
+@pytest.mark.parametrize("dong_y", [True, False])
+def test_lien_ke_chay_lai_ho_so_o_thu_ly_khi_nguoi_dung_xac_nhan_chua_nhap_chuyen_quyen(cua_so, mau, monkeypatch, dong_y):
+    """Hồ sơ đã ở Thụ lý mà tool không rõ wizard đã nhập dở chưa: người dùng xác nhận chưa ai nhập thì tool làm tiếp chuyển quyền."""
+    from tiep_nhan.core.runner import THU_LY_CHUA_RO
+    hoi: list[str] = []
+    monkeypatch.setattr("tiep_nhan.app.tab_lien_ke.hop_xac_nhan", lambda _w, td, *a, **k: hoi.append(td) or dong_y)
+    _nap(cua_so, mau)
+    p = cua_so.phien
+    k = p.lo.ho_so[0].key
+    p.store.mark(k, TrangThai.CAN_KIEM_TRA, THU_LY_CHUA_RO, "HS-1")
+    p.ket_qua[k] = ("Cần kiểm tra", THU_LY_CHUA_RO, "HS-1")
+    _tab(cua_so).chay_lai([k])
+    bg = p.store.get(k)
+    assert len(hoi) == 1 and bg.ma_ho_so == "HS-1"
+    if dong_y:
+        assert bg.trang_thai is TrangThai.DA_CHUYEN_XU_LY and [h.key for h in p.can_chay] == [k]
+    else:
+        assert bg.trang_thai is TrangThai.CAN_KIEM_TRA and not p.can_chay
+
+
 def test_lien_ke_ho_so_da_chuyen_cho_minh_hoac_co_san_chua_xem_buoc_thi_con_viec(cua_so, mau):
     _nap(cua_so, mau)
     p, t = cua_so.phien, _tab(cua_so)

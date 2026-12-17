@@ -13,7 +13,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
 from ..core.batch import LoLuong, nap_lo_luong, xuat_ket_qua
-from ..core.runner import MOC_SAU_LUU, RunOptions, con_lam_tiep, mo_lai_doi_so
+from ..core.runner import MOC_SAU_LUU, THU_LY_CHUA_RO, RunOptions, con_lam_tiep, mo_lai_doi_so
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.luong import DongLuong, so_chu
@@ -319,23 +319,36 @@ class TabLienKe(TabLuong):
             hop_thong_bao(self, "Đang chạy", "Tool đang chạy. Chờ xong rồi chạy lại.", "canh_bao")
             return
         loi = [k for k in keys if p.ket_qua.get(k, ("",))[0] in CAN_XU_LY]
+        # đã ở Thụ lý, tool không biết wizard nhập dở chưa: chỉ người dùng biết, hỏi rồi mới làm tiếp chuyển quyền
+        thu_ly = [k for k in loi if p.store.get(k).ghi_chu == THU_LY_CHUA_RO and p.store.get(k).ma_ho_so]
+        loi = [k for k in loi if k not in thu_ly]
+        if thu_ly and hop_xac_nhan(self, "Làm tiếp chuyển quyền", f"{len(thu_ly)} hồ sơ đã ở Thụ lý. Tool sẽ làm Chuyển quyền trọn giấy từ Bước 1. "
+                                   "Chỉ đồng ý khi CHƯA AI bấm \"Bước sau\" trong Chuyển quyền trọn giấy của các hồ sơ này: "
+                                   "nếu đã nhập dở, tool có thể nhập trùng.", [], f"Làm tiếp {len(thu_ly)} hồ sơ", "canh_bao"):
+            for k in thu_ly:
+                p.store.mark(k, TrangThai.DA_CHUYEN_XU_LY, "Người dùng xác nhận chưa nhập chuyển quyền", p.store.get(k).ma_ho_so)
+        elif thu_ly:  # người dùng chưa chắc: giữ Cần kiểm tra
+            if not loi:
+                return
+            thu_ly = []
         # DANG_TAO có thể đã tạo trên MPLIS: giữ nguyên trạng thái để Runner bắt buộc tra trùng, không xoá về CHO
         dang_tao = [k for k in loi if p.store.get(k).trang_thai is TrangThai.DANG_TAO]
         chon = [k for k in loi if not p.store.get(k).ma_ho_so and k not in dang_tao]  # có mã: tra trùng gặp chính nó, che mất phần dở
         if len(chon) + len(dang_tao) < len(loi):
             hop_thong_bao(self, "Chạy lại", f"{len(loi) - len(chon) - len(dang_tao)} hồ sơ đã có mã trên MPLIS, không làm lại từ đầu được. "
                                             "Hãy xử lý tiếp các hồ sơ này trên MPLIS.", "canh_bao")
-        if not loi:
+        if not loi and not thu_ly:
             hop_thong_bao(self, "Chạy lại", "Chọn ít nhất một hồ sơ lỗi hoặc cần kiểm tra.")
         tat_ca = chon + dang_tao
-        if not tat_ca:
+        if not tat_ca and not thu_ly:
             return
-        if not hop_xac_nhan(self, "Chạy lại", f"Đặt lại {len(tat_ca)} hồ sơ đã chọn? Lượt chạy tới chỉ chạy các hồ sơ này, "
+        if tat_ca and not hop_xac_nhan(self, "Chạy lại", f"Đặt lại {len(tat_ca)} hồ sơ đã chọn? Lượt chạy tới chỉ chạy các hồ sơ này, "
                                               "tool tra trùng trên MPLIS trước.", [], f"Đặt lại {len(tat_ca)} hồ sơ"):
             return
         for k in chon:
             p.store.reset(k)
             self.loi_that.discard(k)
+        tat_ca += thu_ly
         for k in tat_ca:
             p.ket_qua.pop(k, None)
         p.can_chay, p.da_reset = [hs for hs in p.lo.ho_so if hs.key in tat_ca], True
