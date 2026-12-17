@@ -880,6 +880,9 @@ def test_lien_ke_tai_file_mau(cua_so, tmp_path, monkeypatch):
     _tab(cua_so).nut_mau.click()
     rows, van_de = kiem_tra_file(read_phieu(ra))
     assert len(rows) == 1 and not [v for v in van_de if v.muc == "loi"]
+    t = _tab(cua_so)
+    t.mo_file(ra)  # file mẫu có đủ nhóm cột Thuế: dòng ví dụ đọc được cho bước Chuyển thuế
+    assert t.loi_cot_thue == "" and len(t.lo_thue.dong) == 1 and not [v for v in t.lo_thue.van_de if v.muc == "loi"]
 
 
 def _chi_tich(t, keys) -> None:
