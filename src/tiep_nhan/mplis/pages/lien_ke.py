@@ -2,8 +2,12 @@
 Thứ tự bước: config/luong/lien_ke.toml. Lập phiếu, tab Phiếu chuyển, Thửa đất, Cập nhật phiếu dùng chung LuongPage."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from ...domain.luong import DongLuong
 from .luong import LuongPage, khop_chu
+
+THU_MUC_PHIEU = Path.home() / "Downloads" / "Phieu chuyen thue"  # nơi lưu phiếu chuyển Word, tên file bắt đầu bằng số biên nhận
 
 
 class LienKePage(LuongPage):
@@ -24,7 +28,7 @@ class LienKePage(LuongPage):
         self._cap_nhat(m, "tb_nguoi_ban")
 
     def thua_dat(self, d: DongLuong, ctx: dict[str, str]) -> None:
-        self._thua_dat(d, d.chu("vi_tri") or None, d.chu("he_so") or None)
+        self._thua_dat(d, d.chu("vi_tri") or None, d.chu("he_so") or None, cap_nhat_thua=False)  # video không mở dòng thửa
 
     def nha(self, d: DongLuong, ctx: dict[str, str]) -> None:
         """Tab Nhà → Sửa: Cấp nhà, Loại nhà, Nguồn gốc nhà → Cập nhật. Diện tích, số tầng có sẵn như video."""
@@ -36,3 +40,15 @@ class LienKePage(LuongPage):
         if d.chu("nguon_goc_nha"):
             self._chon("nha_nguon_goc", m, d.chu("nguon_goc_nha"))
         self._cap_nhat(m, "tb_nha")
+
+    def xuat_phieu_word(self, d: DongLuong, ctx: dict[str, str]) -> None:
+        """Cuối video: Xem PC → tích "Hiển thị người ký là phó giám đốc" → Xuất phiếu chuyển Word. Chỉ tải file, không ghi gì
+        lên MPLIS. File lưu ở THU_MUC_PHIEU, tên bắt đầu bằng số biên nhận."""
+        self._lh("pc_nut_xem", self._pc()).click()
+        m = self._thay("modal_xem_pc")
+        self._lh("xem_pc_pho_gd", m).check()
+        self._lh("xem_pc_template_word", m).check()  # MPLIS mặc định đã tích; bỏ tích thì nút Xuất không tải file Word
+        THU_MUC_PHIEU.mkdir(parents=True, exist_ok=True)
+        with self.page.expect_download(timeout=120_000) as tai:
+            self._lh("nut_xuat_word", m).click()
+        tai.value.save_as(THU_MUC_PHIEU / f"{ctx.get('ma_ho_so') or d.chu('ma_ho_so')}_{tai.value.suggested_filename}")

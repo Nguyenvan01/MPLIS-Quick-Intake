@@ -209,6 +209,7 @@
     <p>
       <button type="button" class="btn" id="btnCapNhatPhieuChuyen" data-lam="capNhatPc">Cập nhật phiếu chuyển</button>
       <button type="button" class="btn" data-lam="trinhKy">Trình ký phiếu chuyển</button>
+      <button type="button" class="btn btn-default" id="btnXemPhieuChuyenThue" data-lam="xemPc">Xem PC</button>
     </p>
   </div>
   <div class="tab-pane" id="tbChuSuDung-{g}" hidden>
@@ -313,6 +314,16 @@
   <label>Diện tích sàn</label><input name="dienTichSan" class="so-m2">
   <label>Diện tích sở hữu riêng</label><input name="dienTichSoHuuRieng" class="so-m2">
   <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="nha" data-tb="Cập nhật nhà thành công!">Cập nhật</button>
+</div>
+</template>
+
+<template id="tpl-xem-pc">
+<div class="modal" id="mdlXemPhieuChuyenThue-{g}">
+  <h4>Chi tiết phiếu chuyển thuế</h4>
+  <p>PHIẾU CHUYỂN THÔNG TIN ĐỂ XÁC ĐỊNH NGHĨA VỤ TÀI CHÍNH VỀ ĐẤT ĐAI</p>
+  <input id="chkHienThiPhoGiamDoc" type="checkbox"><label for="chkHienThiPhoGiamDoc">Hiển thị người ký là phó giám đốc</label>
+  <input id="chkInTheoTemplateWord" type="checkbox" checked><label for="chkInTheoTemplateWord">In theo template word</label>
+  <div id="groupButtonExportToWord-{g}"><button type="button" class="btn btn-success" id="btnXuatPhieuChuyen" data-lam="xuatWord">Xuất phiếu chuyển Word</button></div>
 </div>
 </template>
 

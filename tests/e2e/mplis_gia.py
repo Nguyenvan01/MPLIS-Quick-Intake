@@ -8,6 +8,7 @@ Dữ liệu đều là giả.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -58,6 +59,7 @@ class MplisGia:
         self.ca_nhan_co_san: set[str] = {VO}                # số giấy tờ đã có trong danh bạ: hỏi "Giấy tờ tùy thân đã tồn tại"
         self.bi_chan: list[str] = []                        # URL ngoài MPLIS giả đã bị chặn
         self.loi_js: list[str] = []
+        self.nhan_form: list[tuple[str, str]] = []           # form tải file (Xuất phiếu chuyển Word): (đường dẫn, phoGiamDoc=…)
 
     # ----- tiện ích cho test -----
     def da_goi(self, ten: str) -> list[dict]:
@@ -76,6 +78,12 @@ class MplisGia:
             route.abort()
             return
         if req.method == "POST":
+            if u.path.endswith("/PhieuChuyen/DownloadPhieuChuyen"):  # form multipart, trả file Word như MPLIS
+                v = re.search(r'name="phoGiamDoc"\r\n\r\n([^\r]*)', req.post_data or "")
+                self.nhan_form.append((u.path, f"phoGiamDoc={v.group(1) if v else ''}"))
+                route.fulfill(body=b"docx gia", content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                              headers={"Content-Disposition": 'attachment; filename="PhieuChuyen1158.docx"'})
+                return
             than = req.post_data_json or {}
             self.nhan.append((u.path, than))
             route.fulfill(json=self._lenh(u.path, than))

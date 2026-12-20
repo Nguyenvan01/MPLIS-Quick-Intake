@@ -29,6 +29,7 @@ TEN_BUOC = {
     "hoan_tat_chuyen_quyen": "Hoàn tất chuyển quyền", "lap_phieu_chuyen": "Lập phiếu chuyển thuế",
     "phieu_chuyen_chung": "Phiếu chuyển: thông tin chung", "nguoi_mua": "Phiếu chuyển: người mua", "nguoi_ban": "Phiếu chuyển: người bán",
     "thua_dat": "Phiếu chuyển: thửa đất", "nha": "Phiếu chuyển: nhà", "cap_nhat_phieu_chuyen": "Cập nhật phiếu chuyển",
+    "xuat_phieu_word": "Xuất phiếu chuyển Word",
 }
 
 

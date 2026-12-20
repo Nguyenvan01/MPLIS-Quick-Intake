@@ -310,7 +310,9 @@ def test_kiem_tren_mplis_dat_nong_nghiep(mplis, gia, store, tmp_path):
 
 
 # ----- Nhà ở liền kề, lần 2: Chuyển thuế -----
-def test_lien_ke_chuyen_thue_tren_ho_so_lan_1(mplis, gia, store, tmp_path):
+def test_lien_ke_chuyen_thue_tren_ho_so_lan_1(mplis, gia, store, tmp_path, monkeypatch):
+    from tiep_nhan.mplis.pages import lien_ke
+    monkeypatch.setattr(lien_ke, "THU_MUC_PHIEU", tmp_path / "phieu")
     hs = gia.them_ho_so_lien_ke()
     cfg, dong = nap(tmp_path, "lien_ke", [dict(DONG_LK_THUE, duong="Khu đô thị Thử", loai_nha="Nhà từ 4 đến 5 tầng, kết cấu khung,DTxd 90-dưới 140 m2")])
     d = replace(dong[0], key="thue|lien_ke|99|999")
@@ -329,6 +331,10 @@ def test_lien_ke_chuyen_thue_tren_ho_so_lan_1(mplis, gia, store, tmp_path):
     assert (gia.ghi(hs, "mdsd")["maDuong"], gia.ghi(hs, "mdsd")["maDoanDuong"]) == ("Khu đô thị Thử", "Đường Thử")
     vt = gia.ghi(hs, "vi_tri")
     assert (vt["viTriHienTai"], vt["giaDatTheoBangGia"], vt["heSoDieuChinh"]) == ("vitri_1", "35000000", "1.15")
+    assert "thua_dat" not in hs["ghi"]  # video Liền kề: không mở và Cập nhật dòng thửa
+    # video: Xem PC → tích "Hiển thị người ký là phó giám đốc" → Xuất phiếu chuyển Word
+    assert [x for _, x in gia.nhan_form] == ["phoGiamDoc=1"]
+    assert (tmp_path / "phieu" / f"{hs['soBienNhan']}_PhieuChuyen1158.docx").read_bytes() == b"docx gia"
     nha = gia.ghi(hs, "nha")
     assert (nha["capNha"], nha["loaiNha"], nha["nguonGocNha"]) == \
         ("Nhà ở riêng lẻ - Cấp III", "Nhà từ 4 đến 5 tầng,kết cấu khung,DTxd 90-dưới 140 m2", "Nhà dự án")

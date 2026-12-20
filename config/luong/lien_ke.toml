@@ -13,7 +13,7 @@ bat_buoc = ["ma_ho_so", "so_phieu_chuyen", "loai_de_nghi", "ben_ban_loai_giay_to
             "gia_dat", "cap_nha", "loai_nha"]
 
 # Các bước của lần 2 (tên hàm trong mplis/pages/lien_ke.py). Bước đầu đã ghi lên MPLIS nên lần 2 không có chạy thử.
-buoc = ["lap_phieu_chuyen", "phieu_chuyen_chung", "nguoi_ban", "thua_dat", "nha", "cap_nhat_phieu_chuyen"]
+buoc = ["lap_phieu_chuyen", "phieu_chuyen_chung", "nguoi_ban", "thua_dat", "nha", "cap_nhat_phieu_chuyen", "xuat_phieu_word"]
 
 [hang_so]
 ma_vach = "0"                         # cột Mã vạch trống thì dùng số này

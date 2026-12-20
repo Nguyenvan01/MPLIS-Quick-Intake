@@ -496,6 +496,17 @@ LAM.laySoPc = b => xuLy(async () => {  // MPLIS cấp số phiếu chuyển kế
   const kq = await goi('/dc/PhieuChuyenAjax/LaySoPhieuChuyen', {});
   if (kq.success) $('[name=soPhieuChuyen]', b.closest('.tab-pane')).value = kq.value;
 });
+LAM.xemPc = () => xuLy(() => moHop(mau('tpl-xem-pc')));
+LAM.xuatWord = b => {  // như MPLIS (xulyphieuchuyen.min.js): form POST, trình duyệt nhận file .docx
+  const m = b.closest('.modal');
+  if (!$('#chkInTheoTemplateWord', m).checked) return;
+  const f = tao('<form method="post" enctype="multipart/form-data" action="/dc/PhieuChuyen/DownloadPhieuChuyen" style="display:none">'
+                + '<input type="text" name="phoGiamDoc"><input type="hidden" name="templateId"></form>');
+  f.phoGiamDoc.value = $('#chkHienThiPhoGiamDoc', m).checked ? '1' : '0';
+  document.body.append(f);
+  f.submit();
+  setTimeout(() => f.remove(), 100);
+};
 LAM.trinhKy = () => ghi(GHI, { hanh_dong: 'trinh_ky' }, 'Trình ký phiếu chuyển thành công!');
 function dongChon(b) {
   const tr = $('tbody tr.selected', b.closest('form'));
