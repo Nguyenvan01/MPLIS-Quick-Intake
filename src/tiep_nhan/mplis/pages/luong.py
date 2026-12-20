@@ -283,11 +283,12 @@ class LuongPage(ChuyenQuyenPage):
         self._dien("ng_ma_so_thue", hop, so_giay_to)
         self._dien("ng_dia_chi", hop, dia_chi)
 
-    def _thua_dat(self, d: DongLuong, vi_tri: str | None, he_so: str | None) -> None:
-        """Tab Thửa đất: thửa (Cập nhật không sửa) → Mục đích sử dụng (Đường, Đoạn đường) → Vị trí (giá đất…).
+    def _thua_dat(self, d: DongLuong, vi_tri: str | None, he_so: str | None, cap_nhat_thua: bool = True) -> None:
+        """Tab Thửa đất: thửa (Cập nhật không sửa; video Liền kề không làm) → Mục đích sử dụng (Đường, Đoạn đường) → Vị trí (giá đất…).
         Diện tích và thời hạn để nguyên như video."""
         self._tab("tab_pc_thua")
-        self._cap_nhat(self._sua("khung_thua", "nut_chinh_sua", "modal_thua", "thửa đất"), "tb_thua_dat")
+        if cap_nhat_thua:
+            self._cap_nhat(self._sua("khung_thua", "nut_chinh_sua", "modal_thua", "thửa đất"), "tb_thua_dat")
         m = self._sua("khung_mdsd", "nut_chinh_sua", "modal_mdsd", "mục đích sử dụng")
         self._chon("mdsd_duong", m, d.chu("duong"))
         self._chon("mdsd_doan_duong", m, d.chu("doan_duong"))  # chọn Đường xong MPLIS đặt lại Đoạn đường

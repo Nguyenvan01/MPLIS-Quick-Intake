@@ -244,6 +244,13 @@ nut_cap_nhat_pc = { by = "css", value = "#btnCapNhatPhieuChuyen" }
 pc_nut_lay_so  = { by = "css", value = "#btnLaySoPC" }   # nút "..." cạnh Số phiếu chuyển, tiêu đề "Lấy số phiếu chuyển" (DOM thật 01/12/2026)
 chu_so_phieu_trung = "Số phiếu chuyển ĐÃ TỒN TẠI"         # hộp khi Cập nhật phiếu với số đã dùng; chỉ có nút Đồng ý
 tb_phieu_chuyen = { by = "text", text = "Cập nhật phiếu chuyển thành công", exact = false }
+# Xem PC → Xuất phiếu chuyển Word (video Liền kề 15/12/2026). Nút Xem PC: DOM thật đã lưu (hộp Xử lý phiếu chuyển); hộp xem phiếu,
+# hai ô tích và nút Xuất: mã MPLIS xulyphieuchuyen.min.js trình duyệt đã lưu (01/12/2026)
+pc_nut_xem     = { by = "css", value = "#btnXemPhieuChuyenThue" }
+modal_xem_pc   = { by = "css", value = "[id^=mdlXemPhieuChuyenThue]" }   # tiêu đề "Chi tiết phiếu chuyển thuế"
+xem_pc_pho_gd  = { by = "css", value = "#chkHienThiPhoGiamDoc" }          # "Hiển thị người ký là phó giám đốc", mặc định không tích
+xem_pc_template_word = { by = "css", value = "#chkInTheoTemplateWord" }   # "In theo template word", mặc định đã tích
+nut_xuat_word  = { by = "css", value = "#btnXuatPhieuChuyen" }            # "Xuất phiếu chuyển Word": MPLIS gửi form, trả file .docx
 khung_nguoi_mua = { by = "css", value = "#frmNguoiMua" }
 khung_nguoi_ban = { by = "css", value = "#frmNguoiBan" }
 nut_them_nguoi_ban = { by = "css", value = "[id^=btnThemNguoiBan]" }

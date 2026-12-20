@@ -1389,8 +1389,9 @@ def test_lien_ke_chuyen_thue_chi_chay_ho_so_lan_1_da_thanh_cong(cua_so, mau, tmp
     port = FakeLuong()
     hoi = _chuyen_thue(cua_so, qtbot, monkeypatch, port)
     assert hoi[0][1] == "Chuyển thuế 1 hồ sơ?" and "Không Trình ký, không Chuyển" in hoi[0][2]
+    assert "xuất phiếu Word vào" in hoi[0][2] and "Phieu chuyen thue" in hoi[0][2]
     assert port.mo == ["https://x/CapNhatHoSo?id=1"] and port.so_lan_luu == 0
-    assert [x for _, x in port.goi][0] == "lap_phieu_chuyen" and port.goi[-1][1] == "cap_nhat_phieu_chuyen"
+    assert [x for _, x in port.goi][0] == "lap_phieu_chuyen" and port.goi[-1][1] == "xuat_phieu_word"
     assert {r for r, _ in port.goi} == {a.excel_rows[0]}
     assert p.store.get("thue|" + a.key).trang_thai is TrangThai.THANH_CONG
     assert p.store.get(a.key).trang_thai is TrangThai.THANH_CONG and p.store.get(b.key).trang_thai is TrangThai.CHO

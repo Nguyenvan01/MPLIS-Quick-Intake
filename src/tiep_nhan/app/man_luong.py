@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QC
 
 from ..core.batch import LoLuong, nap_lo_luong
 from ..core.chuyen_thue import THUE, can_chuyen_thue, da_chuyen_thue
+from ..mplis.pages.lien_ke import THU_MUC_PHIEU
 from ..core.luong_runner import buoc_lam_tiep
 from ..core.state import TrangThai
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, so_phat_hanh_hop_le
@@ -893,7 +894,8 @@ class TabLuong(QWidget):
         keys = self._nhom()["thue"]
         if not keys or not hop_xac_nhan(
                 self, f"Chuyển thuế {len(keys)} hồ sơ?", f"Tool mở lại từng hồ sơ đã tạo từ {self.file.name}, lập phiếu chuyển thuế, điền phiếu "
-                "rồi bấm Cập nhật phiếu chuyển. Không Trình ký, không Chuyển.", [], f"Chuyển thuế {len(keys)} hồ sơ", nut_huy="Xem lại"):
+                "rồi bấm Cập nhật phiếu chuyển" + (f", xuất phiếu Word vào {THU_MUC_PHIEU}" if "xuat_phieu_word" in self.cfg.buoc else "")
+                + ". Không Trình ký, không Chuyển.", [], f"Chuyển thuế {len(keys)} hồ sơ", nut_huy="Xem lại"):
             return
         viec = []
         for k in keys:

@@ -657,7 +657,7 @@ def test_chuyen_thue_mo_ho_so_lan_1_roi_lam_het_buoc(tmp_path, store):
     ev = chay_thue(cfg, d, port, store)
     assert port.mo == [URL_LK] and port.so_lan_luu == 0
     assert [b for _, b in port.goi] == list(cfg.buoc) == ["lap_phieu_chuyen", "phieu_chuyen_chung", "nguoi_ban", "thua_dat", "nha",
-                                                          "cap_nhat_phieu_chuyen"]
+                                                          "cap_nhat_phieu_chuyen", "xuat_phieu_word"]
     bg = store.get(d.key)
     assert (bg.trang_thai, bg.ma_ho_so) == (TrangThai.THANH_CONG, "BN-9") and ev[-1][1:] == ("Thành công", ev[-1][2], "BN-9")
 
