@@ -5,7 +5,6 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urljoin
 
-from ...domain.chuan_hoa import ten_xa
 from ...domain.models import HoSo
 from ..port import so
 from .tiep_nhan import TiepNhanPage, khop_dien_tich
@@ -144,11 +143,11 @@ class TraCuuPage(TiepNhanPage):
 
     def tim(self, hs: HoSo) -> str | None:
         d = hs.dau
-        xa = ten_xa(d.thua.dia_chi)
+        xa = d.thua.ten_xa
         if not xa:
             raise ValueError(f"Không tách được tên xã từ địa chỉ: {d.thua.dia_chi!r}")
         return chon_trung(self._tim(xa, {"o_so_thua": str(d.thua.so_thua), "o_so_to": str(d.thua.so_to)}), hs)
 
     def doc(self, hs: HoSo, ma_ho_so: str) -> dict[str, str]:
-        kq = self._tim(ten_xa(hs.dau.thua.dia_chi) or "", {"o_so_bien_nhan": ma_ho_so})
+        kq = self._tim(hs.dau.thua.ten_xa or "", {"o_so_bien_nhan": ma_ho_so})
         return gia_tri_doc(kq[0]) if len(kq) == 1 else {}

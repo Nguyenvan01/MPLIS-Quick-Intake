@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, gioi_tinh_cccd, to_decimal, to_int
+from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, gioi_tinh_cccd, ten_xa, to_decimal, to_int
 
 
 class _Base(BaseModel):
@@ -41,6 +41,7 @@ class ThuaDat(_Base):
     ma_phat_hanh: str | None = None
     thoi_han: str | None = None
     dia_chi: str | None = None
+    xa: str | None = None  # cột "Đơn vị hành chính nộp hồ sơ", vd "phường Mỹ Hào"
 
     @field_validator("so_to", "so_thua", mode="before")
     @classmethod
@@ -69,6 +70,12 @@ class ThuaDat(_Base):
         if re.match(r"(?i)(xã|phường|thị trấn|thị xã|huyện)\s", s.rsplit(", ", 1)[-1]):
             s += ", tỉnh Hưng Yên"  # dừng ở cấp xã/huyện là thiếu tỉnh; tool chỉ chạy MPLIS Hưng Yên (tinhId 33)
         return s or None
+
+    @property
+    def ten_xa(self) -> str | None:
+        """Tên xã để tìm thửa: ưu tiên cột Đơn vị hành chính, không có thì tách từ địa chỉ."""
+        xa = re.sub(r"(?i)^\s*(xã|phường|thị trấn)\s+", "", self.xa or "").strip()
+        return xa or ten_xa(self.dia_chi)
 
     @property
     def dia_chi_thua_dat(self) -> str:

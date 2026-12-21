@@ -53,7 +53,7 @@ def kiem_tra_dong(raw: RawRow) -> tuple[DongPhieu | None, list[VanDe]]:
             ben_chuyen=v.get("ben_chuyen"), xac_nhan=v.get("xac_nhan"), nguoi=nguoi,
             thua=ThuaDat(so_to=v.get("so_to"), so_thua=v.get("so_thua"), dien_tich=v.get("dien_tich"),
                          ma_phat_hanh=v.get("ma_phat_hanh"), thoi_han=v.get("thoi_han"),
-                         dia_chi=v.get("dia_chi_thua")),
+                         dia_chi=v.get("dia_chi_thua"), xa=v.get("xa")),
             nha=NhaO(**{k: v.get(k) for k in NhaO.model_fields}),
             mau_nha=v.get("mau_nha"), phan_loai_duong=v.get("phan_loai_duong"), can_bo=v.get("can_bo"),
             nguoi_nop_excel=v.get("nguoi_nop"),

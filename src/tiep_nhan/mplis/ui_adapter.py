@@ -23,7 +23,7 @@ from .pages.dat_nong_nghiep import DatNongNghiepPage
 from .pages.lien_ke import LienKePage
 from .pages.luong import LuongPage
 from .pages.tiep_nhan import HET_PHIEN, TiepNhanPage, da_dang_nhap
-from ..domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa, to_int
+from ..domain.chuan_hoa import chuan_ma_phat_hanh, to_int
 from ..domain.kiem_mplis import TrenMplis
 from .pages.tra_cuu import (API_DS_PHIEU, API_TIM_THUA, API_TRA_HO_SO, TraCuuPage, chon_trung, chua_tra, doc_het_trang, doc_ds_phieu, doi_chieu_thua, gia_tri_doc,
                             tham_so_tim_ca_nhan, tham_so_tim_gcn, tham_so_tim_thua, tham_so_tra_ho_so)
@@ -227,7 +227,7 @@ class PlaywrightMplis:
         return self._ten_qt[ma]
 
     def _xa_id(self, hs: HoSo) -> int:
-        v = self.dm.anh_xa("xa", ten_xa(hs.dau.thua.dia_chi))
+        v = self.dm.anh_xa("xa", hs.dau.thua.ten_xa)
         if not (v and v.isdigit()):
             raise ValueError(f"Chưa có mã xã cho địa chỉ {hs.dau.thua.dia_chi!r}")
         return int(v)
