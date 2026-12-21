@@ -89,6 +89,9 @@ def test_tach_nguoi_khong_dau_phay_truoc_so():
 def test_so_phat_hanh_va_so_tien():
     assert so_phat_hanh_trong("mang số phát hành: BC 482530 được UBND") == "BC 482530"
     assert so_phat_hanh_trong("không có số") is None
+    gcn_a3 = "Giấy chứng nhận quyền sử dụng đất mang số phát hành: DĐ 456467 được Chi nhánh văn phòng đăng ký đất đai cấp"
+    assert so_phat_hanh_trong(gcn_a3) == "DĐ 456467"  # GCN cũ mẫu A3: chữ Đ, 6 chữ số
+    assert so_phat_hanh_trong("số phát hành: dđ456467") == "DĐ 456467"
     assert chu_so("125.000 đồng") == "125000" and chu_so(25000000) == "25000000"
     assert so_chu(25000000.0) == "25000000" and so_chu(46.41) == "46.41" and so_chu(None) == ""
 
