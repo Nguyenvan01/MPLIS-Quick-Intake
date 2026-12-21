@@ -4,7 +4,9 @@
 # Bản người dùng sửa được đặt ở %APPDATA%\NhapPhieuMPLIS\danh_muc.toml (ưu tiên hơn file này).
 
 [loai_nha]
-"Liền kề" = "Nhà ở liên kế"   # cùng loại với "Liên kế", chỉ khác cách viết
+# MPLIS có hai loại riêng: "Nhà ở liền kề" và "Nhà ở liên kế" (người dùng xác nhận 21/12/2026)
+"Liền kề" = "Nhà ở liền kề"
+"Nhà ở liền kề" = "Nhà ở liền kề"
 "Liên kế" = "Nhà ở liên kế"
 "Biệt thự" = "Nhà biệt thự"
 
@@ -13,6 +15,7 @@
 
 [ket_cau]
 "Nhà khung bê tông cốt thép" = "Tường gạch, khung sàn bằng bê tông cốt thép"
+"Tường gạch, khung sàn bằng bê tông cốt thép" = "Tường gạch, khung sàn bằng bê tông cốt thép"
 
 [thoi_han]
 "Lâu dài" = "Lâu dài"

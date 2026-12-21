@@ -183,6 +183,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   dòng thửa (video không làm); thêm bước cuối Xem PC → tích "Hiển thị người ký là phó giám đốc" → Xuất phiếu chuyển Word, lưu
   `Downloads\Phieu chuyen thue\<số biên nhận>_<tên MPLIS>.docx`. Locator lấy từ DOM thật và mã MPLIS đã lưu. Ngày cấp GCN: Excel lưu
   2/10/2026 (ngày 2 tháng 10), video gõ nhầm 10/02/2026; tool điền theo Excel
+  (g) xong 21/12/2026, bản 0.7.7: MPLIS có hai loại nhà riêng "Nhà ở liền kề" và "Nhà ở liên kế" (người dùng xác nhận):
+  Excel "Liền kề"/"Nhà ở liền kề" → "Nhà ở liền kề", "Liên kế" → "Nhà ở liên kế". danh_muc.toml %APPDATA% nay đè lên bản mặc định
+  (không thay hẳn), mặc định cũ sai ở bản người dùng được sửa (`DA_SUA`). Ô Mã đầu vào trống báo "Thiếu Mã đầu vào" thay lỗi pydantic.
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

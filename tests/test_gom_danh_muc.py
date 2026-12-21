@@ -81,3 +81,20 @@ def test_chua_anh_xa_dem_so_ho_so():
     from types import SimpleNamespace as N
     d = N(excel_row=7, nha=N(loai_nha="Lạ", cap_nha=None, ket_cau=None), thua=N(thoi_han=None, dia_chi=None))
     assert DanhMuc({"loai_nha": {}}).chua_anh_xa([N(dong=[d]), N(dong=[d])]) == {("loai_nha", "Lạ"): [7, 7]}
+
+
+def test_lien_ke_va_lien_ke_la_hai_loai_nha_tren_mplis():
+    dm = DanhMuc.doc(CONFIG / "danh_muc.toml")
+    assert dm.anh_xa("loai_nha", "Nhà ở liền kề") == dm.anh_xa("loai_nha", "Liền kề") == "Nhà ở liền kề"
+    assert dm.anh_xa("loai_nha", "Liên kế") == "Nhà ở liên kế"
+    assert dm.anh_xa("ket_cau", "Tường gạch, khung sàn bằng bê tông cốt thép") == "Tường gạch, khung sàn bằng bê tông cốt thép"
+
+
+def test_ban_appdata_cu_van_nhan_gia_tri_mac_dinh_moi(tmp_path):
+    cu = DanhMuc({"loai_nha": {"Liền kề": "Nhà ở liên kế", "Nhà ở liền kề": "Nhà ở liên kế", "Lạ": "Nhà biệt thự"},
+                  "cap_nha": {"III": "Cấp 3 riêng"}})
+    cu.luu(tmp_path / "dm.toml")
+    dm = DanhMuc.doc(tmp_path / "dm.toml", CONFIG / "danh_muc.toml")
+    assert dm.anh_xa("loai_nha", "Liền kề") == dm.anh_xa("loai_nha", "Nhà ở liền kề") == "Nhà ở liền kề"  # mặc định cũ sai: sửa
+    assert dm.anh_xa("loai_nha", "Lạ") == "Nhà biệt thự" and dm.anh_xa("cap_nha", "III") == "Cấp 3 riêng"  # lựa chọn của máy giữ
+    assert dm.anh_xa("loai_nha", "Liên kế") == "Nhà ở liên kế"  # bản cũ thiếu thì lấy mặc định

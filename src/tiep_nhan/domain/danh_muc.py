@@ -16,7 +16,13 @@ TRUONG = {
     "thoi_han": lambda d: d.thua.thoi_han,
     "xa": lambda d: ten_xa(d.thua.dia_chi),
 }
+# Giá trị mặc định cũ đã sai: bản %APPDATA% còn giữ đúng giá trị này thì dùng bản mặc định mới
+DA_SUA = {("loai_nha", "Liền kề"): "Nhà ở liên kế", ("loai_nha", "Nhà ở liền kề"): "Nhà ở liên kế"}
 BAT_BUOC = ("loai_nha", "cap_nha", "ket_cau", "thoi_han")  # trống thì wizard dừng giữa chừng, sau khi hồ sơ đã Lưu
+
+
+def _doc(path: Path) -> dict[str, dict[str, str]]:
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 class DanhMuc:
@@ -25,8 +31,14 @@ class DanhMuc:
         self._map = {bang: {_k(k): v for k, v in vals.items()} for bang, vals in data.items()}
 
     @classmethod
-    def doc(cls, path: Path) -> "DanhMuc":
-        return cls(tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {})
+    def doc(cls, path: Path, mac_dinh: Path | None = None) -> "DanhMuc":
+        """Bản người dùng (path) đè lên bản mặc định, nên bản %APPDATA% cũ vẫn nhận giá trị mặc định mới."""
+        data = _doc(mac_dinh) if mac_dinh and mac_dinh != path else {}
+        for bang, vals in _doc(path).items():
+            for k, v in vals.items():
+                if DA_SUA.get((bang, k)) != v or k not in data.get(bang, {}):
+                    data.setdefault(bang, {})[k] = v
+        return cls(data)
 
     def anh_xa(self, bang: str, gia_tri: str | None) -> str | None:
         if gia_tri in (None, ""):
