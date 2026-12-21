@@ -39,10 +39,11 @@ DU_BANG = {"loai_nha": {"L": "x"}, "cap_nha": {"C": "x"}, "ket_cau": {"K": "x"},
 def _hs_dia_chi(dia_chi: str, **thieu):
     from types import SimpleNamespace as N
     nha = {"loai_nha": "L", "cap_nha": "C", "ket_cau": "K", "dt_xay_dung": 60, "dt_san": 240}
-    thua = {"thoi_han": "T", "dia_chi": dia_chi}
+    thua = {"thoi_han": "T", "dia_chi": dia_chi, "xa": None}
     nha.update({k: v for k, v in thieu.items() if k in nha})
     thua.update({k: v for k, v in thieu.items() if k in thua})
-    return N(dong=[N(excel_row=7, nha=N(**nha), thua=N(**thua))])
+    from tiep_nhan.domain.models import ThuaDat
+    return N(dong=[N(excel_row=7, nha=N(**nha), thua=ThuaDat(so_to=1, so_thua=1, **thua))])
 
 
 @pytest.mark.parametrize("trong", [None, ""])
@@ -98,3 +99,15 @@ def test_ban_appdata_cu_van_nhan_gia_tri_mac_dinh_moi(tmp_path):
     assert dm.anh_xa("loai_nha", "Liền kề") == dm.anh_xa("loai_nha", "Nhà ở liền kề") == "Nhà ở liền kề"  # mặc định cũ sai: sửa
     assert dm.anh_xa("loai_nha", "Lạ") == "Nhà biệt thự" and dm.anh_xa("cap_nha", "III") == "Cấp 3 riêng"  # lựa chọn của máy giữ
     assert dm.anh_xa("loai_nha", "Liên kế") == "Nhà ở liên kế"  # bản cũ thiếu thì lấy mặc định
+
+
+def test_khong_tim_thay_xa_bao_ngay_khi_nap_file():
+    dm = DanhMuc({**DU_BANG, "xa": {"Mỹ Hào": "12345"}})
+    loi = dm.kiem_tra([_hs_dia_chi("LK01-24. Khu nhà ở liền kề. phường Mỹ Hào. tỉnh Hưng Yên")])
+    assert [(v.ma, v.muc) for v in loi] == [("BR-05", "loi")] and "Đơn vị hành chính nộp hồ sơ" in loi[0].noi_dung
+    assert dm.kiem_tra([_hs_dia_chi("LK01-24. Khu nhà ở liền kề. phường Mỹ Hào", xa="phường Mỹ Hào")]) == []
+
+
+def test_ket_cau_ghi_dau_cham_van_khop():
+    dm = DanhMuc.doc(CONFIG / "danh_muc.toml")
+    assert dm.anh_xa("ket_cau", "Tường gạch. khung sàn bằng bê tông cốt thép") == "Tường gạch, khung sàn bằng bê tông cốt thép"

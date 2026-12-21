@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import openpyxl
 from tiep_nhan.core.batch import nap_lo
 from tiep_nhan.domain.danh_muc import DanhMuc
@@ -77,3 +79,29 @@ def test_doc_cot_nguoi_nop(mau, tmp_path):
     f = tmp_path / "co_nguoi_nop.xlsx"
     wb.save(f)
     assert read_phieu(f).rows[0].values["nguoi_nop"] == "NGUYỄN THỊ AN"
+
+
+MAU_TAI = Path(__file__).parents[1] / "assets" / "mau" / "phieu_chuyen_mau.xlsx"
+
+
+def _cot(ws, ten: str) -> int:
+    return next(c.column for c in ws[4] if c.value == ten)
+
+
+def test_mau_tai_ve_co_cot_xa_va_vi_tri_thua_dat():
+    ws = openpyxl.load_workbook(MAU_TAI).active
+    xa, vi_tri = _cot(ws, "Đơn vị hành chính nộp hồ sơ"), _cot(ws, "Vị trí thửa đất")
+    nhom = next(m for m in ws.merged_cells.ranges if m.min_row == 3 and ws.cell(3, m.min_col).value == "Thửa đất")
+    assert vi_tri == xa + 1 and nhom.min_col < xa and nhom.max_col == vi_tri
+    assert ws.cell(4, xa).comment and ws.cell(4, vi_tri).comment
+    r = read_phieu(MAU_TAI)
+    v = r.rows[0].values
+    assert v["xa"] == "xã Nghĩa Trụ" and v["dia_chi_thua"].startswith("AD99-01, Khu đô thị Đại An")
+
+
+def test_cot_duong_cua_nhom_thue_khong_bi_lay_lam_dia_chi(tmp_path):
+    wb = openpyxl.load_workbook(MAU_TAI)
+    ws = wb.active
+    ws.cell(4, _cot(ws, "Vị trí thửa đất"), "Ghi chú")  # file thiếu cột địa chỉ, chỉ còn "Đường" của nhóm Thuế
+    wb.save(tmp_path / "f.xlsx")
+    assert "dia_chi_thua" not in read_phieu(tmp_path / "f.xlsx").columns

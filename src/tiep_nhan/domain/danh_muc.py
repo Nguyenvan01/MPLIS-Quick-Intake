@@ -14,7 +14,7 @@ TRUONG = {
     "cap_nha": lambda d: d.nha.cap_nha,
     "ket_cau": lambda d: d.nha.ket_cau,
     "thoi_han": lambda d: d.thua.thoi_han,
-    "xa": lambda d: ten_xa(d.thua.dia_chi),
+    "xa": lambda d: d.thua.ten_xa,
 }
 # Giá trị mặc định cũ đã sai: bản %APPDATA% còn giữ đúng giá trị này thì dùng bản mặc định mới
 DA_SUA = {("loai_nha", "Liền kề"): "Nhà ở liên kế", ("loai_nha", "Nhà ở liền kề"): "Nhà ở liên kế"}
@@ -76,6 +76,10 @@ class DanhMuc:
         out: list[VanDe] = []
         for hs in ho_so:
             for d in hs.dong:
+                if "xa" in self._map and not d.thua.ten_xa:  # không có xã thì đến lúc chạy mới dừng ở bước tìm thửa
+                    out.append(VanDe(excel_row=d.excel_row, muc="loi", ma="BR-05",
+                                     noi_dung="Không tìm thấy tên xã: điền cột Đơn vị hành chính nộp hồ sơ, hoặc ghi Vị trí thửa đất "
+                                              "ngăn bằng dấu phẩy (…, phường Mỹ Hào, tỉnh Hưng Yên)"))
                 if nhieu_xa(d.thua.dia_chi):
                     out.append(VanDe(excel_row=d.excel_row, muc="canh_bao", ma="BR-05",
                                      noi_dung=f"Địa chỉ ghi nhiều xã, tool dùng xã đầu tiên: {ten_xa(d.thua.dia_chi)}"))

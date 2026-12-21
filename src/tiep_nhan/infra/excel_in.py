@@ -45,6 +45,8 @@ COLUMN_MAP: dict[str, str] = {
     "mã phát hành": "ma_phat_hanh",
     "thời hạn sử dụng đất": "thoi_han",
     "đường": "dia_chi_thua",
+    "vị trí thửa đất": "dia_chi_thua",
+    "đơn vị hành chính nộp hồ sơ": "xa",
     "loại nhà": "loai_nha",
     "cấp nhà": "cap_nha",
     "diện tích xây dựng (m2)": "dt_xay_dung",
@@ -125,6 +127,8 @@ def read_phieu(path: str | Path, sheet: str | None = None) -> ReadResult:
             key = f"{group}_{PERSON_FIELDS[label]}"
         else:
             key = COLUMN_MAP.get(label)
+        if upper == "thuế" and key != "ma_dau_vao":  # nhóm Thuế có cột "Đường", "Loại nhà"... riêng: không lấy nhầm cho hồ sơ
+            continue
         if key is None:
             unmapped.append(f"{get_column_letter(c)}: {label}")
         elif key not in columns:

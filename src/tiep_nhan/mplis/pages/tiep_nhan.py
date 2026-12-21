@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 from loguru import logger
 from playwright.sync_api import Locator, TimeoutError as PwTimeout, expect
 
-from ...domain.chuan_hoa import chuan_ma_phat_hanh, ten_xa
+from ...domain.chuan_hoa import chuan_ma_phat_hanh
 from ...domain.danh_muc import DanhMuc
 from ...domain.models import DongPhieu, HoSo, Nguoi
 from ..api_ghi import DUONG_DAN_HO_SO, khop_duoi_ten
@@ -152,7 +152,7 @@ class TiepNhanPage(BasePage):
         if len(hs.dong) != 1:
             raise NotImplementedError("Chưa xác minh luồng gộp nhiều dòng vào một hồ sơ")
         d = hs.dau
-        xa = ten_xa(d.thua.dia_chi)
+        xa = d.thua.ten_xa
         if not xa:
             raise ValueError(f"Không tách được tên xã từ địa chỉ: {d.thua.dia_chi!r}")
         cfg = self.L.data[self.P]
