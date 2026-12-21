@@ -40,12 +40,16 @@ def _nguoi(v: dict, prefix: str, vai_tro: str, notes: list[tuple[str, str]]) -> 
 def kiem_tra_dong(raw: RawRow) -> tuple[DongPhieu | None, list[VanDe]]:
     v, r = raw.values, raw.excel_row
     notes: list[tuple[str, str]] = []
+    ma = v.get("ma_dau_vao")
+    ma = str(int(ma)) if isinstance(ma, float) and ma.is_integer() else str(ma or "").strip()  # ô số 1230.0 -> "1230"
+    if not ma:
+        return None, [VanDe(excel_row=r, muc="loi", ma="BR-03", noi_dung="Thiếu Mã đầu vào (hoặc Số hợp đồng)")]
     try:
         nguoi = tuple(x for x in (_nguoi(v, "ong", "Ông", notes), _nguoi(v, "ba", "Bà", notes)) if x)
         if not nguoi:
             return None, [VanDe(excel_row=r, muc="loi", ma="BR-01", noi_dung="Không có người nhận nào có họ tên")]
         dong = DongPhieu(
-            excel_row=r, stt=v.get("stt"), ma_dau_vao=v.get("ma_dau_vao"),
+            excel_row=r, stt=v.get("stt"), ma_dau_vao=ma,
             ben_chuyen=v.get("ben_chuyen"), xac_nhan=v.get("xac_nhan"), nguoi=nguoi,
             thua=ThuaDat(so_to=v.get("so_to"), so_thua=v.get("so_thua"), dien_tich=v.get("dien_tich"),
                          ma_phat_hanh=v.get("ma_phat_hanh"), thoi_han=v.get("thoi_han"),

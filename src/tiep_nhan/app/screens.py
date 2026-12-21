@@ -86,7 +86,7 @@ class Phien:
 def phien_mac_dinh() -> Phien:
     s = Settings.load()
     L = Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml"))
-    dm = DanhMuc.doc(config_file("danh_muc.toml"))
+    dm = DanhMuc.doc(config_file("danh_muc.toml"), resource_dir() / "danh_muc.toml")
     td = TrinhDuyet(s)
     return Phien(settings=s, store=StateStore(STATE_DB), dm=dm, tao_port=lambda: PlaywrightMplis(s, L, dm, td), trinh_duyet=td)
 

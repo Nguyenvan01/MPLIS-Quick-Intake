@@ -249,3 +249,20 @@ def test_chuan_ten_khong_phan_biet_kieu_bo_dau():
     assert chuan_ten("Hoà") == chuan_ten("Hòa") and chuan_ten("Khoẻ") == chuan_ten("Khỏe")
     assert chuan_ten("Thủy") != chuan_ten("Thúy") and chuan_ten("Thuỷ") != chuan_ten("Thuy")
     assert chuan_ten("Nguyễn Văn Ấn") == chuan_ten("nguyễn văn ấn")
+
+
+def _ma(ma):
+    return kiem_tra_dong(RawRow(excel_row=6, values={"stt": 1, "ma_dau_vao": ma, "so_to": 2, "so_thua": 1133,
+                                                     "ong_ho_ten": "Người A"}))
+
+
+@pytest.mark.parametrize("ma,ra", [(1230, "1230"), (1230.0, "1230")])
+def test_ma_dau_vao_la_so_thi_doc_thanh_chu(ma, ra):
+    dong, _ = _ma(ma)
+    assert dong is not None and dong.ma_dau_vao == ra
+
+
+@pytest.mark.parametrize("ma", [None, "  "])
+def test_ma_dau_vao_trong_bao_de_hieu(ma):
+    dong, loi = _ma(ma)
+    assert dong is None and loi[0].ma == "BR-03" and loi[0].noi_dung == "Thiếu Mã đầu vào (hoặc Số hợp đồng)"

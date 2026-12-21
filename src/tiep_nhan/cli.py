@@ -20,7 +20,7 @@ from .infra.logging import che_so_trong_chu
 
 def _lo(args):
     from .core.batch import nap_lo
-    return nap_lo(Path(args.file), DanhMuc.doc(config_file("danh_muc.toml")), CheDoGom(args.gop),
+    return nap_lo(Path(args.file), DanhMuc.doc(config_file("danh_muc.toml"), resource_dir() / "danh_muc.toml"), CheDoGom(args.gop),
                   mac_dinh={"can_bo": args.can_bo, "thoi_han": Settings.load().thoi_han_mac_dinh})
 
 
@@ -48,7 +48,7 @@ def _mplis():
     from .mplis.locators import Locators
     from .mplis.ui_adapter import PlaywrightMplis
     s = Settings.load()
-    return s, PlaywrightMplis(s, Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml")), DanhMuc.doc(config_file("danh_muc.toml")))
+    return s, PlaywrightMplis(s, Locators.doc(resource_dir() / "locators.toml", config_file("locators.toml")), DanhMuc.doc(config_file("danh_muc.toml"), resource_dir() / "danh_muc.toml"))
 
 
 def cmd_kiem_locator(args) -> int:
