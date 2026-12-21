@@ -189,6 +189,7 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   (h) xong 21/12/2026, bản 0.7.8: thêm cột "Đơn vị hành chính nộp hồ sơ" (không bắt buộc, vd "phường Mỹ Hào") trước cột địa chỉ,
   đổi tên "Đường" thành "Vị trí thửa đất" (file cũ ghi "Đường" vẫn đọc). Tên xã ưu tiên cột mới, không có thì tách từ địa chỉ;
   không ra xã thì báo BR-05 ngay lúc nạp. Cột của nhóm Thuế (trừ Mã đầu vào) không còn bị lấy nhầm cho hồ sơ (vd "Đường" ở AM).
+  (i) xong 21/12/2026, bản 0.7.9: cột Đơn vị hành chính ghi "phường Mỹ Hào, tỉnh Hưng Yên" thì lấy "Mỹ Hào" (phần trước dấu phẩy).
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).
