@@ -110,5 +110,5 @@ def chuan_ma_phat_hanh(value: Any) -> str | None:
     if value is None or value == "":
         return None
     s = re.sub(r"\s+", " ", str(value)).strip().upper()
-    m = re.fullmatch(r"([A-Z]{2})\s?(\d+)", s)
+    m = re.fullmatch(r"([A-ZĐ]{2})\s?(\d+)", s)
     return f"{m.group(1)} {m.group(2)}" if m else s

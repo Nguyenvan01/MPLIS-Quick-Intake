@@ -134,7 +134,7 @@ def dem_so_giay_to(o: Any) -> int:
 
 def so_phat_hanh_trong(o: Any) -> str | None:
     """'...mang số phát hành: BC 482530 được UBND...' -> 'BC 482530'."""
-    m = re.search(r"số phát hành\s*:?\s*([A-Za-z]{2}\s?\d+)", str(o or ""), re.IGNORECASE)
+    m = re.search(r"số phát hành\s*:?\s*([A-Za-zĐđ]{2}\s?\d+)", str(o or ""), re.IGNORECASE)  # GCN cũ mẫu A3: "DĐ 456467"
     return chuan_ma_phat_hanh(m.group(1)) if m else None
 
 
