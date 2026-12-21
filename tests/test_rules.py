@@ -273,6 +273,8 @@ def test_ten_xa_uu_tien_cot_don_vi_hanh_chinh():
     cham = "LK01-24. Khu nhà ở liền kề để bán Phúc Thành. phường Mỹ Hào. tỉnh Hưng Yên"
     assert ThuaDat(so_to=7, so_thua=1516, dia_chi=cham, xa="phường Mỹ Hào").ten_xa == "Mỹ Hào"
     assert ThuaDat(so_to=7, so_thua=1516, dia_chi=cham, xa=" Mỹ Hào ").ten_xa == "Mỹ Hào"
+    assert ThuaDat(so_to=7, so_thua=1516, dia_chi=cham, xa="phường Mỹ Hào, tỉnh Hưng Yên").ten_xa == "Mỹ Hào"
+    assert ThuaDat(so_to=7, so_thua=1516, dia_chi=cham, xa="Mỹ Hào, tỉnh Hưng Yên").ten_xa == "Mỹ Hào"
     assert ThuaDat(so_to=7, so_thua=1516, dia_chi="AD1, Khu A, Xã Nghĩa Trụ").ten_xa == "Nghĩa Trụ"
     dong, _ = kiem_tra_dong(RawRow(excel_row=6, values={"stt": 1, "ma_dau_vao": "M-1", "so_to": 7, "so_thua": 1516,
                                                          "ong_ho_ten": "Người A", "dia_chi_thua": cham, "xa": "phường Mỹ Hào"}))

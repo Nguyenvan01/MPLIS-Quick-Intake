@@ -74,7 +74,7 @@ class ThuaDat(_Base):
     @property
     def ten_xa(self) -> str | None:
         """Tên xã để tìm thửa: ưu tiên cột Đơn vị hành chính, không có thì tách từ địa chỉ."""
-        xa = re.sub(r"(?i)^\s*(xã|phường|thị trấn)\s+", "", self.xa or "").strip()
+        xa = ten_xa(self.xa) or (self.xa or "").split(",")[0].strip()  # "phường Mỹ Hào, tỉnh Hưng Yên" -> "Mỹ Hào"
         return xa or ten_xa(self.dia_chi)
 
     @property
