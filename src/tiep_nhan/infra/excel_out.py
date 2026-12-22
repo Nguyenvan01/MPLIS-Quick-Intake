@@ -20,7 +20,7 @@ def ghi_ket_qua(goc: Path, header_row: int, ket_qua: list[KetQuaDong], sheet: st
                 dich: Path | None = None) -> Path:
     dich = dich or goc.with_name(f"{goc.stem}_ket_qua.xlsx")
     wb = load_workbook(goc)
-    ws = wb[sheet] if sheet else wb.worksheets[0]
+    ws = wb[sheet] if sheet in wb.sheetnames else wb.worksheets[0]  # như excel_luong.doc_file
     c0 = ws.max_column + 1
     for i, title in enumerate(("Mã hồ sơ MPLIS", "Trạng thái", "Ghi chú")):
         cell = ws.cell(header_row, c0 + i, title)

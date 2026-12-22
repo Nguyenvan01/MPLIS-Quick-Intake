@@ -28,6 +28,9 @@ _THUA_NN = {"soHieuToBanDo": 57, "dienTich": 696, "diaChi": "Thửa 1075, tờ 5
                     {"soPhatHanh": "BC 000001", "soVaoSo": "CH 00001", "chu": "Lê Văn Bán"}]}
 THUA = {(1075, 57): dict(_THUA_NN, soThuTuThua=1075, thuaDatId=901075),  # thuaDatId như bản ghi thật
         (1076, 57): dict(_THUA_NN, soThuTuThua=1076, thuaDatId=901076, gcn=[{"soPhatHanh": "BC 000002", "soVaoSo": "CH 00002", "chu": "Lê Văn Bán"}])}
+for _so_thua, _mdsd in ((1077, [["LUC", 45], ["LUC", 651]]), (1078, [["LUC", 45], ["CLN", 651]])):  # phiếu chuyển có 2 dòng mục đích
+    THUA[(_so_thua, 57)] = dict(_THUA_NN, soThuTuThua=_so_thua, thuaDatId=900000 + _so_thua, mdsd=_mdsd,
+                                gcn=[{"soPhatHanh": f"BC 00{_so_thua}", "soVaoSo": "CH 00003", "chu": "Lê Văn Bán"}])
 THUA_CC = {"soThuTuThua": 999, "soHieuToBanDo": 99, "dienTich": 1200, "mucDich": "ODT"}  # thửa có sẵn ở phiếu chuyển chung cư
 
 # Tra cứu tổ chức: một tên gần giống, một dòng khác số giấy tờ, rồi nhiều dòng giống hệt (video: 66 dòng) → tool lấy dòng đầu.
@@ -142,7 +145,8 @@ class MplisGia:
             nha = f"Căn hộ {g['can_ho']['soHieuCanHo']}" if "can_ho" in g else ""
         return {"id": hs["Id"], "soBienNhan": hs["soBienNhan"], "luong": hs["luong"], "daChuyen": "can_bo" in hs,
                 "nguoiMua": mua, "nguoiBan": ban, "gcn": gcn, "nha": nha, "maVach": "AB1234567", "soGcn": "CS 00123",
-                "thua": {k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich", "mucDich")}}
+                "thua": {**{k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich", "mucDich")},
+                         "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]}}
 
     # ----- lệnh -----
     def _lenh(self, duong_dan: str, than: dict) -> dict:

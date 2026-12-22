@@ -192,10 +192,21 @@ class LuongPage(ChuyenQuyenPage):
             raise RuntimeError(f"Bảng {mo_ta} có {dong.count()} dòng, cần người chọn")
         return dong.first
 
-    def _sua(self, khung: str, nut: str, hop: str, mo_ta: str) -> Locator:
-        """Chọn dòng duy nhất của bảng → Chỉnh sửa/Sửa → trả hộp vừa mở."""
+    def _so_dong_cung_muc_dich(self, khung: str, mo_ta: str) -> int:
+        """Bảng mục đích/vị trí của phiếu chuyển: nhiều dòng chỉ làm khi cùng mục đích (cột 3, như MPLIS thật), vd LUC 45 m² +
+        LUC 225 m² (người dùng 22/12/2026). Excel chỉ có một giá đất, khác mục đích thì giá có thể khác nên dừng cho người chọn."""
+        dong = self._dong_bang(self._lh(khung, self._pc()))
+        expect(dong.first).to_be_visible()
+        n = dong.count()
+        md = {self._o_bang(dong.nth(i))[2] for i in range(n)} if n > 1 else set()
+        if len(md) > 1:
+            raise RuntimeError(f"Bảng {mo_ta} có {n} dòng khác mục đích ({', '.join(sorted(md))}), cần người chọn")
+        return n
+
+    def _sua(self, khung: str, nut: str, hop: str, mo_ta: str, i: int | None = None) -> Locator:
+        """Chọn dòng duy nhất (hoặc dòng thứ i) của bảng → Chỉnh sửa/Sửa → trả hộp vừa mở."""
         k = self._lh(khung, self._pc())
-        self._mot_dong(k, mo_ta).click()
+        (self._mot_dong(k, mo_ta) if i is None else self._dong_bang(k).nth(i)).click()
         self._lh(nut, k).click()
         return self._thay(hop)
 
@@ -289,17 +300,19 @@ class LuongPage(ChuyenQuyenPage):
         self._tab("tab_pc_thua")
         if cap_nhat_thua:
             self._cap_nhat(self._sua("khung_thua", "nut_chinh_sua", "modal_thua", "thửa đất"), "tb_thua_dat")
-        m = self._sua("khung_mdsd", "nut_chinh_sua", "modal_mdsd", "mục đích sử dụng")
-        self._chon("mdsd_duong", m, d.chu("duong"))
-        self._chon("mdsd_doan_duong", m, d.chu("doan_duong"))  # chọn Đường xong MPLIS đặt lại Đoạn đường
-        self._cap_nhat(m, "tb_mdsd")
-        m = self._sua("khung_vi_tri", "nut_chinh_sua", "modal_vi_tri", "vị trí")
-        if vi_tri:
-            self._chon("vt_vi_tri", m, vi_tri)
-        self._go("vt_gia_dat", m, chu_so(d.gia_tri.get("gia_dat")))
-        if he_so:
-            self._go("vt_he_so", m, he_so)
-        self._cap_nhat(m, "tb_vi_tri")
+        for i in range(self._so_dong_cung_muc_dich("khung_mdsd", "mục đích sử dụng")):
+            m = self._sua("khung_mdsd", "nut_chinh_sua", "modal_mdsd", "mục đích sử dụng", i)
+            self._chon("mdsd_duong", m, d.chu("duong"))
+            self._chon("mdsd_doan_duong", m, d.chu("doan_duong"))  # chọn Đường xong MPLIS đặt lại Đoạn đường
+            self._cap_nhat(m, "tb_mdsd")
+        for i in range(self._so_dong_cung_muc_dich("khung_vi_tri", "vị trí")):
+            m = self._sua("khung_vi_tri", "nut_chinh_sua", "modal_vi_tri", "vị trí", i)
+            if vi_tri:
+                self._chon("vt_vi_tri", m, vi_tri)
+            self._go("vt_gia_dat", m, chu_so(d.gia_tri.get("gia_dat")))
+            if he_so:
+                self._go("vt_he_so", m, he_so)
+            self._cap_nhat(m, "tb_vi_tri")
 
     def cap_nhat_phieu_chuyen(self, d: DongLuong, ctx: dict[str, str]) -> None:
         """Bước cuối của video: tab Phiếu chuyển → "Cập nhật phiếu chuyển". Không trình ký, không chuyển.

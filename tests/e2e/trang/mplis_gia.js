@@ -477,8 +477,9 @@ LAM.lapPc = b => {
     veNguoi();
     const t = HS.thua;
     veBang($('#frmPhieuChuyenThueThuaDat tbody', m), [[t.soThuTuThua, t.soHieuToBanDo, `${t.dienTich} m²`]], 3);
-    veBang($('#frmPhieuChuyenThueThuaMucDich tbody', m), [[t.mucDich, `${t.dienTich} m²`]], 2);
-    veBang($('#frmPhieuChuyenThueViTri tbody', m), [['Vị trí 1', '']], 2);
+    // như MPLIS thật: cột 3 là Mục đích sử dụng ở cả hai bảng, mỗi mục đích một dòng
+    veBang($('#frmPhieuChuyenThueThuaMucDich tbody', m), t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, dt, '', '']), 6);
+    veBang($('#frmPhieuChuyenThueViTri tbody', m), t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, '', '', '', dt]), 7);
     veBang($('#frmPhieuChuyenThueNha tbody', m), HS.nha ? [[HS.nha, '']] : [], 2);
     moHop(m);
   });

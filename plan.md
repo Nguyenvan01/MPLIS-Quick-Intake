@@ -191,6 +191,8 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   không ra xã thì báo BR-05 ngay lúc nạp. Cột của nhóm Thuế (trừ Mã đầu vào) không còn bị lấy nhầm cho hồ sơ (vd "Đường" ở AM).
   (i) xong 21/12/2026, bản 0.7.9: cột Đơn vị hành chính ghi "phường Mỹ Hào, tỉnh Hưng Yên" thì lấy "Mỹ Hào" (phần trước dấu phẩy).
   (j) xong 21/12/2026, bản 0.8.0: Đất nông nghiệp đọc được số phát hành GCN cũ mẫu A3 có chữ Đ ("DĐ 456467", 6 chữ số).
+  (k) xong 22/12/2026, bản 0.8.1: phiếu chuyển thuế có nhiều dòng Mục đích/Vị trí cùng mục đích (vd LUC 45 m² + LUC 225 m²) thì sửa
+  từng dòng như nhau; khác mục đích vẫn dừng. Tab Đất nông nghiệp: file không có sheet cấu hình ("Sheet1") thì đọc/ghi sheet đầu.
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).

@@ -697,3 +697,20 @@ def test_chuyen_thue_khong_co_chay_thu(tmp_path, store):
     cfg, d = _lo_thue(tmp_path)
     with pytest.raises(ValueError, match="chạy thử"):
         chay_thue(cfg, d, FakeLuong(), store, dry=True)
+
+
+def test_file_khong_co_sheet_cau_hinh_thi_doc_va_ghi_sheet_dau(tmp_path):
+    """Danh sách thật có sheet "Trọn thửa" (đầu) và "1 phần tách", không có "Sheet1": làm sheet đầu (người dùng 22/12/2026)."""
+    from openpyxl import load_workbook
+    from tiep_nhan.infra.excel_out import KetQuaDong, ghi_ket_qua
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file(tmp_path, cfg, [DONG_NN])
+    wb = load_workbook(f)
+    wb.active.title = "Trọn thửa"
+    wb.create_sheet("1 phần tách")
+    wb.save(f)
+    lo = nap_lo_luong(f, cfg)
+    assert not [v for v in lo.van_de if v.muc == "loi"] and len(lo.dong) == 1
+    ra = load_workbook(ghi_ket_qua(f, cfg.so_dong_tieu_de, [KetQuaDong(lo.dong[0].excel_row, "H31-1", "Thành công", "")],
+                                   sheet=cfg.sheet, dich=tmp_path / "kq.xlsx"))
+    assert "H31-1" in [c.value for c in ra["Trọn thửa"][lo.dong[0].excel_row]] and ra["1 phần tách"].max_column == 1

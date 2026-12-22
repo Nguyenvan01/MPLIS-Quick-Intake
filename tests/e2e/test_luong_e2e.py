@@ -359,3 +359,24 @@ def test_chay_that_roi_chuyen_thue_thanh_hai_luot(mplis, gia, store, tmp_path, m
     assert gia.ghi(hs, "phieu_chuyen")["soPhieuChuyen"] and "mdsd" in hs["ghi"] and "trinh_ky" not in hs["ghi"]
     assert len(gia.ho_so) == 1 and len(gia.da_goi("TiepNhanHoSo")) == 1  # không tạo hồ sơ thứ hai
     assert not can_chuyen_thue(cfg, store, dong[0].key)
+
+
+@pytest.mark.parametrize("so_thua, xong", [(1077, True), (1078, False)])
+def test_dat_nong_nghiep_chuyen_thue_thua_hai_dong_muc_dich(mplis, gia, store, tmp_path, so_thua, xong):
+    """Thửa có 2 dòng mục đích (LUC 45 m² + LUC 225 m², người dùng gửi 22/12/2026): cùng mục đích thì sửa từng dòng như nhau;
+    khác mục đích (LUC + CLN) thì giá đất có thể khác nên vẫn dừng cho người chọn."""
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [dict(DONG_NN, so_thua=so_thua,
+                    gcn_cu=f"Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 00{so_thua} được UBND huyện X cấp")])
+    tao, thue = cfg.tach_thue()
+    assert chay(mplis, tao, dong, store)[-1][1] == "Thành công"
+    hs, bg = gia.ho_so[0], store.get(dong[0].key)
+    ev = []
+    LuongRunner(thue, [], mplis, store, dry_run=False, on_event=lambda *e: ev.append(e)).chay_ho_so_co_san(
+        [(replace(dong[0], key=THUE + dong[0].key), bg.duong_dan, bg.ma_ho_so)])
+    if xong:
+        assert ev[-1][1] == "Thành công", ev
+        assert len(hs["ghi"]["mdsd"]) == 2 and len(hs["ghi"]["vi_tri"]) == 2
+        assert {x["maDuong"] for x in hs["ghi"]["mdsd"]} == {gia.ghi(hs, "mdsd")["maDuong"]}
+    else:
+        assert ev[-1][1] != "Thành công" and "khác mục đích" in str(ev[-1]), ev
+        assert "mdsd" not in hs["ghi"]

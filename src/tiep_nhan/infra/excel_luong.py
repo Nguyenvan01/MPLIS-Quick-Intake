@@ -10,7 +10,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Font
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from .excel_in import ExcelFormatError, _merged_lookup, clean, norm
+from .excel_in import _merged_lookup, clean, norm
 
 
 def lam_sach(v: Any) -> Any:
@@ -31,9 +31,7 @@ def khop_tieu_de(o: Any, tieu_de: str) -> bool:
 def doc_file(path: str | Path, sheet: str, so_dong_tieu_de: int, cot: dict[str, dict[str, str]]) -> tuple[list[tuple[int, dict[str, Any]]], list[str]]:
     """Trả (các dòng (số dòng Excel, {trường: giá trị}), lỗi tiêu đề BR-10). Dòng trống hết các cột khai báo bị bỏ qua."""
     wb = load_workbook(path, data_only=True)
-    if sheet and sheet not in wb.sheetnames:
-        raise ExcelFormatError(f"Không có sheet '{sheet}' (file có: {', '.join(wb.sheetnames)})")
-    ws = wb[sheet] if sheet else wb.worksheets[0]
+    ws = wb[sheet] if sheet in wb.sheetnames else wb.worksheets[0]  # không có sheet cấu hình ("Sheet1") thì sheet đầu; sai sheet thì BR-10
     gop = _merged_lookup(ws)
 
     def o(r: int, c: int) -> Any:
@@ -60,7 +58,7 @@ def cot_theo_tieu_de(path: str | Path, sheet: str, so_dong_tieu_de: int, cot: di
     vào" của nhóm Thuế Liền kề): người dùng thêm/bớt cột phía trước vẫn đọc đúng, và tiêu đề trùng ở phần trước (Đường, Cấp nhà)
     không bị lấy nhầm. Trường không thấy giữ chữ cột cấu hình để doc_file báo BR-10."""
     wb = load_workbook(path, data_only=True)
-    ws = wb[sheet] if sheet else wb.worksheets[0]
+    ws = wb[sheet] if sheet in wb.sheetnames else wb.worksheets[0]
     gop = _merged_lookup(ws)
     td = [[ws.cell(*gop.get((r, c), (r, c))).value for r in range(1, so_dong_tieu_de + 1)] for c in range(1, ws.max_column + 1)]
     ra, tu = {}, 0
