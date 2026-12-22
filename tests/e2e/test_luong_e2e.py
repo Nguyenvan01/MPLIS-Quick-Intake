@@ -118,7 +118,7 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
     tn = hs["tiep_nhan"]
     assert tn["xaId"] == "Xã Mễ Sở (huyện Văn Giang cũ)" and "_đối với thủ tục chuyển đổi" in tn["quytrinh"]
     assert (tn["thua"]["soThuTuThua"], tn["thua"]["soHieuToBanDo"]) == (1075, 57)
-    assert tn["hoTenNguoiNopHoSo"] == "Lê Văn Bán"
+    assert (tn["hoTenNguoiNopHoSo"], tn["giayChungMinh"], tn["diachi"]) == ("CÔNG TY THỬ", "0000000002", "Xã A, tỉnh B")  # người dùng chốt 22/12/2026: người nộp là công ty (R, T, U)
     assert tn["diaChiTaiSan"] == hs["thua"]["diaChi"]  # hộp "Cập nhật địa chỉ tài sản": đã bấm Đồng ý
     # popup GCN: MPLIS tích sẵn BC 000009; tool bỏ tích và chỉ chọn số phát hành ghi ở cột L
     assert gia.ghi(hs, "AddGiayChungNhanVaoThanhPhanHoSo")["soPhatHanh"] == ["BC 000001"]
@@ -144,13 +144,12 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
 
 def test_dat_nong_nghiep_ten_cot_b_khac_mplis_van_chay(mplis, gia, store, tmp_path):
     """Người dùng chốt 02/12/2026: tên người chuyển nhượng ở cột B được phép khác tên MPLIS lấy từ GCN cũ
-    (người nộp tự điền, người bán trên phiếu chuyển): không kiểm, tool chạy tiếp và giữ tên MPLIS."""
+    (người bán trên phiếu chuyển): không kiểm, tool chạy tiếp và giữ tên MPLIS."""
     khac = DONG_NN["ben_chuyen"].replace("Lê Văn Bán", "Lê Văn Khác").replace("Phạm Thị Bán", "Phạm Thị Khác")
     cfg, dong = nap(tmp_path, "dat_nong_nghiep", [dict(DONG_NN, ben_chuyen=khac)])
     ev = chay(mplis, cfg, dong, store)
     hs = gia.ho_so[0]
     assert ev[-1][1] == "Thành công", ev
-    assert hs["tiep_nhan"]["hoTenNguoiNopHoSo"] == "Lê Văn Bán"
     assert [x["hoTen"] for x in hs["ghi"]["nguoi_ban"]] == ["Lê Văn Bán", "Phạm Thị Bán"]
 
 

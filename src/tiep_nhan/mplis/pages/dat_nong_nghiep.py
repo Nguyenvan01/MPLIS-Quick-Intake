@@ -16,7 +16,7 @@ class DatNongNghiepPage(LuongPage):
     # ----- A. Tiếp nhận -----
     def tiep_nhan(self, d: DongLuong, ctx: dict[str, str]) -> None:
         """Xã của thửa (cột Địa chỉ) → quy trình 1.012765 → Tìm thửa đất (đối chiếu diện tích) → "Cập nhật địa chỉ tài sản": Đồng ý.
-        MPLIS tự điền người nộp là chủ GCN cũ; tên đó được phép khác cột B (người dùng chốt 02/12/2026), tool không kiểm."""
+        MPLIS tự điền người nộp là chủ GCN cũ; tool chờ xong rồi gõ đè tên, số giấy tờ, địa chỉ công ty cột R, T, U (người dùng chốt 22/12/2026)."""
         self._tiep_nhan_chung(ctx["xa"])
         thua = SimpleNamespace(so_thua=to_int(d.gia_tri["so_thua"]), so_to=to_int(d.gia_tri["so_to"]),
                                dien_tich=to_decimal(d.gia_tri.get("dien_tich")))
@@ -35,6 +35,9 @@ class DatNongNghiepPage(LuongPage):
                 expect(self.tn._el("o_ten_nop")).not_to_have_value("")
             except AssertionError:
                 raise RuntimeError("MPLIS không tự điền người nộp sau khi chọn thửa") from None
+        for o, cot in (("o_ten_nop", "ben_mua_ten"), ("o_giay_nop", "ben_mua_so_giay_to"), ("o_dia_chi_nop", "ben_mua_dia_chi")):
+            self.tn._el(o).fill(d.chu(cot))
+            expect(self.tn._el(o)).to_have_value(d.chu(cot))
 
     def chon_gcn(self, d: DongLuong, ctx: dict[str, str]) -> None:
         """Hộp "Chọn giấy chứng nhận thực hiện biến động": tích GCN có số phát hành ghi trong cột L → Chọn."""
