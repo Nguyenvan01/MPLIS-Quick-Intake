@@ -20,7 +20,7 @@ from collections.abc import Callable
 from loguru import logger
 
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, to_int
-from ..domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, DongLuong, so_chu
+from ..domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, DongLuong, loai_chuyen_quyen, so_chu
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import LuongPort, SoPhatHanhTrung
 from .loi import ly_do_loi
@@ -181,11 +181,16 @@ class LuongRunner:
         ctx = {"can_bo": self.can_bo} | ({"ma_ho_so": ma} if ma else {})
         try:
             ctx["xa"] = self.cfg.xa(d)
+            loai = ""
+            if self.cfg.hang_so.get("tac_vu_mot_phan"):  # Đất NN: trọn giấy hay một phần giấy, quyết định trước mọi bước (chỉ đọc)
+                buoc = "xac_dinh_loai"
+                ctx["loai_chuyen_quyen"] = loai_chuyen_quyen(d.thua, self.port.thua_cua_gcn(ctx["xa"], d))
+                loai = " · " + {"tron_giay": "Trọn giấy", "mot_phan_giay": "Một phần giấy"}[ctx["loai_chuyen_quyen"]]
             for buoc in self.cfg.buoc[tu:]:
                 if buoc == BUOC_LUU and self.dry_run:
                     anh = self.port.chup(d.key)
                     self.port.huy()
-                    self.emit(d.key, "Chạy thử", f"Điền xong phần tiếp nhận, không Lưu. Ảnh: {anh}", "")
+                    self.emit(d.key, "Chạy thử", f"Điền xong phần tiếp nhận, không Lưu{loai}. Ảnh: {anh}", "")
                     self.port.trace_stop(d.key, keep=False)
                     return
                 self.emit(d.key, "Đang chạy", f"Đang làm: {ten_buoc(buoc)}", ma)

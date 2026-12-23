@@ -31,6 +31,7 @@ TEN_BUOC = {
     "phieu_chuyen_chung": "Phiếu chuyển: thông tin chung", "nguoi_mua": "Phiếu chuyển: người mua", "nguoi_ban": "Phiếu chuyển: người bán",
     "thua_dat": "Phiếu chuyển: thửa đất", "nha": "Phiếu chuyển: nhà", "cap_nhat_phieu_chuyen": "Cập nhật phiếu chuyển",
     "xuat_phieu_word": "Xuất phiếu chuyển Word",
+    "xac_dinh_loai": "Xác định trọn giấy / một phần giấy",  # không phải bước cấu hình: runner làm trước bước đầu (Đất NN)
 }
 
 
@@ -197,6 +198,24 @@ class DongLuong:
         ten = " & ".join(n.ho_ten for n in self.nguoi_nhan.nguoi) if self.nguoi_nhan else ""
         nhan = self.chu("ma_can_ho") or (f"tờ {self.chu('so_to')}/thửa {self.chu('so_thua')}" if self.chu("so_thua") else "")
         return " · ".join(x for x in (f"Dòng {self.excel_row}", nhan, ten) if x)
+
+
+def loai_chuyen_quyen(thua: tuple[ThuaExcel, ...], gcn: dict[tuple[int, int], Decimal]) -> str:
+    """Thửa có trong Excel chuyển cho bên nhận; thửa của GCN không có trong Excel vẫn của chủ cũ (người dùng chốt 23/12/2026).
+    Excel đủ mọi thửa của GCN -> "tron_giay"; thiếu -> "mot_phan_giay". Không chắc thì ValueError, không đoán."""
+    if not gcn:
+        raise ValueError("MPLIS không trả thửa nào của GCN")
+    if not thua:
+        raise ValueError("Hồ sơ không có thửa")
+    for t in thua:
+        k = (t.so_to, t.so_thua)
+        if k not in gcn:
+            con = ", ".join(f"tờ {a} thửa {b}" for a, b in sorted(gcn))
+            raise ValueError(f"Tờ {t.so_to} thửa {t.so_thua} không có trong GCN trên MPLIS (GCN có: {con})")
+        if t.dien_tich is not None and t.dien_tich != gcn[k]:
+            raise ValueError(f"Tờ {t.so_to} thửa {t.so_thua}: diện tích Excel {so_chu(float(t.dien_tich))} khác GCN trên MPLIS "
+                             f"{so_chu(float(gcn[k]))}")
+    return "tron_giay" if {(t.so_to, t.so_thua) for t in thua} == set(gcn) else "mot_phan_giay"
 
 
 def _cot(cfg: CauHinhLuong, truong: str) -> str:

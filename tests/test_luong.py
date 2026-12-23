@@ -849,3 +849,82 @@ def test_nap_lo_luong_khong_co_sheet_cau_hinh_thi_ghi_ten_sheet_dau(tmp_path):
     f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]})
     lo = nap_lo_luong(f, cfg)
     assert lo.cfg.sheet == "an phat tron 2 thua" and [t.so_thua for t in lo.dong[0].thua] == [849, 825]
+
+
+# ----- Trọn giấy / một phần giấy theo thửa của GCN trên MPLIS -----
+from tiep_nhan.domain.luong import loai_chuyen_quyen  # noqa: E402
+from tiep_nhan.mplis.port import KhongDungApi as _KhongDungApi  # noqa: E402
+
+MOT_PHAN_TV = "Chuyển quyền một phần giấy"
+
+
+def _cfg_nn_bat():
+    cfg = cau_hinh("dat_nong_nghiep")
+    return replace(cfg, hang_so=cfg.hang_so | {"tac_vu_mot_phan": MOT_PHAN_TV})
+
+
+def test_loai_chuyen_quyen():
+    t = (ThuaExcel(3, 5, 849, Decimal(193), ""), ThuaExcel(4, 5, 825, Decimal(523), ""))
+    gcn = {(5, 849): Decimal(193), (5, 825): Decimal(523)}
+    assert loai_chuyen_quyen(t, gcn) == "tron_giay"
+    assert loai_chuyen_quyen(t[:1], gcn) == "mot_phan_giay"
+    with pytest.raises(ValueError, match="825"):
+        loai_chuyen_quyen(t, {(5, 849): Decimal(193)})
+    with pytest.raises(ValueError):
+        loai_chuyen_quyen(t[:1], {})
+    with pytest.raises(ValueError, match="diện tích"):
+        loai_chuyen_quyen(t[:1], {(5, 849): Decimal(250)})
+    assert loai_chuyen_quyen((ThuaExcel(3, 5, 849, None, ""),), {(5, 849): Decimal(193)}) == "tron_giay"  # Excel trống thì không so
+
+
+def test_runner_dat_loai_vao_ctx(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(thua_gcn_san={"BC 000000": {(57, 1075): Decimal(696), (57, 9999): Decimal(10)}})
+    chay(_cfg_nn_bat(), dong, port, store)
+    assert port.ctx_nhan and {c["loai_chuyen_quyen"] for c in port.ctx_nhan} == {"mot_phan_giay"}
+
+
+def test_runner_gcn_chi_co_thua_cua_ho_so_la_tron_giay(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong()
+    chay(_cfg_nn_bat(), dong, port, store)
+    assert {c["loai_chuyen_quyen"] for c in port.ctx_nhan} == {"tron_giay"}
+
+
+def test_loai_chuyen_quyen_khong_xac_dinh_thi_dung_truoc_tiep_nhan(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(loi_thua_gcn=_KhongDungApi("hết phiên"))
+    ev = chay(_cfg_nn_bat(), dong, port, store)
+    assert port.goi == [] and ev[-1][1] == "Lỗi" and "trọn giấy / một phần giấy" in ev[-1][2]
+    assert store.get(dong[0].key).trang_thai is TrangThai.LOI
+
+
+def test_thua_excel_khong_co_trong_gcn_thi_dung(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(thua_gcn_san={"BC 000000": {(57, 9999): Decimal(10)}})
+    ev = chay(_cfg_nn_bat(), dong, port, store)
+    assert port.goi == [] and ev[-1][1] == "Lỗi" and "1075" in ev[-1][2]
+
+
+def test_chay_thu_ghi_loai_chuyen_quyen(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(thua_gcn_san={"BC 000000": {(57, 1075): Decimal(696), (57, 9999): Decimal(10)}})
+    ev = chay(_cfg_nn_bat(), dong, port, store, dry=True)
+    assert ev[-1][1] == "Chạy thử" and "Một phần giấy" in ev[-1][2]
+
+
+def test_chay_tiep_ho_so_da_luu_van_co_loai(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    cfg = _cfg_nn_bat()
+    port = FakeLuong(loi={(dong[0].excel_row, "chuyen_phan_cong"): RuntimeError("hết phiên")})
+    chay(cfg, dong, port, store)
+    port2 = FakeLuong()
+    chay(cfg, dong, port2, store)
+    assert port2.mo and port2.ctx_nhan and all(c["loai_chuyen_quyen"] == "tron_giay" for c in port2.ctx_nhan)
+
+
+def test_cau_hinh_chua_bat_thi_khong_tra_thua_gcn(tmp_path, store):
+    cfg, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(loi_thua_gcn=_KhongDungApi("không được gọi"))
+    chay(cfg, dong, port, store)
+    assert "loai_chuyen_quyen" not in port.ctx_nhan[0] and store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG

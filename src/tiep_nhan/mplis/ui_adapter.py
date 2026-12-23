@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from datetime import datetime, timezone
+from decimal import Decimal
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from loguru import logger
@@ -268,6 +269,9 @@ class PlaywrightMplis:
             raise ValueError(f"Chưa có mã xã cho {xa!r} trong danh_muc.toml")
         return chua_tra(doc_het_trang(lambda s, n: self._goi_form(
             API_TRA_HO_SO, tham_so_tra_ho_so(int(v), so_thua=so_thua, so_to=so_to, start=s, length=n))), so_to, so_thua)
+
+    def thua_cua_gcn(self, xa: str, d: DongLuong) -> dict[tuple[int, int], Decimal]:
+        raise NotImplementedError("Chưa có lệnh đọc thửa của GCN")
 
     def tra_mplis(self, cfg: CauHinhLuong, d: DongLuong) -> TrenMplis:
         """Chỉ đọc, cho "Kiểm trên MPLIS". Đất NN: thửa (diện tích), GCN hiện hành (chủ, số phát hành), hồ sơ chưa trả trên thửa.
