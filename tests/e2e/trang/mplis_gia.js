@@ -174,6 +174,7 @@ document.addEventListener('click', e => {
     const lop = tr.closest('table').classList.contains('dt-user') ? 'selectUser' : 'selected';
     const co = !tr.classList.contains(lop);
     $$('tr', tr.parentElement).forEach(x => x.classList.toggle(lop, x === tr && co));
+    if (tr.closest('table[id^=tblDonDangKy]')) veDon(tr);
   }
   const tab = t.closest('.nav-tabs a');
   if (tab) {
@@ -273,7 +274,7 @@ const TAC_VU = {
   lien_ke: [['ChuyenQuyenTronGiay', 'Chuyển quyền trọn giấy'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử']],
   chung_cu: [['NhapDangKy', 'Nhập đăng ký'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử'], ['TrinhKyPhieuChuyen', 'Trình ký phiếu chuyển']],
   dat_nong_nghiep: [['CapNhatThanhPhanHoSo', 'Cập nhật thành phần hồ sơ'], ['ChuyenQuyenTronGiay', 'Chuyển quyền trọn giấy'],
-                    ['ChuyenQuyenTronGiayCoTheChap', 'Chuyển quyền trọn giấy có thế chấp'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử']],
+                    ['ChuyenQuyenTronGiayCoTheChap', 'Chuyển quyền trọn giấy có thế chấp'], ['ChuyenQuyenMotPhanGiay', 'Chuyển quyền một phần giấy'], ['LapPhieuChuyenThueDienTu', 'Lập phiếu chuyển thuế điện tử']],
 };
 LAM.xuLyHoSo = () => {
   const tb = $('#modalQuyTrinhXuLy tbody');
@@ -419,8 +420,59 @@ function veBuoc() {
   $$('.buoc', CQ.f).forEach(d => { d.hidden = true; });
   const b = CQ.buoc;  // MPLIS thật: nút bước đổi ngay, nội dung bước hiện sau một nhịp
   setTimeout(() => $$('.buoc', CQ.f).forEach(d => { d.hidden = Number(d.dataset.buoc) !== b; }), 300);
+  if (CQ.motPhan && b === 3) veDonMotPhan();
   $('[data-lam=buocSau]', CQ.f).hidden = CQ.buoc === 4;
 }
+KHOI.ChuyenQuyenMotPhanGiay = f => {
+  CQ = { f, buoc: 1, toChuc: null, ketQua: [], motPhan: true };
+  const ul = tao('<ul></ul>');  // cây GCN: mọi thửa tích sẵn (MPLIS thật chưa rõ); thửa khóa (HS.cayKhoa) bấm không đổi
+  for (const t of HS.thuaGcn) {
+    const li = tao(`<li class="jstree-node" aria-selected="true"><a class="jstree-anchor jstree-clicked" data-lam="chonThuaCay" data-k="${t.to}|${t.so}">`
+                 + `Thửa đất ${t.so}0_0 ${t.so}(${t.to}) - Diện tích: ${t.dt} m²</a><ul><li class="jstree-node"><a class="jstree-anchor">LUC - Số thứ tự 1</a></li></ul></li>`);
+    ul.append(li);
+  }
+  $('.cay-gcn', f).append(ul);
+  veTs();
+  veBuoc();
+};
+function thuaDaChon() { return $$('.cay-gcn a[data-k].jstree-clicked', CQ.f).map(a => a.dataset.k); }
+function cayThua(ds) {  // [[tờ, thửa, dt]] → cây như MPLIS
+  return '<ul>' + ds.map(([to, so, dt]) => `<li class="jstree-node"><a class="jstree-anchor">Thửa đất ${so}0_0 ${so}(${to}) - Diện tích: ${dt} m²</a></li>`).join('') + '</ul>';
+}
+function veTs() {
+  const k = thuaDaChon();
+  $('.cay-ts', CQ.f).innerHTML = cayThua(HS.thuaGcn.filter(t => k.includes(`${t.to}|${t.so}`)).map(t => [t.to, t.so, t.dt]));
+}
+LAM.chonThuaCay = a => {
+  if ((HS.cayKhoa || []).includes(a.dataset.k)) return;
+  const co = !a.classList.contains('jstree-clicked');
+  a.classList.toggle('jstree-clicked', co);
+  a.parentElement.setAttribute('aria-selected', String(co));
+  xuLy(veTs);
+};
+function veDonMotPhan() {  // Bước 3: đơn 1 chủ cũ + thửa còn lại, đơn 2 tổ chức + thửa chuyển (video)
+  const k = thuaDaChon();
+  CQ.don = [
+    { chu: HS.nguoiBan.map(n => 'Cá nhân ' + n.hoTen), ts: HS.thuaGcn.filter(t => !k.includes(`${t.to}|${t.so}`)) },
+    { chu: [`Tổ chức 887295_0 - Tên tổ chức: ${CQ.toChuc ? CQ.toChuc.ten : ''} - Mã định danh: -/-`], ts: HS.thuaGcn.filter(t => k.includes(`${t.to}|${t.so}`)) }];
+  veBang($('table[id^=tblDonDangKy] tbody', CQ.f), CQ.don.map((x, i) => [null, `00052${i}.CN.001`, String(520 + i), i ? '' : HS.nguoiBan[0].hoTen]), 4);
+  $('.don-chu', CQ.f).innerHTML = '';
+  $('.don-ts', CQ.f).innerHTML = '';
+}
+function veDon(tr) {
+  const x = tr.classList.contains('selected') ? CQ.don[viTri(tr)] : { chu: [], ts: [] };
+  $('.don-chu', CQ.f).innerHTML = '<ul>' + x.chu.map(c => `<li class="jstree-node"><a class="jstree-anchor">${c}</a></li>`).join('') + '</ul>';
+  $('.don-ts', CQ.f).innerHTML = cayThua(x.ts.map(t => [t.to, t.so, t.dt]));
+}
+LAM.luuDonMotPhan = () => {
+  const tr = $('table[id^=tblDonDangKy] tbody tr.selected', CQ.f);
+  if (!tr) return hop('Thông báo', 'Vui lòng chọn đơn đăng ký');
+  const i = viTri(tr), luu = () => ghi(GHI, { hanh_dong: 'luu_don', don: i }, 'Cập nhật đơn đăng ký thành công!');
+  if (!i) return luu();
+  hop('CẢNH BÁO TÀI SẢN ĐÃ ĐƯỢC ĐĂNG KÝ TRONG ĐƠN KHÁC',
+      `Thửa đất số ${CQ.don[1].ts.map(t => `${t.so}(${t.to})`).join(', ')} đang đăng ký đã tồn tại trong đơn đăng ký khác. Bạn có muốn tiếp tục lưu thông tin đăng ký hay không?`,
+      [['Tiếp tục', luu], ['Không']]);
+};
 LAM.timChu = ten => {
   if (ten !== 'Tổ chức') return LAM.khongMoPhong(ten);
   $('#txtTraCuuToChuc').value = '';
@@ -443,7 +495,8 @@ LAM.chonToChuc = () => {
 };
 LAM.buocSau = () => {
   const n = CQ.buoc;
-  const than = n === 1 ? { toChucId: CQ.toChuc && CQ.toChuc.id, kieuChuyenQuyen: doc($('.buoc[data-buoc="1"]', CQ.f)).loaiChuyenQuyen }
+  const than = n === 1 ? { toChucId: CQ.toChuc && CQ.toChuc.id, kieuChuyenQuyen: doc($('.buoc[data-buoc="1"]', CQ.f)).loaiChuyenQuyen,
+                            ...(CQ.motPhan ? { thua: thuaDaChon().map(k => k.split('|').map(Number)) } : {}) }
              : n === 2 ? doc($('.buoc[data-buoc="2"]', CQ.f)) : {};
   xuLy(async () => {
     const kq = await goi('/dc/DangKyAjax/ChuyenQuyenTronGiayBuoc' + n, { hanh_dong: 'chuyen_quyen_buoc_' + n, ...than });
@@ -455,7 +508,7 @@ LAM.buocSau = () => {
 LAM.hoanTatBd = () => xuLy(async () => {
   const kq = await goi('/dc/DangKyAjax/ChuyenQuyenTronGiayBuoc4', { hanh_dong: 'chuyen_quyen_buoc_4' });
   if (!kq.success) return hop('Thông báo', kq.message || kq.Error);
-  await goi('/dc/DangKyAjax/UpdateTacVuDaXuLy', { actionCode: 'ChuyenQuyenTronGiay', daXuLy: true });
+  await goi('/dc/DangKyAjax/UpdateTacVuDaXuLy', { actionCode: CQ.motPhan ? 'ChuyenQuyenMotPhanGiay' : 'ChuyenQuyenTronGiay', daXuLy: true });
 });
 
 // ===== Lập phiếu chuyển thuế → Xử lý phiếu chuyển (hai luồng) =====
@@ -475,16 +528,20 @@ LAM.lapPc = b => {
     $('[name=maVachGCN]', m).value = HS.maVach;
     $('[name=soVaoSoGCN]', m).value = HS.soGcn;
     $('#chkThuNhapCaNhan', m).checked = !!HS.tncn;
+    PC.thua = HS.thuaPhieu.map(t => ({ ...t, vt: t.mdsd.map(x => [...x]) }));  // GCN nhiều thửa: mọi thửa; một phần giấy: thửa còn lại
     veNguoi();
-    const ds = [HS.thua, ...(HS.thuaPc || [])];  // GCN nhiều thửa: phiếu có mọi thửa
-    veBang($('#frmPhieuChuyenThueThuaDat tbody', m), ds.map(t => [t.soThuTuThua, t.soHieuToBanDo, `${t.dienTich} m²`]), 3);
-    // như MPLIS thật: cột 3 là Mục đích sử dụng ở cả hai bảng, mỗi mục đích một dòng
-    veBang($('#frmPhieuChuyenThueThuaMucDich tbody', m), ds.flatMap(t => t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, dt, '', ''])), 6);
-    veBang($('#frmPhieuChuyenThueViTri tbody', m), ds.flatMap(t => t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, '', '', '', dt])), 7);
+    vePcThua();
     veBang($('#frmPhieuChuyenThueNha tbody', m), HS.nha ? [[HS.nha, '']] : [], 2);
     moHop(m);
   });
 };
+function vePcThua() {
+  const m = PC.m, ds = PC.thua;
+  veBang($('#frmPhieuChuyenThueThuaDat tbody', m), ds.map(t => [t.tenXa, t.soThuTuThua, t.soHieuToBanDo, `${t.dienTich} m²`]), 4);
+  // như MPLIS thật: cột 3 là Mục đích sử dụng ở cả hai bảng, mỗi mục đích một dòng
+  veBang($('#frmPhieuChuyenThueThuaMucDich tbody', m), ds.flatMap(t => t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, dt, '', ''])), 6);
+  veBang($('#frmPhieuChuyenThueViTri tbody', m), ds.flatMap(t => t.vt.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, '', '', '', dt])), 7);
+}
 function veNguoi() {
   for (const [vai, frm] of [['mua', '#frmNguoiMua'], ['ban', '#frmNguoiBan']])
     veBang($(frm + ' tbody', PC.m), PC[vai].map(x => [x.hoTen, x.loaiGiayTo || '', x.soGiayTo || '', x.diaChi || '']), 4);
@@ -537,14 +594,42 @@ LAM.suaChiTiet = b => {
   const tr = dongChon(b);
   if (!tr) return;
   const m = mau(MAU_SUA[b.dataset.loai]);
-  if (b.dataset.loai === 'thua') $('[name=dienTich]', m).value = tr.cells[2].textContent;  // diện tích của dòng đang chọn
+  if (b.dataset.loai === 'thua') $('[name=dienTich]', m).value = tr.cells[3].textContent;  // diện tích của dòng đang chọn
   moHop(m);
   xuLy();
 };
 LAM.capNhatChiTiet = b => {
-  const m = b.closest('.modal'), t = thieu(m);
+  const m = b.closest('.modal'), t = thieu(m), n = doc(m);
   if (t.length) return hop('Thông báo', 'Vui lòng nhập ' + t.join(', '));
-  ghi(GHI, { hanh_dong: b.dataset.hd, ...doc(m) }, b.dataset.tb, () => m.remove());
+  ghi(GHI, { hanh_dong: (m._them ? 'them_' : '') + b.dataset.hd, ...n }, b.dataset.tb, () => { if (m._them) m._them(n); m.remove(); });
+};
+LAM.themNguoiMua = () => moNguoi('mua', -1, {});
+function dongDangChon(frm) { const tr = $(frm + ' tbody tr.selected', PC.m); return tr && tr.cells.length > 1 ? viTri(tr) : -1; }
+LAM.themChiTiet = b => {  // một hộp cho Thêm và Chỉnh sửa (MPLIS thật); mục đích gắn vào thửa đang chọn, vị trí vào mục đích đang chọn
+  const loai = b.dataset.loai;
+  const phang = loai === 'mdsd' ? PC.thua.map(t => [t]) : PC.thua.flatMap(t => t.mdsd.map(x => [t, x]));
+  const i = loai === 'thua' ? 0 : dongDangChon(loai === 'mdsd' ? '#frmPhieuChuyenThueThuaDat' : '#frmPhieuChuyenThueThuaMucDich');
+  if (loai !== 'thua' && i < 0 && phang.length !== 1) return hop('Thông báo', 'Vui lòng chọn ' + (loai === 'mdsd' ? 'thửa đất' : 'mục đích sử dụng'));
+  const m = mau(loai === 'thua' ? 'tpl-thua-them' : MAU_SUA[loai]);
+  let them;
+  if (loai === 'thua') {
+    them = n => PC.thua.push({ tenXa: n.maXa, soThuTuThua: n.soThuTuThua, soHieuToBanDo: n.soHieuToBanDo, dienTich: n.dienTich, mdsd: [], vt: [] });
+  } else {
+    const [t, x] = phang[Math.max(i, 0)];
+    them = loai === 'mdsd' ? n => t.mdsd.push([n.mucDichSuDung.split(' ')[0], t.dienTich]) : () => t.vt.push([...x]);
+  }
+  m._them = n => { them(n); vePcThua(); };
+  moHop(m);
+  xuLy();
+};
+LAM.xoaDong = b => {
+  const frm = b.closest('form'), i = dongDangChon('#' + frm.id), vai = b.dataset.vai;
+  if (i < 0) return hop('Thông báo', 'Vui lòng chọn một dòng để xóa');
+  const ten = { mua: 'chủ sử dụng/người mua', thua: 'thửa đất' }[vai];
+  if (!ten) return LAM.khongMoPhong(b);
+  hop('THÔNG BÁO', `Bạn có thật sự muốn xóa ${ten} đang chọn không?`, [['Đồng ý', () => ghi(GHI, { hanh_dong: 'xoa_' + vai, dong_so: i }, 'Xóa thành công!', () => {
+    if (vai === 'mua') { PC.mua.splice(i, 1); veNguoi(); } else { PC.thua.splice(i, 1); vePcThua(); }  // xóa thửa: xóa luôn mục đích, vị trí
+  })], ['Không']]);
 };
 
 // ----- khởi động -----

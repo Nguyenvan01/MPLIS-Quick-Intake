@@ -36,3 +36,12 @@ def test_chenh_lech_dong_trung_thi_xoa_dong_thua():
 def test_thua_trong_chu():
     assert thua_trong_chu("Thửa đất 1158131_0 824(5) - Diện tích: 214 m² - Địa chỉ: Thôn A") == (5, 824)
     assert thua_trong_chu("LUC - Số thứ tự 1 - Diện tích 214 m²") is None
+
+
+def test_khop_xa_thua_theo_ten_xa_khong_tien_to():
+    from tiep_nhan.mplis.pages.dat_nong_nghiep import khop_xa_thua
+
+    assert khop_xa_thua("Xã Mễ Sở (huyện Văn Giang cũ)", "Mễ Sở")
+    assert khop_xa_thua("xã Như Quỳnh (xã Đình Dù - huyện Văn Lâm cũ)", "Như Quỳnh")
+    assert not khop_xa_thua("Xã Mễ Sở Mới (xã Thử - huyện Văn Giang cũ)", "Mễ Sở")
+    assert not khop_xa_thua("Xã Đình Dù (huyện Văn Lâm cũ)", "Mễ Sở")

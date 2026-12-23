@@ -285,6 +285,8 @@ tb_nguoi_ban   = { by = "text", text = "Cập nhật người bán thành công"
 nut_them       = { by = "css", value = "a[id^=btnThem]" }
 nut_xoa        = { by = "css", value = "a[id^=btnXoa]" }
 khung_thua     = { by = "css", value = "#frmPhieuChuyenThueThuaDat" }
+thua_cot_so_thua = 1   # bảng Thửa đất của phiếu: Xã, Số thửa, Số tờ, Diện tích (video 23/12/2026, đếm từ 0)
+thua_cot_so_to = 2
 khung_mdsd     = { by = "css", value = "#frmPhieuChuyenThueThuaMucDich" }
 khung_vi_tri   = { by = "css", value = "#frmPhieuChuyenThueViTri" }
 modal_thua     = { by = "css", value = "[id^=mdlChiTietThuaDat]" }
