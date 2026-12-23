@@ -11,7 +11,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from ..domain.danh_muc import DanhMuc
 from ..infra.excel_out import KetQuaDong, ghi_ket_qua
-from ..domain.gom_ho_so import CheDoGom, gom
+from ..domain.gom_ho_so import CheDoGom, gom, kiem_gop
 from ..domain.models import HoSo, VanDe
 from ..domain.rules import kiem_tra_file
 from ..domain.luong import CauHinhLuong, DongLuong
@@ -45,7 +45,7 @@ def nap_lo(file: Path, danh_muc: DanhMuc, che_do: CheDoGom = CheDoGom.MOI_DONG,
         raw.values.update({k: v for k, v in (mac_dinh or {}).items() if v and not raw.values.get(k)})
     dong, lo.van_de = kiem_tra_file(lo.doc)
     lo.ho_so = gom(dong, che_do)
-    lo.van_de += danh_muc.kiem_tra(lo.ho_so)
+    lo.van_de += kiem_gop(lo.ho_so) + danh_muc.kiem_tra(lo.ho_so)
     return lo
 
 

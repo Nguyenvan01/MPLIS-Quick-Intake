@@ -1151,10 +1151,23 @@ def _mo_tu_lich_su(w):
     ls.nut_mo.click()
 
 
-def test_lich_su_mo_lo_vao_tab_lien_ke_dung_che_do_gom_va_sheet(cua_so, mau, qtbot, monkeypatch):
+def _mau_mot_nguoi_nhan(mau, tmp_path):
+    """File mẫu ẩn danh, dòng 7–8 cùng người nhận với dòng 6: gộp theo Mã đầu vào hợp lệ (BR-12)."""
+    from openpyxl import load_workbook as nap_wb
+    wb = nap_wb(mau)
+    ws = wb.worksheets[0]
+    for r in (7, 8):
+        for c in "FGHIJKLM":
+            ws[f"{c}{r}"] = ws[f"{c}6"].value
+    f = tmp_path / "mau_mot_nguoi_nhan.xlsx"
+    wb.save(f)
+    return f
+
+
+def test_lich_su_mo_lo_vao_tab_lien_ke_dung_che_do_gom_va_sheet(cua_so, mau, qtbot, monkeypatch, tmp_path):
     w, p = cua_so, cua_so.phien
     p.settings.che_do_gom = "ma_dau_vao"
-    _co_lich_su(w, mau, qtbot, monkeypatch)
+    _co_lich_su(w, _mau_mot_nguoi_nhan(mau, tmp_path), qtbot, monkeypatch)
     sheet = p.sheet
     p.settings.che_do_gom = "moi_dong"
     p.che_do, p.sheet = CheDoGom.MOI_DONG, None  # như lúc mở app lại

@@ -195,6 +195,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   từng dòng như nhau; khác mục đích vẫn dừng. Tab Đất nông nghiệp: file không có sheet cấu hình ("Sheet1") thì đọc/ghi sheet đầu.
   (l) xong 22/12/2026, bản 0.8.2: Đất nông nghiệp, Tiếp nhận: người nộp hồ sơ là công ty bên nhận (cột R tên, T số giấy tờ,
   U địa chỉ), gõ đè lên chủ GCN cũ mà MPLIS tự điền (người dùng chốt 22/12/2026).
+  (m) xong 23/12/2026, bản 0.9.0: Liền kề, ô STT trống không chặn dòng (STT chỉ để hiển thị).
+  (n) xong 23/12/2026, bản 0.9.1: Liền kề, chế độ gộp theo Mã đầu vào: các dòng cùng mã mà khác người nhận thì chặn cả nhóm (BR-12),
+  không gộp nhiều chủ vào một hồ sơ (file thật của người dùng: 21 dòng, mỗi mã nhiều chủ khác nhau).
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
