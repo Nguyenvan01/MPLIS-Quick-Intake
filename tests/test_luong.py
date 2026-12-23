@@ -807,3 +807,45 @@ def test_thua_dong_tiep_theo_trung_ho_so_khac(tmp_path):
 def test_chung_cu_khong_co_thua(tmp_path):
     _, dong = _lo(tmp_path, 1)
     assert dong[0].thua == () and dong[0].cac_dong == (dong[0].excel_row,)
+
+
+def tao_file_nhieu_sheet(tmp_path, cfg, sheets: dict[str, list[dict]], them_trong: str | None = None):
+    """Mỗi sheet đúng mẫu cfg; them_trong: thêm một sheet trống cuối file."""
+    wb = Workbook()
+    wb.remove(wb.active)
+    for ten, dong in sheets.items():
+        ws = wb.create_sheet(ten)
+        for t, c in cfg.cot.items():
+            ws.cell(cfg.so_dong_tieu_de, column_index_from_string(c["cot"]), c.get("tieu_de", ""))
+        for i, v in enumerate(dong):
+            for t, x in v.items():
+                ws.cell(cfg.so_dong_tieu_de + 1 + i, column_index_from_string(cfg.cot[t]["cot"]), x)
+    if them_trong:
+        wb.create_sheet(them_trong)
+    f = tmp_path / "nhieu_sheet.xlsx"
+    wb.save(f)
+    return f
+
+
+MOT_PHAN = dict(DONG_NN, stt=1, so_thua=824, so_to=5, dien_tich=214, gcn_cu="GCN mang số phát hành: AA 00000003 được cấp")
+
+
+def test_sheet_dung_mau_bo_sheet_trong(tmp_path):
+    from tiep_nhan.infra.excel_luong import sheet_dung_mau
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]}, "Sheet3")
+    assert sheet_dung_mau(f, cfg.so_dong_tieu_de, cfg.cot) == ["an phat tron 2 thua", "an phát tách thửa"]
+
+
+def test_nap_lo_luong_doc_sheet_chon(tmp_path):
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]})
+    lo = nap_lo_luong(f, cfg, sheet="an phát tách thửa")
+    assert lo.cfg.sheet == "an phát tách thửa" and [d.gia_tri["so_thua"] for d in lo.dong] == [824]
+
+
+def test_nap_lo_luong_khong_co_sheet_cau_hinh_thi_ghi_ten_sheet_dau(tmp_path):
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]})
+    lo = nap_lo_luong(f, cfg)
+    assert lo.cfg.sheet == "an phat tron 2 thua" and [t.so_thua for t in lo.dong[0].thua] == [849, 825]

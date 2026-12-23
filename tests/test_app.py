@@ -1423,3 +1423,36 @@ def test_lien_ke_file_khong_co_cot_thue_thi_khong_co_buoc_chuyen_thue_va_noi_ro(
     t.chuyen_thue()
     assert not p.dang_chay and t.worker is None and t.nut_chinh.text() == "Nhập file tiếp theo"
     assert "không có đủ nhóm cột Thuế" in t.tom_tat.text() and "Mã đầu vào" in t.tom_tat.toolTip()
+
+def test_tab_dat_nn_nhieu_sheet_chon_sheet_va_ghi_ket_qua_moi_dong(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.app import man_luong
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DAU_2, MOT_PHAN, TIEP_2, cau_hinh, tao_file_nhieu_sheet
+
+    cfg = cau_hinh("dat_nong_nghiep")
+    w, p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    t = w.man[S.LUONG].mo_tab("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"tron 2 thua": [DAU_2, TIEP_2], "mot phan": [MOT_PHAN]}, "Sheet3")
+    t.mo_file(f)
+    assert not t.o_sheet.isHidden() and [t.chon_sheet.itemText(i) for i in range(t.chon_sheet.count())] == ["tron 2 thua", "mot phan"]
+    assert t.chon_sheet.currentText() == "tron 2 thua"
+    assert t.bang.rowCount() == 1 and "849" in t.bang.item(0, COT_THUA).text() and "825" in t.bang.item(0, COT_THUA).text()
+    p.store.mark(t.lo.dong[0].key, TrangThai.THANH_CONG, "", "BN-9")
+    t.mo_file(f)
+    monkeypatch.setattr(man_luong, "hop_xac_nhan", lambda *a, **k: False)
+    t.xuat()
+    ws = load_workbook(f.with_name(f"{f.stem}_ket_qua.xlsx"))["tron 2 thua"]
+    c = ws.max_column - 1
+    assert ws.cell(3, c).value == ws.cell(4, c).value == "Đã tạo"
+    t.chon_sheet.setCurrentText("mot phan")
+    assert t.lo.cfg.sheet == "mot phan" and t.bang.rowCount() == 1 and "824" in t.bang.item(0, COT_THUA).text()
+
+
+def test_tab_dat_nn_mot_sheet_khong_hien_chon_sheet(qtbot, tmp_path, monkeypatch):
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DAU_2, TIEP_2, cau_hinh, tao_file
+
+    w, _p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    t = w.man[S.LUONG].mo_tab("dat_nong_nghiep")
+    t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DAU_2, TIEP_2]))
+    assert t.o_sheet.isHidden()
