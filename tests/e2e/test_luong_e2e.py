@@ -306,6 +306,7 @@ def test_kiem_tren_mplis_dat_nong_nghiep(mplis, gia, store, tmp_path):
     ws = load_workbook(f2)[cfg.sheet]
     r = cfg.so_dong_tieu_de + 1
     assert ws[f"F{r}"].value == 696 and ws.cell(r + 1, ws.max_column).value.startswith("CẦN XEM: diện tích MPLIS 696 khác Excel 500")
+    assert ws.cell(r, ws.max_column).value.endswith(" · Trọn giấy")  # loại theo diện tích sau sửa (696 = GCN)
     assert not [p for p, _ in gia.nhan if p.endswith("/__gia__/ghi") or p.endswith("/TiepNhanHoSo")]  # không lệnh ghi nào
 
 

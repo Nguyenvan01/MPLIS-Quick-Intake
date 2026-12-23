@@ -310,3 +310,71 @@ def test_co_the_ghi_bao_false_khi_file_chi_doc(tmp_path):
         assert not co_the_ghi(f)
     finally:
         os.chmod(f, 0o644)
+
+
+# ----- 6.21: trọn giấy / một phần giấy -----
+def _doc_cot_kiem(lo, f2, r):
+    from openpyxl import load_workbook
+    ws = load_workbook(f2)[lo.cfg.sheet]
+    return ws.cell(r, ws.max_column).value
+
+
+def test_kiem_mplis_ghi_loai_chuyen_quyen(tmp_path, store):
+    from decimal import Decimal
+
+    from tiep_nhan.core.kiem_mplis import kiem_lo
+    from tiep_nhan.mplis.fake import FakeLuong
+    lo = _lo_nn(tmp_path, 3)
+    r = [d.excel_row for d in lo.dong]
+    port = FakeLuong(tren_mplis_san={r[0]: _khop(0), r[1]: _khop(1), r[2]: _khop(2, dien_tich=700)},
+                     thua_gcn_san={"BC 000002": {(57, 1076): Decimal(696), (57, 9): Decimal(100)},
+                                   "BC 000003": {(57, 1077): Decimal(700), (57, 9): Decimal(100)}})
+    f2, dem = kiem_lo(lo, port, store)
+    assert _doc_cot_kiem(lo, f2, r[0]) == "Khớp · Trọn giấy"
+    assert _doc_cot_kiem(lo, f2, r[1]) == "Khớp · Một phần giấy"
+    # diện tích Excel lệch nhỏ đã sửa theo MPLIS: xác định loại theo diện tích sau sửa
+    assert _doc_cot_kiem(lo, f2, r[2]).startswith("Đã sửa theo MPLIS") and _doc_cot_kiem(lo, f2, r[2]).endswith(" · Một phần giấy")
+    assert dem["khớp"] == 2 and dem["đã sửa"] == 1
+
+
+def test_kiem_mplis_loai_khong_xac_dinh_la_can_xem(tmp_path, store):
+    from decimal import Decimal
+
+    from tiep_nhan.core.kiem_mplis import kiem_lo
+    from tiep_nhan.mplis.fake import FakeLuong
+    lo = _lo_nn(tmp_path, 2)
+    r = [d.excel_row for d in lo.dong]
+    port = FakeLuong(tren_mplis_san={r[0]: _khop(0), r[1]: _khop(1)},
+                     thua_gcn_san={"BC 000001": {(57, 9): Decimal(100)}})
+    f2, dem = kiem_lo(lo, port, store)
+    assert _doc_cot_kiem(lo, f2, r[0]) == "CẦN XEM: Tờ 57 thửa 1075 không có trong GCN trên MPLIS (GCN có: tờ 57 thửa 9)"
+    assert _doc_cot_kiem(lo, f2, r[1]) == "Khớp · Trọn giấy"
+    assert dem["cần xem"] == 1
+
+
+def test_kiem_mplis_doc_thua_gcn_loi_thi_can_xem_het_phien_thi_dung(tmp_path, store):
+    from tiep_nhan.core.kiem_mplis import kiem_lo
+    from tiep_nhan.mplis.fake import FakeLuong
+    from tiep_nhan.mplis.port import HetPhien
+    lo = _lo_nn(tmp_path, 1)
+    r = lo.dong[0].excel_row
+    port = FakeLuong(tren_mplis_san={r: _khop(0)}, loi_thua_gcn=RuntimeError("MPLIS có 2 GCN số BC 000001 trên thửa, cần người kiểm"))
+    f2, _ = kiem_lo(lo, port, store)
+    assert _doc_cot_kiem(lo, f2, r) == "CẦN XEM: MPLIS có 2 GCN số BC 000001 trên thửa, cần người kiểm"
+    with pytest.raises(HetPhien):
+        kiem_lo(lo, FakeLuong(tren_mplis_san={r: _khop(0)}, loi_thua_gcn=HetPhien("hết")), store)
+
+
+def test_kiem_mplis_loai_can_xem_thi_khong_sua_lech_nho(tmp_path, store):
+    from decimal import Decimal
+
+    from tiep_nhan.core.kiem_mplis import kiem_lo
+    from tiep_nhan.mplis.fake import FakeLuong
+    lo = _lo_nn(tmp_path, 1)
+    r = lo.dong[0].excel_row
+    port = FakeLuong(tren_mplis_san={r: _khop(0, dien_tich=700)}, thua_gcn_san={"BC 000001": {(57, 9): Decimal(100)}})
+    f2, _ = kiem_lo(lo, port, store)
+    from openpyxl import load_workbook
+    ws = load_workbook(f2)[lo.cfg.sheet]
+    assert ws.cell(r, ws.max_column).value.startswith("CẦN XEM: Tờ 57 thửa 1075")
+    assert ws[f"{lo.cfg.cot['dien_tich']['cot']}{r}"].value == 696  # không sửa thành 700

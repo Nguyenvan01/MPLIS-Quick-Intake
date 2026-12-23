@@ -27,6 +27,8 @@ Nút **Kiểm trên MPLIS** trong tab Chung cư / Đất nông nghiệp (sau khi
 ghi `<tên file>_da_kiem.xlsx` cạnh file gốc rồi hỏi "Nạp file đã kiểm". Thiết kế: `docs/superpowers/specs/2026-12-01-kiem-tren-mplis-design.md`.
 - Đất nông nghiệp: diện tích chênh ≤ 2% → sửa theo MPLIS; tên người chuyển chỉ khác tên đệm → sửa theo MPLIS; lệch lớn hơn,
   thửa không có, không/nhiều GCN hiện hành, cột L khác GCN hiện hành, đã có hồ sơ chưa trả → **CẦN XEM**.
+  Dòng khớp/đã sửa ghi thêm loại: "· Trọn giấy" hoặc "· Một phần giấy" (đọc các thửa của GCN cột L, như khi chạy); thửa Excel
+  không có trong GCN hoặc diện tích khác GCN → **CẦN XEM**.
 - Chung cư: số phát hành cột Z đã cấp, Mã hồ sơ đã nằm trên phiếu chuyển → **CẦN XEM**.
 - Dòng có lệch lớn thì không sửa gì. Dòng tool đã chạy → "Đã chạy xong / Đang dở trên MPLIS (hồ sơ …)", không tra.
 - Ô sửa tô vàng kèm ghi chú "Cũ: … · theo MPLIS"; cột cuối "Kiểm trên MPLIS"; dòng CẦN XEM / bị chặn tô đỏ.
@@ -109,7 +111,21 @@ File mẫu `ds test dat nong nghiep.xlsx`, Sheet1, tiêu đề 2 dòng, dữ li�
 | W | Đoạn đường | Đoạn đường* | Mục đích sử dụng |
 | I | Giá đất ("125.000 đồng") | Giá đất theo bảng giá (gõ 125000) | Thửa đất → Vị trí |
 
-Không dùng: A, C, G, J (video không sửa thời hạn), K, X (= I/1000).
+Không dùng: G, J (video không sửa thời hạn), K, X (= I/1000).
+
+### Nhiều thửa, trọn giấy / một phần giấy (6.21, 2 video 23/12/2026)
+- File nhiều sheet thì chọn sheet khi nạp. Dòng **không có STT (cột A)** là thửa tiếp theo của hồ sơ ngay trên: bảng hiện
+  một dòng cho cả hồ sơ, kết quả ghi vào mọi dòng của hồ sơ.
+- Trước mọi bước, tool đọc các thửa của GCN cột L (chỉ đọc): Excel đủ mọi thửa của GCN → **Trọn giấy**; thiếu → **Một phần giấy**
+  (thửa có trong Excel chuyển cho bên mua, thửa còn lại vẫn của chủ cũ). Thửa Excel không có trong GCN, diện tích khác → dừng.
+- **Trọn giấy nhiều thửa**: như một thửa, ở phiếu chuyển Chỉnh sửa → Cập nhật từng thửa.
+- **Một phần giấy**: tác vụ "Chuyển quyền một phần giấy"; Bước 1 chỉ tích các thửa có trong Excel và đối chiếu "Danh sách tài
+  sản chuyển quyền"; Bước 3 chọn đơn của bên mua (đúng tên, đúng thửa) → "Lưu thông tin đăng ký" → cảnh báo "Tài sản đã được
+  đăng ký trong đơn khác" → Tiếp tục. Phiếu chuyển: xóa các chủ cũ ở người mua, Thêm công ty (R/S/T/U); xóa thửa còn lại,
+  Thêm thửa trong Excel (số thửa, số tờ, diện tích, Địa chỉ = **cột C**, Xã = xã của thửa); thêm Mục đích (V, W, Loại đất)
+  và Vị trí (giá đất I) cho thửa đó. Chạy lại sau lỗi: dòng đã đúng thì giữ, chỉ thêm phần thiếu.
+- Mọi hồ sơ Đất nông nghiệp tích **Thuế thu nhập cá nhân** ở phiếu chuyển (người dùng chốt 23/12/2026).
+- Khóa locator của một phần giấy chưa kiểm trên MPLIS thật: câu hỏi mở 37 trong `plan.md`.
 Chặn (BR-11): 37/38 dòng của file mẫu có cột V là một loại đất (giá trị của cột H) và W = "Xã Mễ Sở"; chỉ dòng 3 khớp video. Chưa rõ cột nào đúng nên tool chặn các dòng này.
 
 ## Danh sách kiểm tra chạy thử (người dùng)
