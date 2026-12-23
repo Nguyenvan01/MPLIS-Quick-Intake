@@ -474,12 +474,13 @@ LAM.lapPc = b => {
     $('[name=maHoSo]', m).value = HS.soBienNhan;  // tool ghi đè bằng Mã hồ sơ trong Excel
     $('[name=maVachGCN]', m).value = HS.maVach;
     $('[name=soVaoSoGCN]', m).value = HS.soGcn;
+    $('#chkThuNhapCaNhan', m).checked = !!HS.tncn;
     veNguoi();
-    const t = HS.thua;
-    veBang($('#frmPhieuChuyenThueThuaDat tbody', m), [[t.soThuTuThua, t.soHieuToBanDo, `${t.dienTich} m²`]], 3);
+    const ds = [HS.thua, ...(HS.thuaPc || [])];  // GCN nhiều thửa: phiếu có mọi thửa
+    veBang($('#frmPhieuChuyenThueThuaDat tbody', m), ds.map(t => [t.soThuTuThua, t.soHieuToBanDo, `${t.dienTich} m²`]), 3);
     // như MPLIS thật: cột 3 là Mục đích sử dụng ở cả hai bảng, mỗi mục đích một dòng
-    veBang($('#frmPhieuChuyenThueThuaMucDich tbody', m), t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, dt, '', '']), 6);
-    veBang($('#frmPhieuChuyenThueViTri tbody', m), t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, '', '', '', dt]), 7);
+    veBang($('#frmPhieuChuyenThueThuaMucDich tbody', m), ds.flatMap(t => t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, dt, '', ''])), 6);
+    veBang($('#frmPhieuChuyenThueViTri tbody', m), ds.flatMap(t => t.mdsd.map(([md, dt]) => [t.soThuTuThua, t.soHieuToBanDo, md, '', '', '', dt])), 7);
     veBang($('#frmPhieuChuyenThueNha tbody', m), HS.nha ? [[HS.nha, '']] : [], 2);
     moHop(m);
   });
@@ -533,9 +534,10 @@ LAM.capNhatNguoi = b => {
 };
 const MAU_SUA = { thua: 'tpl-thua', mdsd: 'tpl-mdsd', vi_tri: 'tpl-vi-tri', nha: 'tpl-nha' };
 LAM.suaChiTiet = b => {
-  if (!dongChon(b)) return;
+  const tr = dongChon(b);
+  if (!tr) return;
   const m = mau(MAU_SUA[b.dataset.loai]);
-  if (b.dataset.loai === 'thua') $('[name=dienTich]', m).value = `${HS.thua.dienTich} m²`;
+  if (b.dataset.loai === 'thua') $('[name=dienTich]', m).value = tr.cells[2].textContent;  // diện tích của dòng đang chọn
   moHop(m);
   xuLy();
 };

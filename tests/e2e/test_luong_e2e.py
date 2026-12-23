@@ -140,6 +140,7 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
     vt = gia.ghi(hs, "vi_tri")
     assert (vt["viTriHienTai"], vt["giaDatTheoBangGia"], vt["heSoDieuChinh"]) == ("", "125000", "")
     assert "nha" not in hs["ghi"]
+    assert gia.ghi(hs, "phieu_chuyen")["thuNhapCaNhan"] is True  # người dùng dặn 23/12/2026: mọi hồ sơ Đất NN tích TNCN
 
 
 def test_dat_nong_nghiep_ten_cot_b_khac_mplis_van_chay(mplis, gia, store, tmp_path):
@@ -379,3 +380,38 @@ def test_dat_nong_nghiep_chuyen_thue_thua_hai_dong_muc_dich(mplis, gia, store, t
     else:
         assert ev[-1][1] != "Thành công" and "khác mục đích" in str(ev[-1]), ev
         assert "mdsd" not in hs["ghi"]
+
+
+# ----- Đất nông nghiệp nhiều thửa (6.21) -----
+NN_HAI = dict(DONG_NN, stt=1, so_thua=849, so_to=5, dien_tich=193, loai_dat="Đất chuyên trồng lúa",
+              gcn_cu="Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000849 được cấp")
+NN_HAI_TIEP = {"so_thua": 825, "so_to": 5, "dien_tich": 523}  # dòng không STT: thửa tiếp theo của hồ sơ trên
+
+
+def _nap_gop(tmp_path, dong: list[dict]):
+    cfg = cau_hinh("dat_nong_nghiep")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg)
+    assert not [v for v in lo.van_de if v.muc == "loi"], lo.van_de
+    return cfg, lo.dong
+
+
+def test_dat_nong_nghiep_tron_giay_hai_thua(mplis, gia, store, tmp_path):
+    """GCN có đúng hai thửa trong Excel: trọn giấy; phiếu chuyển: Cập nhật cả 2 thửa, 4 dòng mục đích, 4 dòng vị trí."""
+    cfg, dong = _nap_gop(tmp_path, [NN_HAI, NN_HAI_TIEP])
+    assert len(dong) == 1 and len(dong[0].thua) == 2
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.da_goi("GetGiayChungNhanById") and "da_xu_ly:ChuyenQuyenTronGiay" in hs["ghi"]
+    assert [x["dienTich"] for x in hs["ghi"]["thua_dat"]] == ["193", "523"]
+    assert len(hs["ghi"]["mdsd"]) == 4 and len(hs["ghi"]["vi_tri"]) == 4
+    assert {x["giaDatTheoBangGia"] for x in hs["ghi"]["vi_tri"]} == {"125000"}
+    assert gia.ghi(hs, "phieu_chuyen")["thuNhapCaNhan"] is True
+
+
+def test_dat_nong_nghiep_tncn_da_tich_thi_khong_bo_tich(mplis, gia, store, tmp_path):
+    gia.tncn_san = True
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.ghi(gia.ho_so[0], "phieu_chuyen")["thuNhapCaNhan"] is True

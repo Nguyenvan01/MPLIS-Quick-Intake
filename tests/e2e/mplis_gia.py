@@ -31,6 +31,10 @@ THUA = {(1075, 57): dict(_THUA_NN, soThuTuThua=1075, thuaDatId=901075),  # thuaD
 for _so_thua, _mdsd in ((1077, [["LUC", 45], ["LUC", 651]]), (1078, [["LUC", 45], ["CLN", 651]])):  # phiếu chuyển có 2 dòng mục đích
     THUA[(_so_thua, 57)] = dict(_THUA_NN, soThuTuThua=_so_thua, thuaDatId=900000 + _so_thua, mdsd=_mdsd,
                                 gcn=[{"soPhatHanh": f"BC 00{_so_thua}", "soVaoSo": "CH 00003", "chu": "Lê Văn Bán"}])
+# GCN hai thửa (Đất NN nhiều thửa): thửa đầu 849/5 tìm ở tiếp nhận; phiếu chuyển có cả 825/5; mỗi thửa 2 dòng LUC.
+THUA[(849, 5)] = dict(_THUA_NN, soThuTuThua=849, soHieuToBanDo=5, dienTich=193, thuaDatId=900849, mucDich="LUC", mdsd=[["LUC", 93], ["LUC", 100]],
+                      gcn=[{"soPhatHanh": "BC 000849", "soVaoSo": "CH 00849", "chu": "Lê Văn Bán"}],
+                      thua_gcn=[(5, 849, 193), (5, 825, 523)], pc_them=[(825, 5, 523, [["LUC", 23], ["LUC", 500]])])
 THUA_CC = {"soThuTuThua": 999, "soHieuToBanDo": 99, "dienTich": 1200, "mucDich": "ODT"}  # thửa có sẵn ở phiếu chuyển chung cư
 
 # Tra cứu tổ chức: một tên gần giống, một dòng khác số giấy tờ, rồi nhiều dòng giống hệt (video: 66 dòng) → tool lấy dòng đầu.
@@ -63,6 +67,7 @@ class MplisGia:
         self.bi_chan: list[str] = []                        # URL ngoài MPLIS giả đã bị chặn
         self.loi_js: list[str] = []
         self.nhan_form: list[tuple[str, str]] = []           # form tải file (Xuất phiếu chuyển Word): (đường dẫn, phoGiamDoc=…)
+        self.tncn_san: bool = False                         # phiếu chuyển mở ra đã tích "Thuế thu nhập cá nhân"
 
     # ----- tiện ích cho test -----
     def da_goi(self, ten: str) -> list[dict]:
@@ -146,7 +151,9 @@ class MplisGia:
         return {"id": hs["Id"], "soBienNhan": hs["soBienNhan"], "luong": hs["luong"], "daChuyen": "can_bo" in hs,
                 "nguoiMua": mua, "nguoiBan": ban, "gcn": gcn, "nha": nha, "maVach": "AB1234567", "soGcn": "CS 00123",
                 "thua": {**{k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich", "mucDich")},
-                         "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]}}
+                         "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]},
+                "thuaPc": [{"soThuTuThua": str(so), "soHieuToBanDo": str(to), "dienTich": str(dt), "mdsd": md} for so, to, dt, md in t.get("pc_them") or []],
+                "tncn": self.tncn_san}
 
     # ----- lệnh -----
     def _lenh(self, duong_dan: str, than: dict) -> dict:

@@ -205,7 +205,7 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   - [x] (b) Tab: chọn sheet, một dòng mỗi hồ sơ, ghi kết quả mọi dòng (Task 2)
   - [x] (c) Runner tự chọn trọn giấy / một phần giấy theo thửa của GCN (Task 3)
   - [x] (d) 👤 Lấy locator + lệnh chỉ đọc thửa của GCN (Task 4): `DangKyAjax/GetGiayChungNhanById`; chỗ chưa kiểm xem câu 37, 38
-  - [ ] (e) Trọn giấy nhiều thửa + tích TNCN (Task 5)
+  - [x] (e) Trọn giấy nhiều thửa + tích TNCN (Task 5)
   - [ ] (f) Một phần giấy: tác vụ, cây thửa, Bước 3, xóa/thêm người mua và thửa trên phiếu (Task 6)
   - [ ] (g) Kiểm trên MPLIS ghi loại, tài liệu, bản 0.9.0 (Task 7)
   - [ ] (h) 🔒 Chạy thật 3 hồ sơ có người dùng ngồi xem (Task 8)
