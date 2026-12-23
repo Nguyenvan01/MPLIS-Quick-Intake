@@ -714,3 +714,226 @@ def test_file_khong_co_sheet_cau_hinh_thi_doc_va_ghi_sheet_dau(tmp_path):
     ra = load_workbook(ghi_ket_qua(f, cfg.so_dong_tieu_de, [KetQuaDong(lo.dong[0].excel_row, "H31-1", "Thành công", "")],
                                    sheet=cfg.sheet, dich=tmp_path / "kq.xlsx"))
     assert "H31-1" in [c.value for c in ra["Trọn thửa"][lo.dong[0].excel_row]] and ra["1 phần tách"].max_column == 1
+
+
+# ----- Đất NN: hồ sơ nhiều thửa (dòng không STT là thửa tiếp theo) -----
+from decimal import Decimal  # noqa: E402
+
+from tiep_nhan.domain.luong import ThuaExcel, so_thua_excel  # noqa: E402
+
+GCN_2 = "Giấy chứng nhận quyền sử dụng đất mang số phát hành: AA 00000002 được cấp"
+DAU_2 = dict(DONG_NN, stt=1, so_thua=849, so_to=5, dien_tich=193, loai_dat="Đất chuyên trồng lúa", gcn_cu=GCN_2)
+TIEP_2 = {"so_thua": 825, "so_to": 5, "dien_tich": 523}
+
+
+def tao_file_gop(tmp_path, cfg, dong, gop=()):
+    f = tao_file(tmp_path, cfg, dong)
+    from openpyxl import load_workbook
+    wb = load_workbook(f)
+    for x in gop:
+        wb.active.merge_cells(x)
+    wb.save(f)
+    return f
+
+
+def _nap_nn(tmp_path, dong, gop=()):
+    cfg = cau_hinh("dat_nong_nghiep")
+    return nap_lo_luong(tao_file_gop(tmp_path, cfg, dong, gop), cfg)
+
+
+def test_so_thua_excel():
+    assert so_thua_excel(849) == 849 and so_thua_excel("849") == 849
+    assert so_thua_excel("870 (tách từ thửa 777)") == 870
+    assert so_thua_excel("849, 825") is None
+
+
+def test_gom_hai_dong_thanh_mot_ho_so(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, TIEP_2], gop=["A3:A4", "B3:B4", "L3:L4", "M3:M4", "N3:N4"])
+    assert not [v for v in lo.van_de if v.muc == "loi"]
+    assert len(lo.dong) == 1
+    d = lo.dong[0]
+    assert [(t.so_to, t.so_thua, t.dien_tich) for t in d.thua] == [(5, 849, Decimal(193)), (5, 825, Decimal(523))]
+    assert d.cac_dong == (3, 4) and d.key == "dat_nong_nghiep|H00.00-000000-0006|5|849"
+    assert d.thua[1].loai_dat == "Đất chuyên trồng lúa"  # dòng tiếp theo không ghi H thì lấy của dòng đầu
+
+
+def test_gom_khong_dua_vao_o_gop(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, TIEP_2])
+    assert [t.so_thua for t in lo.dong[0].thua] == [849, 825]
+
+
+def test_so_thua_co_ghi_chu_tach_thua(tmp_path):
+    lo = _nap_nn(tmp_path, [dict(DAU_2, so_thua="870 (tách từ thửa 777)")])
+    assert lo.dong[0].thua[0].so_thua == 870 and lo.dong[0].gia_tri["so_thua"] == 870
+    assert lo.dong[0].key.endswith("|5|870")
+
+
+def test_so_thua_nhieu_so_van_chan(tmp_path):
+    lo = _nap_nn(tmp_path, [dict(DAU_2, so_thua="849, 825")])
+    assert not lo.dong and any(v.ma == "BR-03" for v in lo.van_de)
+
+
+def test_file_cu_co_stt_moi_dong_khong_gom(tmp_path):
+    dong = [dict(DONG_NN, stt=i + 1, so_thua=1075 + i, gcn_cu=f"GCN mang số phát hành: BC 00000{i} được cấp") for i in range(2)]
+    lo = _nap_nn(tmp_path, dong)
+    assert [d.cac_dong for d in lo.dong] == [(3,), (4,)]
+    assert [d.key for d in lo.dong] == ["dat_nong_nghiep|H00.00-000000-0006|57|1075", "dat_nong_nghiep|H00.00-000000-0006|57|1076"]
+    assert [len(d.thua) for d in lo.dong] == [1, 1]
+
+
+def test_dong_dau_bi_chan_thi_dong_tiep_theo_cung_chan(tmp_path):
+    lo = _nap_nn(tmp_path, [dict(DAU_2, so_phieu_chuyen=None), TIEP_2])
+    assert not lo.dong
+    assert {v.excel_row for v in lo.van_de if v.muc == "loi"} == {3, 4}
+
+
+def test_dong_tiep_theo_thieu_dien_tich_chan_ca_ho_so(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, dict(TIEP_2, dien_tich=None)])
+    assert not lo.dong and any(v.excel_row == 4 and v.ma == "BR-10" for v in lo.van_de)
+    assert any(v.excel_row == 3 and v.muc == "loi" for v in lo.van_de)
+
+
+def test_dong_khong_stt_nhung_co_ben_chuyen_thi_chan_ca_ho_so_tren(tmp_path):
+    """Không rõ là thửa tiếp theo (ô gộp không đều, lặp cột B) hay hồ sơ riêng: chạy dòng trên một mình có thể thành một phần
+    giấy ngoài ý người dùng (rà soát cuối nhánh) → chặn cả hai."""
+    lo = _nap_nn(tmp_path, [DAU_2, dict(DONG_NN, so_thua=1075)])
+    assert not lo.dong
+    assert {v.excel_row for v in lo.van_de if v.muc == "loi" and v.ma == "BR-10"} >= {3, 4}
+
+
+def test_dong_tiep_theo_lap_lai_gcn_thi_chan_ca_ho_so_tren(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, dict(TIEP_2, gcn_cu=GCN_2)])
+    assert not lo.dong and any(v.excel_row == 3 and "Dòng 4" in v.noi_dung for v in lo.van_de)
+
+
+def test_thua_dong_tiep_theo_trung_ho_so_khac(tmp_path):
+    khac = dict(DONG_NN, stt=2, so_thua=825, so_to=5, gcn_cu="GCN mang số phát hành: AA 00000009 được cấp")
+    lo = _nap_nn(tmp_path, [DAU_2, TIEP_2, khac])
+    assert any(v.ma == "BR-03" and v.excel_row == 5 for v in lo.van_de)
+
+
+def test_chung_cu_khong_co_thua(tmp_path):
+    _, dong = _lo(tmp_path, 1)
+    assert dong[0].thua == () and dong[0].cac_dong == (dong[0].excel_row,)
+
+
+def tao_file_nhieu_sheet(tmp_path, cfg, sheets: dict[str, list[dict]], them_trong: str | None = None):
+    """Mỗi sheet đúng mẫu cfg; them_trong: thêm một sheet trống cuối file."""
+    wb = Workbook()
+    wb.remove(wb.active)
+    for ten, dong in sheets.items():
+        ws = wb.create_sheet(ten)
+        for t, c in cfg.cot.items():
+            ws.cell(cfg.so_dong_tieu_de, column_index_from_string(c["cot"]), c.get("tieu_de", ""))
+        for i, v in enumerate(dong):
+            for t, x in v.items():
+                ws.cell(cfg.so_dong_tieu_de + 1 + i, column_index_from_string(cfg.cot[t]["cot"]), x)
+    if them_trong:
+        wb.create_sheet(them_trong)
+    f = tmp_path / "nhieu_sheet.xlsx"
+    wb.save(f)
+    return f
+
+
+MOT_PHAN = dict(DONG_NN, stt=1, so_thua=824, so_to=5, dien_tich=214, gcn_cu="GCN mang số phát hành: AA 00000003 được cấp")
+
+
+def test_sheet_dung_mau_bo_sheet_trong(tmp_path):
+    from tiep_nhan.infra.excel_luong import sheet_dung_mau
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]}, "Sheet3")
+    assert sheet_dung_mau(f, cfg.so_dong_tieu_de, cfg.cot) == ["an phat tron 2 thua", "an phát tách thửa"]
+
+
+def test_nap_lo_luong_doc_sheet_chon(tmp_path):
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]})
+    lo = nap_lo_luong(f, cfg, sheet="an phát tách thửa")
+    assert lo.cfg.sheet == "an phát tách thửa" and [d.gia_tri["so_thua"] for d in lo.dong] == [824]
+
+
+def test_nap_lo_luong_khong_co_sheet_cau_hinh_thi_ghi_ten_sheet_dau(tmp_path):
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"an phat tron 2 thua": [DAU_2, TIEP_2], "an phát tách thửa": [MOT_PHAN]})
+    lo = nap_lo_luong(f, cfg)
+    assert lo.cfg.sheet == "an phat tron 2 thua" and [t.so_thua for t in lo.dong[0].thua] == [849, 825]
+
+
+# ----- Trọn giấy / một phần giấy theo thửa của GCN trên MPLIS -----
+from tiep_nhan.domain.luong import loai_chuyen_quyen  # noqa: E402
+from tiep_nhan.mplis.port import KhongDungApi as _KhongDungApi  # noqa: E402
+
+MOT_PHAN_TV = "Chuyển quyền một phần giấy"
+
+
+def _cfg_nn_bat():
+    cfg = cau_hinh("dat_nong_nghiep")
+    return replace(cfg, hang_so=cfg.hang_so | {"tac_vu_mot_phan": MOT_PHAN_TV})
+
+
+def test_loai_chuyen_quyen():
+    t = (ThuaExcel(3, 5, 849, Decimal(193), ""), ThuaExcel(4, 5, 825, Decimal(523), ""))
+    gcn = {(5, 849): Decimal(193), (5, 825): Decimal(523)}
+    assert loai_chuyen_quyen(t, gcn) == "tron_giay"
+    assert loai_chuyen_quyen(t[:1], gcn) == "mot_phan_giay"
+    with pytest.raises(ValueError, match="825"):
+        loai_chuyen_quyen(t, {(5, 849): Decimal(193)})
+    with pytest.raises(ValueError):
+        loai_chuyen_quyen(t[:1], {})
+    with pytest.raises(ValueError, match="diện tích"):
+        loai_chuyen_quyen(t[:1], {(5, 849): Decimal(250)})
+    assert loai_chuyen_quyen((ThuaExcel(3, 5, 849, None, ""),), {(5, 849): Decimal(193)}) == "tron_giay"  # Excel trống thì không so
+
+
+def test_runner_dat_loai_vao_ctx(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(thua_gcn_san={"BC 000000": {(57, 1075): Decimal(696), (57, 9999): Decimal(10)}})
+    chay(_cfg_nn_bat(), dong, port, store)
+    assert port.ctx_nhan and {c["loai_chuyen_quyen"] for c in port.ctx_nhan} == {"mot_phan_giay"}
+
+
+def test_runner_gcn_chi_co_thua_cua_ho_so_la_tron_giay(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong()
+    chay(_cfg_nn_bat(), dong, port, store)
+    assert {c["loai_chuyen_quyen"] for c in port.ctx_nhan} == {"tron_giay"}
+
+
+def test_loai_chuyen_quyen_khong_xac_dinh_thi_dung_truoc_tiep_nhan(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(loi_thua_gcn=_KhongDungApi("hết phiên"))
+    ev = chay(_cfg_nn_bat(), dong, port, store)
+    assert port.goi == [] and ev[-1][1] == "Lỗi" and "trọn giấy / một phần giấy" in ev[-1][2]
+    assert store.get(dong[0].key).trang_thai is TrangThai.LOI
+
+
+def test_thua_excel_khong_co_trong_gcn_thi_dung(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(thua_gcn_san={"BC 000000": {(57, 9999): Decimal(10)}})
+    ev = chay(_cfg_nn_bat(), dong, port, store)
+    assert port.goi == [] and ev[-1][1] == "Lỗi" and "1075" in ev[-1][2]
+
+
+def test_chay_thu_ghi_loai_chuyen_quyen(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    port = FakeLuong(thua_gcn_san={"BC 000000": {(57, 1075): Decimal(696), (57, 9999): Decimal(10)}})
+    ev = chay(_cfg_nn_bat(), dong, port, store, dry=True)
+    assert ev[-1][1] == "Chạy thử" and "Một phần giấy" in ev[-1][2]
+
+
+def test_chay_tiep_ho_so_da_luu_van_co_loai(tmp_path, store):
+    _, dong = _lo_nn(tmp_path, 1)
+    cfg = _cfg_nn_bat()
+    port = FakeLuong(loi={(dong[0].excel_row, "chuyen_phan_cong"): RuntimeError("hết phiên")})
+    chay(cfg, dong, port, store)
+    port2 = FakeLuong()
+    chay(cfg, dong, port2, store)
+    assert port2.mo and port2.ctx_nhan and all(c["loai_chuyen_quyen"] == "tron_giay" for c in port2.ctx_nhan)
+
+
+def test_cau_hinh_chua_bat_thi_khong_tra_thua_gcn(tmp_path, store):
+    cfg, dong = _lo_nn(tmp_path, 1)
+    cfg = replace(cfg, hang_so={k: v for k, v in cfg.hang_so.items() if k != "tac_vu_mot_phan"})  # cấu hình thật đã bật (Task 4)
+    port = FakeLuong(loi_thua_gcn=_KhongDungApi("không được gọi"))
+    chay(cfg, dong, port, store)
+    assert "loai_chuyen_quyen" not in port.ctx_nhan[0] and store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG

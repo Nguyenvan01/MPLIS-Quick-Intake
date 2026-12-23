@@ -117,6 +117,47 @@
 </div>
 </template>
 
+<template id="tv-ChuyenQuyenMotPhanGiay">
+<div class="tac-vu">
+  <h4>Chuyển quyền một phần giấy</h4>
+  <ul class="wizard-steps">
+    <li class="active"><a href="javascript:;">Bước 1</a></li><li><a href="javascript:;">Bước 2</a></li>
+    <li><a href="javascript:;">Bước 3</a></li><li><a href="javascript:;">Bước 4</a></li>
+  </ul>
+  <div class="buoc" data-buoc="1">
+    <fieldset><legend>Danh sách giấy chứng nhận chuyển quyền</legend><div class="jstree cay-gcn"></div></fieldset>
+    <fieldset><legend>Danh sách tài sản chuyển quyền</legend><div class="jstree cay-ts"></div></fieldset>
+    <fieldset><legend>Danh sách chủ sử dụng</legend>
+      <div class="btn-group"><button type="button" class="btn" id="btnChonChuSuDung" data-menu="1">Tìm</button>
+        <ul class="dropdown-menu" data-lam="timChu"><li><a href="javascript:;">Cá nhân</a></li><li><a href="javascript:;">Vợ chồng</a></li><li><a href="javascript:;">Tổ chức</a></li></ul></div>
+      <table id="tblChuMoi-{g}"><tbody></tbody></table>
+    </fieldset>
+    <label>Kiểu chuyển quyền*</label>
+    <select id="ddlLoaiChuyenQuyen" name="loaiChuyenQuyen" class="s2" data-placeholder="Chọn kiểu chuyển quyền">
+      <option value=""></option>
+      <option value="1">Chuyển nhượng quyền sử dụng đất</option>
+      <option value="2">Tặng cho quyền sử dụng đất</option>
+    </select>
+  </div>
+  <div class="buoc" data-buoc="2" hidden>
+    <label><input type="checkbox" id="chkInXacNhan" name="inXacNhan" checked> In xác nhận</label>
+    <label><input type="checkbox" id="chkInXacNhanThuHoi" name="inXacNhanThuHoi"> In xác nhận thu hồi giấy chứng nhận</label>
+  </div>
+  <div class="buoc" data-buoc="3" hidden>
+    <fieldset><legend>Danh sách đăng ký</legend>
+      <table id="tblDonDangKy-{g}" class="dt-mot"><thead><tr><th></th><th>Mã đơn</th><th>STT hồ sơ</th><th>Đại diện khai trình</th></tr></thead><tbody></tbody></table></fieldset>
+    <fieldset><legend>Chủ sử dụng</legend><div class="jstree don-chu"></div></fieldset>
+    <fieldset><legend>Thửa đất và tài sản gắn liền với đất</legend><div class="jstree don-ts"></div></fieldset>
+    <button type="button" class="btn" id="btnLuuDangKyThongTinDangKy" data-lam="luuDonMotPhan">Lưu thông tin đăng ký</button>
+  </div>
+  <div class="buoc" data-buoc="4" hidden>
+    <p>Xác nhận chuyển quyền</p>
+    <button type="button" class="btn" id="btnHoanTatBienDong" data-lam="hoanTatBd">Hoàn tất</button>
+  </div>
+  <p><button type="button" class="btn" data-lam="buocSau">Bước sau</button></p>
+</div>
+</template>
+
 <template id="tv-LapPhieuChuyenThueDienTu">
 <div class="tac-vu">
   <h4>Lập phiếu chuyển thuế</h4>
@@ -206,6 +247,7 @@
     <label>Hồ sơ pháp lý</label><textarea name="hoSoPhapLy"></textarea>
     <label>Số giấy chứng nhận</label><input name="soVaoSoGCN">
     <label>Ngày cấp giấy chứng nhận</label><input name="ngayVaoSo" class="datepicker">
+    <label><input type="checkbox" id="chkThuNhapCaNhan" name="thuNhapCaNhan"> Thuế thu nhập cá nhân</label>
     <p>
       <button type="button" class="btn" id="btnCapNhatPhieuChuyen" data-lam="capNhatPc">Cập nhật phiếu chuyển</button>
       <button type="button" class="btn" data-lam="trinhKy">Trình ký phiếu chuyển</button>
@@ -214,7 +256,9 @@
   </div>
   <div class="tab-pane" id="tbChuSuDung-{g}" hidden>
     <form id="frmNguoiMua" onsubmit="return false"><h5>Người mua / chủ sử dụng</h5>
+      <a class="btn" id="btnThemNguoiMua-{g}" data-lam="themNguoiMua">Thêm người mua</a>
       <button type="button" class="btn" data-lam="suaNguoi" data-vai="mua">Chỉnh sửa</button>
+      <a class="btn" id="btnXoaNguoiMua-{g}" data-lam="xoaDong" data-vai="mua">Xóa</a>
       <table class="dt-mot"><tbody></tbody></table></form>
     <form id="frmNguoiBan" onsubmit="return false"><h5>Người bán</h5>
       <button type="button" class="btn" id="btnThemNguoiBan-{g}" data-lam="themNguoiBan">Thêm</button>
@@ -223,13 +267,19 @@
   </div>
   <div class="tab-pane" id="tbThuaDat-{g}" hidden>
     <form id="frmPhieuChuyenThueThuaDat" onsubmit="return false"><h5>Thửa đất</h5>
+      <a class="btn" id="btnThemThuaDat-{g}" data-lam="themChiTiet" data-loai="thua">Thêm</a>
       <button type="button" class="btn" data-lam="suaChiTiet" data-loai="thua">Chỉnh sửa</button>
+      <a class="btn" id="btnXoaThuaDat-{g}" data-lam="xoaDong" data-vai="thua">Xóa</a>
       <table class="dt-mot"><tbody></tbody></table></form>
     <form id="frmPhieuChuyenThueThuaMucDich" onsubmit="return false"><h5>Mục đích sử dụng</h5>
+      <a class="btn" id="btnThemMucDichSuDung-{g}" data-lam="themChiTiet" data-loai="mdsd">Thêm</a>
       <button type="button" class="btn" data-lam="suaChiTiet" data-loai="mdsd">Chỉnh sửa</button>
+      <a class="btn" id="btnXoaMucDichSuDung-{g}" data-lam="xoaDong" data-vai="mdsd">Xóa</a>
       <table class="dt-mot"><tbody></tbody></table></form>
     <form id="frmPhieuChuyenThueViTri" onsubmit="return false"><h5>Vị trí</h5>
+      <a class="btn" id="btnThemViTri-{g}" data-lam="themChiTiet" data-loai="vi_tri">Thêm</a>
       <button type="button" class="btn" data-lam="suaChiTiet" data-loai="vi_tri">Chỉnh sửa</button>
+      <a class="btn" id="btnXoaViTri-{g}" data-lam="xoaDong" data-vai="vi_tri">Xóa</a>
       <table class="dt-mot"><tbody></tbody></table></form>
   </div>
   <div class="tab-pane" id="tbNha-{g}" hidden>
@@ -263,6 +313,22 @@
 </div>
 </template>
 
+<template id="tpl-thua-them">
+<div class="modal" id="mdlChiTietThuaDat-{g}">
+  <h4>Thông tin thửa đất</h4>
+  <label>Số thửa*</label><input name="soThuTuThua" data-bat-buoc="Số thửa">
+  <label>Số tờ*</label><input name="soHieuToBanDo" data-bat-buoc="Số tờ">
+  <label>Diện tích*</label><input name="dienTich" class="so-m2" data-bat-buoc="Diện tích">
+  <label>Địa chỉ*</label><input name="diaChi" size="60" data-bat-buoc="Địa chỉ">
+  <label>Xã*</label>
+  <select name="maXa" class="s2" data-bat-buoc="Xã"><option value=""></option>
+    <option value="12001">Xã Đình Dù (huyện Văn Lâm cũ)</option><option value="12049">Xã Mễ Sở (huyện Văn Giang cũ)</option>
+    <option value="12050">Xã Mễ Sở Mới (xã Thử - huyện Văn Giang cũ)</option>
+    <option value="12048">Thị trấn Mễ Sở (huyện Văn Giang cũ)</option></select>
+  <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="thua" data-tb="Cập nhật thửa đất thành công!">Cập nhật</button>
+</div>
+</template>
+
 <template id="tpl-mdsd">
 <div class="modal" id="mdlChiTietMucDich-{g}">
   <h4>Mục đích sử dụng</h4>
@@ -275,6 +341,10 @@
     <option value="dd1" data-cha="d1">Đường Thử</option><option value="dd2" data-cha="d1">Đường Thử 2</option>
     <option value="dd3" data-cha="d2">Đường Thử</option>
     <option value="dd4" data-cha="d3">Thuộc địa bàn xã A</option><option value="dd5" data-cha="d3">Thuộc địa bàn xã A (ven đường tỉnh)</option></select>
+  <label>Mục đích sử dụng*</label>
+  <select name="mucDichSuDung" class="s2"><option value=""></option>
+    <option value="LUC">LUC (Đất chuyên trồng lúa)</option><option value="LUK">LUK (Đất trồng lúa nước còn lại)</option>
+    <option value="CLN">CLN (Đất trồng cây lâu năm)</option></select>
   <button type="button" class="btn" data-lam="capNhatChiTiet" data-hd="mdsd" data-tb="Cập nhật mục đích sử dụng thành công!">Cập nhật</button>
 </div>
 </template>

@@ -7,6 +7,7 @@ Có 2 bản cài:
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
 
@@ -75,6 +76,7 @@ class LuongPort(Protocol):
     def so_da_cap(self, ds: list[str]) -> set[str]: ...        # các số phát hành MPLIS báo đã cấp (chỉ đọc)
     def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]: ...  # hồ sơ trên thửa chưa trả kết quả (chỉ đọc)
     def tra_mplis(self, cfg: CauHinhLuong, d: DongLuong) -> TrenMplis: ...  # dữ liệu MPLIS để "Kiểm trên MPLIS" một dòng (chỉ đọc)
+    def thua_cua_gcn(self, xa: str, d: DongLuong) -> dict[tuple[int, int], Decimal]: ...  # (tờ, thửa) -> diện tích của GCN cột L (chỉ đọc)
     def buoc(self, luong: str, ten: str, d: DongLuong, ctx: dict[str, str]) -> str | None: ...  # "luu_ho_so" trả số biên nhận
     def dia_chi_ho_so(self) -> str: ...
     def mo_ho_so(self, duong_dan: str) -> None: ...            # chạy tiếp hồ sơ đã Lưu: các bước sau mở đúng hồ sơ này

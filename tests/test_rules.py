@@ -279,3 +279,10 @@ def test_ten_xa_uu_tien_cot_don_vi_hanh_chinh():
     dong, _ = kiem_tra_dong(RawRow(excel_row=6, values={"stt": 1, "ma_dau_vao": "M-1", "so_to": 7, "so_thua": 1516,
                                                          "ong_ho_ten": "Người A", "dia_chi_thua": cham, "xa": "phường Mỹ Hào"}))
     assert dong.thua.ten_xa == "Mỹ Hào"
+
+
+def test_stt_trong_khong_chan_dong():
+    """Liền kề: ô STT trống (hoặc công thức chưa có giá trị đã tính) không chặn dòng — STT chỉ để hiển thị (ảnh người dùng
+    23/12/2026: cả 21 dòng "BR-03: stt: Input should be a valid integer")."""
+    d, issues = kiem_tra_dong(_raw(6, stt=None))
+    assert d is not None and not [i for i in issues if i.muc == "loi"]

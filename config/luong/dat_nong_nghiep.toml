@@ -23,6 +23,8 @@ quy_trinh_khop = "_đối với thủ tục chuyển đổi"   # biến thể c�
 can_bo = "ndanh.tnmt"
 tac_vu_thanh_phan = "Cập nhật thành phần hồ sơ"
 tac_vu_chuyen_quyen = "Chuyển quyền trọn giấy"
+tac_vu_mot_phan = "Chuyển quyền một phần giấy"   # GCN có thửa không có trong Excel (thửa còn lại của chủ cũ)
+tich_tncn = true   # phiếu chuyển: tích "Thuế thu nhập cá nhân" (người dùng dặn 23/12/2026, cả hồ sơ trọn thửa)
 tac_vu_phieu_chuyen = "Lập phiếu chuyển thuế điện tử"
 loai_chu_moi = "Tổ chức"
 kieu_chuyen_quyen = "Chuyển nhượng quyền sử dụng đất"
@@ -30,6 +32,7 @@ ma_vach = "0"
 xoa_so_gcn = false
 
 [cot]
+stt = { cot = "A", tieu_de = "STT", vi_du = 1, mo_ta = "Dòng không có STT là thửa tiếp theo của hồ sơ ngay trên" }
 ben_chuyen = { cot = "B", tieu_de = "Tên người chuyển quyền sử dụng đất", vi_du = "Hộ ông Lê Văn A, CCCD số: 001090000001 và bà Phạm Thị B, CCCD số: 001191000002", mo_ta = "Một hoặc hai người, mỗi người kèm \"CCCD số: …\"" }   # "Hộ ông A, CCCD số: … và bà B, CCCD số: …"
 dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ", vi_du = "Xã Mễ Sở, tỉnh Hưng Yên", mo_ta = "Phải ghi xã: tool tìm thửa ở xã này" }
 so_thua = { cot = "D", tieu_de = "Thửa đất", vi_du = 1075 }

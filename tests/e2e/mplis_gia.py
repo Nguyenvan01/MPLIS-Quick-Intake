@@ -31,6 +31,14 @@ THUA = {(1075, 57): dict(_THUA_NN, soThuTuThua=1075, thuaDatId=901075),  # thuaD
 for _so_thua, _mdsd in ((1077, [["LUC", 45], ["LUC", 651]]), (1078, [["LUC", 45], ["CLN", 651]])):  # phiếu chuyển có 2 dòng mục đích
     THUA[(_so_thua, 57)] = dict(_THUA_NN, soThuTuThua=_so_thua, thuaDatId=900000 + _so_thua, mdsd=_mdsd,
                                 gcn=[{"soPhatHanh": f"BC 00{_so_thua}", "soVaoSo": "CH 00003", "chu": "Lê Văn Bán"}])
+# GCN hai thửa (Đất NN nhiều thửa): thửa đầu 849/5 tìm ở tiếp nhận; phiếu chuyển có cả 825/5; mỗi thửa 2 dòng LUC.
+THUA[(849, 5)] = dict(_THUA_NN, soThuTuThua=849, soHieuToBanDo=5, dienTich=193, thuaDatId=900849, mucDich="LUC", mdsd=[["LUC", 93], ["LUC", 100]],
+                      gcn=[{"soPhatHanh": "BC 000849", "soVaoSo": "CH 00849", "chu": "Lê Văn Bán"}],
+                      thua_gcn=[(5, 849, 193), (5, 825, 523)], pc_them=[(825, 5, 523, [["LUC", 23], ["LUC", 500]])])
+# Một phần giấy: GCN có 824/5 (chuyển) và 722/5 (còn lại của chủ cũ), như video 23/12/2026.
+THUA[(824, 5)] = dict(_THUA_NN, soThuTuThua=824, soHieuToBanDo=5, dienTich=214, thuaDatId=900824, mucDich="LUC",
+                      gcn=[{"soPhatHanh": "BC 000824", "soVaoSo": "CH 00824", "chu": "Lê Văn Bán"}], thua_gcn=[(5, 824, 214), (5, 722, 700)])
+TEN_XA_NN = "Xã Mễ Sở (huyện Văn Giang cũ)"
 THUA_CC = {"soThuTuThua": 999, "soHieuToBanDo": 99, "dienTich": 1200, "mucDich": "ODT"}  # thửa có sẵn ở phiếu chuyển chung cư
 
 # Tra cứu tổ chức: một tên gần giống, một dòng khác số giấy tờ, rồi nhiều dòng giống hệt (video: 66 dòng) → tool lấy dòng đầu.
@@ -63,6 +71,9 @@ class MplisGia:
         self.bi_chan: list[str] = []                        # URL ngoài MPLIS giả đã bị chặn
         self.loi_js: list[str] = []
         self.nhan_form: list[tuple[str, str]] = []           # form tải file (Xuất phiếu chuyển Word): (đường dẫn, phoGiamDoc=…)
+        self.tncn_san: bool = False                         # phiếu chuyển mở ra đã tích "Thuế thu nhập cá nhân"
+        self.cay_khoa: list[str] = []                       # "tờ|thửa" trong cây GCN bấm không bỏ tích được (thử kiểm tài sản)
+        self.don_tre: bool = False                          # Bước 3 một phần: đơn công ty đứng đầu, khung chủ/tài sản vẽ trễ
 
     # ----- tiện ích cho test -----
     def da_goi(self, ten: str) -> list[dict]:
@@ -129,12 +140,25 @@ class MplisGia:
                    for ten, so in zip(t["chuSuDung"], t["cccdChu"])]
             gcn = [{"soPhatHanh": "(GCN mới)", "chu": tc["ten"]}] if tc and "chuyen_quyen_buoc_4" in g else []
             nha = ""
+            tg = t.get("thua_gcn") or [(t["soHieuToBanDo"], t["soThuTuThua"], t["dienTich"])]
+            chon = {tuple(x) for x in g.get("chuyen_quyen_buoc_1", {}).get("thua") or []}
+            if chon and len(chon) < len(tg):  # một phần giấy: phiếu sinh người mua là các chủ cũ, thửa là thửa còn lại (video)
+                mua = [dict(x) for x in ban]
+                phieu = [{"tenXa": TEN_XA_NN, "soThuTuThua": str(so), "soHieuToBanDo": str(to), "dienTich": str(dt), "mdsd": [["LUC", dt]]}
+                         for to, so, dt in tg if (to, so) not in chon]
+            else:
+                phieu = [{"tenXa": TEN_XA_NN, "soThuTuThua": str(t["soThuTuThua"]), "soHieuToBanDo": str(t["soHieuToBanDo"]),
+                          "dienTich": str(t["dienTich"]), "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]}]
+                phieu += [{"tenXa": TEN_XA_NN, "soThuTuThua": str(so), "soHieuToBanDo": str(to), "dienTich": str(dt), "mdsd": md}
+                          for so, to, dt, md in t.get("pc_them") or []]
+            thua_gcn = [{"to": to, "so": so, "dt": dt} for to, so, dt in tg]
         elif hs["luong"] == "lien_ke":  # hồ sơ lần 1 (luồng cũ) đã xong: có GCN, người mua, chủ đầu tư là người bán, nhà
             t = THUA_CC
             mua = [{"hoTen": "Nguyễn Văn Thử", "loaiGiayTo": "Căn cước công dân", "soGiayTo": CHONG, "diaChi": "Xã A, tỉnh B"}]
             ban = [{"hoTen": "CÔNG TY THỬ", "loaiGiayTo": "", "soGiayTo": "", "maSoThue": "", "diaChi": "Xã A, tỉnh B"}]
             gcn = [{"soPhatHanh": "AA 00000009", "chu": "Nguyễn Văn Thử"}]
             nha = "Nhà ở riêng lẻ"
+            phieu, thua_gcn = None, []
         else:
             t = THUA_CC
             vc = g.get("vo_chong")
@@ -143,10 +167,14 @@ class MplisGia:
             ban = []
             gcn = [{"soPhatHanh": g["gcn"]["soPhatHanh"], "chu": " & ".join(m["hoTen"] for m in mua)}] if "gcn" in g else []
             nha = f"Căn hộ {g['can_ho']['soHieuCanHo']}" if "can_ho" in g else ""
+            phieu, thua_gcn = None, []
         return {"id": hs["Id"], "soBienNhan": hs["soBienNhan"], "luong": hs["luong"], "daChuyen": "can_bo" in hs,
                 "nguoiMua": mua, "nguoiBan": ban, "gcn": gcn, "nha": nha, "maVach": "AB1234567", "soGcn": "CS 00123",
                 "thua": {**{k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich", "mucDich")},
-                         "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]}}
+                         "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]},
+                "tncn": self.tncn_san, "thuaGcn": thua_gcn, "cayKhoa": self.cay_khoa, "donTre": self.don_tre,
+                "thuaPhieu": phieu or [{"tenXa": TEN_XA_NN, **{k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich")},
+                                        "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]}]}
 
     # ----- lệnh -----
     def _lenh(self, duong_dan: str, than: dict) -> dict:
@@ -159,8 +187,14 @@ class MplisGia:
             if ten == "AdvancedSearchThuaDat":
                 return {"success": True, "data": [t] if t else []}
             # MPLIS thật (01/12/2026): hoTenChu và ChuSoHuu của kết quả tra GCN luôn trống; GCN đầu là GCN hiện hành
-            ds = [dict(g, isLastest=i == 0, hoTenChu=None, ChuSoHuu=None) for i, g in enumerate(t["gcn"])] if t else []
+            ds = [dict(g, giayChungNhanId=t["thuaDatId"] * 10 + i, isLastest=i == 0, hoTenChu=None, ChuSoHuu=None)
+                  for i, g in enumerate(t["gcn"])] if t else []
             return {"data": ds, "recordsTotal": len(ds), "recordsFiltered": len(ds)}
+        if ten == "GetGiayChungNhanById":  # thửa của GCN: mặc định chỉ thửa mang GCN đó (trọn giấy); "thua_gcn" để thử một phần giấy
+            t = next((x for x in THUA.values() if x["thuaDatId"] == (_so(than.get("giayChungNhanId")) or 0) // 10), None)
+            ds = [{"typeItem": 6, "ThuaDat": {"soHieuToBanDo": to, "soThuTuThua": so, "dienTich": dt, "isLastest": True}}
+                  for to, so, dt in (t.get("thua_gcn") or [(t["soHieuToBanDo"], t["soThuTuThua"], t["dienTich"])])] if t else []
+            return {"success": t is not None, "Value": {"ListDangKyQuyen": ds} if t else None}
         if ten == "KiemTraNganChanThua":  # chủ GCN chỉ có ở đây: người đại diện (MPLIS tự điền làm người nộp)
             vao = (than.get("kiemTraNganChanThuaInputs") or [{}])[0]
             t = THUA.get((_so(vao.get("soThua")), _so(vao.get("soTo"))))

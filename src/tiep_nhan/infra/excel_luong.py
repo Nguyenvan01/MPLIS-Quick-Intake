@@ -31,26 +31,39 @@ def khop_tieu_de(o: Any, tieu_de: str) -> bool:
 def doc_file(path: str | Path, sheet: str, so_dong_tieu_de: int, cot: dict[str, dict[str, str]]) -> tuple[list[tuple[int, dict[str, Any]]], list[str]]:
     """Trả (các dòng (số dòng Excel, {trường: giá trị}), lỗi tiêu đề BR-10). Dòng trống hết các cột khai báo bị bỏ qua."""
     wb = load_workbook(path, data_only=True)
-    ws = wb[sheet] if sheet in wb.sheetnames else wb.worksheets[0]  # không có sheet cấu hình ("Sheet1") thì sheet đầu; sai sheet thì BR-10
-    gop = _merged_lookup(ws)
-
-    def o(r: int, c: int) -> Any:
-        return ws.cell(*gop.get((r, c), (r, c))).value
-
+    ws = wb[ten_sheet(wb.sheetnames, sheet)]
     vi_tri = {t: column_index_from_string(c["cot"]) for t, c in cot.items()}
-    loi = []
-    for t, c in cot.items():
-        o_td = [o(r, vi_tri[t]) for r in range(1, so_dong_tieu_de + 1)]
-        tieu_de = " ".join(norm(x) for x in o_td)
-        if c.get("tieu_de") and not any(khop_tieu_de(x, c["tieu_de"]) for x in o_td):
-            loi.append(f"Cột {c['cot']} phải là '{c['tieu_de']}' (trường {t}) nhưng tiêu đề là '{tieu_de.strip()}': "
-                       f"sửa chữ cột trong config/luong")
+    loi = _loi_tieu_de(ws, so_dong_tieu_de, cot)
     dong = []
     for r in range(so_dong_tieu_de + 1, ws.max_row + 1):
         v = {t: lam_sach(ws.cell(r, c).value) for t, c in vi_tri.items()}
         if any(x is not None for x in v.values()):
             dong.append((r, v))
     return dong, loi
+
+
+def ten_sheet(ten_cac_sheet: list[str], sheet: str | None) -> str:
+    """Sheet sẽ đọc: sheet chỉ định nếu có, không thì sheet đầu (file không có sheet cấu hình "Sheet1"; sai sheet thì BR-10)."""
+    return sheet if sheet in ten_cac_sheet else ten_cac_sheet[0]
+
+
+def _loi_tieu_de(ws: Any, so_dong_tieu_de: int, cot: dict[str, dict[str, str]]) -> list[str]:
+    gop = _merged_lookup(ws)
+    loi = []
+    for t, c in cot.items():
+        k = column_index_from_string(c["cot"])
+        o_td = [ws.cell(*gop.get((r, k), (r, k))).value for r in range(1, so_dong_tieu_de + 1)]
+        tieu_de = " ".join(norm(x) for x in o_td)
+        if c.get("tieu_de") and not any(khop_tieu_de(x, c["tieu_de"]) for x in o_td):
+            loi.append(f"Cột {c['cot']} phải là '{c['tieu_de']}' (trường {t}) nhưng tiêu đề là '{tieu_de.strip()}': "
+                       f"sửa chữ cột trong config/luong")
+    return loi
+
+
+def sheet_dung_mau(path: str | Path, so_dong_tieu_de: int, cot: dict[str, dict[str, str]]) -> list[str]:
+    """Các sheet có tiêu đề đúng mẫu của luồng, theo thứ tự trong file (file nhiều sheet cùng mẫu: người dùng chọn sheet)."""
+    wb = load_workbook(path, data_only=True)
+    return [ws.title for ws in wb.worksheets if not _loi_tieu_de(ws, so_dong_tieu_de, cot)]
 
 
 def cot_theo_tieu_de(path: str | Path, sheet: str, so_dong_tieu_de: int, cot: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:

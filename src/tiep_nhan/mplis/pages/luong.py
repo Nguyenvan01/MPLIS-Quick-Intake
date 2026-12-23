@@ -46,6 +46,26 @@ def chon_mot(lua_chon: list[str], gia_tri: str, khop: Callable[[str, str], bool]
     return vt[0]
 
 
+def chenh_lech(tren_phieu: list[str], can_co: list[str], khop: Callable[[str, str], bool] = khop_chu) -> tuple[list[int], list[str]]:
+    """Bảng trên phiếu chuyển so với cần có: (vị trí dòng cần xóa, mục cần thêm). Mỗi mục cần có giữ đúng một dòng khớp;
+    chạy lại sau lỗi thì dòng đã đúng không xóa, không thêm trùng."""
+    con = list(can_co)
+    xoa = []
+    for i, t in enumerate(tren_phieu):
+        j = next((k for k, c in enumerate(con) if khop(t, c)), None)
+        if j is None:
+            xoa.append(i)
+        else:
+            con.pop(j)
+    return xoa, con
+
+
+def thua_trong_chu(chu: str) -> tuple[int, int] | None:
+    """(tờ, thửa) trong chữ nút thửa của cây MPLIS: 'Thửa đất 1158131_0 824(5) - Diện tích…' → (5, 824)."""
+    m = re.match(r"\s*Thửa đất\s+\S+\s+(\d+)\((\d+)\)", chu or "")
+    return (int(m.group(2)), int(m.group(1))) if m else None
+
+
 def da_chon(hien: str, lua_chon: str) -> bool:
     """Ô select2 đã nhận mục vừa chọn: chữ đang hiện là mục đó hoặc phần đầu của mục
     ('Toà nhà CT3C' khi chọn 'Toà nhà CT3C / thuộc Dự án …'). Ô còn chữ chờ ('Tìm nhà chung cư') thì không."""
@@ -117,8 +137,9 @@ class LuongPage(ChuyenQuyenPage):
         self._cho()
 
     def _chon(self, ten: str, scope: Locator, gia_tri: str, tim: str | None = None,
-              khop: Callable[[str, str], bool] = khop_chu) -> None:
-        """Ô select2: mở, gõ tìm, chờ hết "Đang tìm kiếm…", chọn đúng một mục rồi đọc lại."""
+              khop: Callable[[str, str], bool] = khop_chu, ma: str | None = None) -> None:
+        """Ô select2: mở, gõ tìm, chờ hết "Đang tìm kiếm…", chọn đúng một mục rồi đọc lại. Có `ma` (danh_muc.toml) thì chọn
+        mục khớp chữ mà id kết thúc bằng '-<mã>' (như _chon_xa: 'xã Như Quỳnh (…)' và 'TT Như Quỳnh' cùng tên)."""
         if not gia_tri:
             raise ValueError(f"Thiếu giá trị cho ô {ten}")
         o = self._lh(ten, scope)
@@ -137,7 +158,14 @@ class LuongPage(ChuyenQuyenPage):
                 break  # danh sách không đổi nữa: để chon_mot báo không có lựa chọn
             expect(self._l("select2_dang_tim")).to_have_count(0, timeout=30_000)
             chu = ds.all_inner_texts()
-        i = chon_mot(chu, gia_tri, khop)
+        if ma:
+            vt = [i for i, t in enumerate(chu) if khop(t, gia_tri) and (ds.nth(i).get_attribute("id") or "").endswith(f"-{ma}")]
+            if len(vt) != 1:
+                raise RuntimeError(f"Ô {ten} MPLIS có {len(vt)} mục mã {ma} cho '{gia_tri}' (đang có: {'; '.join(t.strip() for t in chu[:6])})"
+                                   ": sửa mã trong danh_muc.toml")
+            i = vt[0]
+        else:
+            i = chon_mot(chu, gia_tri, khop)
         ds.nth(i).click()
         self._cho()
         if not da_chon(o.inner_text(), chu[i]):
@@ -278,6 +306,8 @@ class LuongPage(ChuyenQuyenPage):
             self._chon("pc_hinh_thuc", pc, d.chu("hinh_thuc"))
         if d.chu("ho_so_phap_ly"):
             self._dien("pc_ho_so_phap_ly", pc, d.chu("ho_so_phap_ly"))
+        if self.hs.get("tich_tncn"):  # Đất NN: tích "Thuế thu nhập cá nhân" (người dùng dặn 23/12/2026)
+            self._tick("pc_tncn", pc, True)
         if self.hs.get("xoa_so_gcn"):
             self._dien("pc_so_gcn", pc, "")
         elif d.chu("so_gcn"):
@@ -298,8 +328,11 @@ class LuongPage(ChuyenQuyenPage):
         """Tab Thửa đất: thửa (Cập nhật không sửa; video Liền kề không làm) → Mục đích sử dụng (Đường, Đoạn đường) → Vị trí (giá đất…).
         Diện tích và thời hạn để nguyên như video."""
         self._tab("tab_pc_thua")
-        if cap_nhat_thua:
-            self._cap_nhat(self._sua("khung_thua", "nut_chinh_sua", "modal_thua", "thửa đất"), "tb_thua_dat")
+        if cap_nhat_thua:  # GCN nhiều thửa (trọn giấy): Cập nhật từng thửa như video "trọn 2 thửa" 23/12/2026
+            dong = self._dong_bang(self._lh("khung_thua", self._pc()))
+            expect(dong.first).to_be_visible()
+            for i in range(dong.count()):
+                self._cap_nhat(self._sua("khung_thua", "nut_chinh_sua", "modal_thua", "thửa đất", i), "tb_thua_dat")
         for i in range(self._so_dong_cung_muc_dich("khung_mdsd", "mục đích sử dụng")):
             m = self._sua("khung_mdsd", "nut_chinh_sua", "modal_mdsd", "mục đích sử dụng", i)
             self._chon("mdsd_duong", m, d.chu("duong"))

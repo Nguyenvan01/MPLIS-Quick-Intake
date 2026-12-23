@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from ..domain.kiem_mplis import TrenMplis
+from ..domain.luong import so_phat_hanh_trong
 from ..domain.models import HoSo
 from .port import BuocHoSo, SoPhatHanhTrung, gia_tri_so_khop
 
@@ -189,6 +191,8 @@ class FakeLuong:
     loi_tra_mplis: dict[int, Exception] = field(default_factory=dict)
     goi_tra: list[int] = field(default_factory=list)
     mo: list[str] = field(default_factory=list)  # địa chỉ hồ sơ đã mở để chạy tiếp
+    thua_gcn_san: dict[str, dict[tuple[int, int], Decimal]] = field(default_factory=dict)  # số phát hành -> thửa của GCN
+    loi_thua_gcn: Exception | None = None
 
     def cho_dang_nhap(self) -> None: ...
 
@@ -203,6 +207,13 @@ class FakeLuong:
             raise self.loi_tra_mplis[d.excel_row]
         return self.tren_mplis_san.get(d.excel_row, TrenMplis())
 
+
+    def thua_cua_gcn(self, xa: str, d) -> dict[tuple[int, int], Decimal]:
+        """Mặc định GCN có đúng các thửa của hồ sơ (trọn giấy), như luồng trọn thửa có sẵn."""
+        if self.loi_thua_gcn:
+            raise self.loi_thua_gcn
+        so = so_phat_hanh_trong(d.gia_tri.get("gcn_cu"))
+        return self.thua_gcn_san.get(so) or {(t.so_to, t.so_thua): t.dien_tich for t in d.thua}
 
     def ho_so_chua_tra(self, xa: str, so_to: str, so_thua: str) -> list[str]:
         if self.loi_tra_thua:

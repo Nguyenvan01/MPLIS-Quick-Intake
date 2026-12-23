@@ -1,11 +1,12 @@
 """Một lô = một lần nạp file. Ghép đọc Excel → kiểm tra → gom → danh mục. Không đụng tới web."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from zipfile import BadZipFile
 
+from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from ..domain.danh_muc import DanhMuc
@@ -16,7 +17,7 @@ from ..domain.rules import kiem_tra_file
 from ..domain.luong import CauHinhLuong, DongLuong
 from ..domain.luong import kiem_tra_file as kiem_tra_luong
 from ..infra.excel_in import ExcelFormatError, ReadResult, read_phieu
-from ..infra.excel_luong import doc_file
+from ..infra.excel_luong import doc_file, ten_sheet
 
 
 @dataclass
@@ -58,9 +59,14 @@ class LoLuong:
     tho: dict[int, dict[str, Any]] = field(default_factory=dict)  # dòng Excel -> giá trị các cột, kể cả dòng bị chặn
 
 
-def nap_lo_luong(file: Path, cfg: CauHinhLuong) -> LoLuong:
+def nap_lo_luong(file: Path, cfg: CauHinhLuong, sheet: str | None = None) -> LoLuong:
+    """`sheet`: sheet người dùng chọn (file nhiều sheet cùng mẫu); None thì sheet cấu hình, không có thì sheet đầu.
+    `LoLuong.cfg.sheet` là tên sheet đã đọc thật, để ghi kết quả / file đã kiểm vào đúng sheet."""
     lo = LoLuong(file=file, cfg=cfg)
     try:
+        wb = load_workbook(file, read_only=True)
+        wb.close()  # chế độ read_only giữ file mở (Windows khóa file) tới khi đóng
+        cfg = lo.cfg = replace(cfg, sheet=ten_sheet(wb.sheetnames, sheet or cfg.sheet))
         dong, loi_tieu_de = doc_file(file, cfg.sheet, cfg.so_dong_tieu_de, cfg.cot)
     except (ExcelFormatError, OSError, KeyError, ValueError, BadZipFile, InvalidFileException) as e:  # file hỏng, có mật khẩu, .xls đổi đuôi
         lo.van_de.append(VanDe(excel_row=0, muc="loi", ma="FILE", noi_dung=str(e)))

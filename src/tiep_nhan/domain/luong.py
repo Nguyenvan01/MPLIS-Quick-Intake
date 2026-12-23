@@ -1,17 +1,18 @@
 """Các luồng nhập theo cấu hình config/luong/<mã>.toml (Chung cư, Liền kề, Đất nông nghiệp).
 
-Một dòng Excel là một hồ sơ. Lớp này chỉ kiểm tra dữ liệu (BR-01, 02, 03, 09, 10, 11); không biết gì về web.
+Một dòng Excel là một hồ sơ; Đất nông nghiệp: dòng không STT là thửa tiếp theo của hồ sơ ngay trên. Lớp này chỉ kiểm tra dữ liệu (BR-01, 02, 03, 09, 10, 11); không biết gì về web.
 """
 from __future__ import annotations
 
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from decimal import Decimal
 from typing import Any
 
 from pydantic import ValidationError
 
-from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, ten_xa, to_int
+from .chuan_hoa import chuan_ma_phat_hanh, chuan_ten, ten_xa, to_decimal, to_int
 from .models import Nguoi, VanDe
 from .rules import _loi_de_doc, _nguoi
 
@@ -30,6 +31,7 @@ TEN_BUOC = {
     "phieu_chuyen_chung": "Phiếu chuyển: thông tin chung", "nguoi_mua": "Phiếu chuyển: người mua", "nguoi_ban": "Phiếu chuyển: người bán",
     "thua_dat": "Phiếu chuyển: thửa đất", "nha": "Phiếu chuyển: nhà", "cap_nhat_phieu_chuyen": "Cập nhật phiếu chuyển",
     "xuat_phieu_word": "Xuất phiếu chuyển Word",
+    "xac_dinh_loai": "Xác định trọn giấy / một phần giấy",  # không phải bước cấu hình: runner làm trước bước đầu (Đất NN)
 }
 
 
@@ -154,6 +156,26 @@ class NguoiNhan:
         return (a, b) if a.gioi_tinh == "Nam" else (b, a)
 
 
+def so_thua_excel(o: Any) -> int | None:
+    """Số thửa trong ô: 849, '849', '870 (tách từ thửa 777)' -> số đứng đầu (phần ngoặc là ghi chú); '849, 825' -> None."""
+    if o is None or o == "" or isinstance(o, bool):
+        return None
+    if isinstance(o, (int, float)):
+        return int(o) if float(o).is_integer() else None
+    m = re.fullmatch(r"\s*(\d+)\s*(?:\(.*\))?\s*", str(o), re.DOTALL)
+    return int(m[1]) if m else None
+
+
+@dataclass(frozen=True)
+class ThuaExcel:
+    """Một thửa của hồ sơ Đất nông nghiệp (dòng đầu hoặc dòng tiếp theo không STT)."""
+    excel_row: int
+    so_to: int
+    so_thua: int
+    dien_tich: Decimal | None
+    loai_dat: str
+
+
 @dataclass(frozen=True)
 class DongLuong:
     luong: str
@@ -161,9 +183,15 @@ class DongLuong:
     key: str
     gia_tri: dict[str, Any] = field(default_factory=dict)
     nguoi_nhan: NguoiNhan | None = None
+    thua: tuple[ThuaExcel, ...] = ()  # luồng mà thửa là đối tượng hồ sơ (Đất NN); thửa dòng đầu đứng đầu
 
     def chu(self, truong: str) -> str:
         return so_chu(self.gia_tri.get(truong))
+
+    @property
+    def cac_dong(self) -> tuple[int, ...]:
+        """Các dòng Excel của hồ sơ: dòng đầu rồi các dòng tiếp theo."""
+        return (self.excel_row, *(t.excel_row for t in self.thua[1:]))
 
     @property
     def mo_ta(self) -> str:
@@ -172,9 +200,69 @@ class DongLuong:
         return " · ".join(x for x in (f"Dòng {self.excel_row}", nhan, ten) if x)
 
 
+def loai_chuyen_quyen(thua: tuple[ThuaExcel, ...], gcn: dict[tuple[int, int], Decimal]) -> str:
+    """Thửa có trong Excel chuyển cho bên nhận; thửa của GCN không có trong Excel vẫn của chủ cũ (người dùng chốt 23/12/2026).
+    Excel đủ mọi thửa của GCN -> "tron_giay"; thiếu -> "mot_phan_giay". Không chắc thì ValueError, không đoán."""
+    if not gcn:
+        raise ValueError("MPLIS không trả thửa nào của GCN")
+    if not thua:
+        raise ValueError("Hồ sơ không có thửa")
+    for t in thua:
+        k = (t.so_to, t.so_thua)
+        if k not in gcn:
+            con = ", ".join(f"tờ {a} thửa {b}" for a, b in sorted(gcn))
+            raise ValueError(f"Tờ {t.so_to} thửa {t.so_thua} không có trong GCN trên MPLIS (GCN có: {con})")
+        if t.dien_tich is not None and t.dien_tich != gcn[k]:
+            raise ValueError(f"Tờ {t.so_to} thửa {t.so_thua}: diện tích Excel {so_chu(float(t.dien_tich))} khác GCN trên MPLIS "
+                             f"{so_chu(float(gcn[k]))}")
+    return "tron_giay" if {(t.so_to, t.so_thua) for t in thua} == set(gcn) else "mot_phan_giay"
+
+
 def _cot(cfg: CauHinhLuong, truong: str) -> str:
     c = cfg.cot.get(truong, {})
     return f"{c.get('cot', '?')} ({c.get('tieu_de') or truong})"
+
+
+def _kiem_to_thua(cfg: CauHinhLuong, v: dict[str, Any], bao: Callable[[str, str], None]) -> None:
+    for t in ("so_to", "so_thua"):
+        if t in cfg.cot and isinstance(v.get(t), str) and len(re.findall(r"\d+", v[t])) > 1:  # như models.ThuaDat._nguyen
+            bao("BR-03", f"Cột {_cot(cfg, t)} ghi nhiều số '{v[t]}', tool chưa hỗ trợ: tách mỗi thửa một dòng hoặc làm tay")
+        elif t in cfg.cot and v.get(t) is not None:
+            try:
+                if not (to_int(v[t]) or 0) > 0:
+                    raise ValueError
+            except ValueError:
+                bao("BR-03", f"Cột {_cot(cfg, t)} không phải số nguyên dương: '{v[t]}'")
+
+
+def _chuan_so_thua(v: dict[str, Any]) -> dict[str, Any]:
+    """'870 (tách từ thửa 777)' -> 870 (người dùng ghi chú để tự đọc; GCN trên MPLIS đã ghi thửa mới)."""
+    n = so_thua_excel(v.get("so_thua"))
+    return {**v, "so_thua": n} if isinstance(v.get("so_thua"), str) and n is not None else v
+
+
+def _thua(r: int, v: dict[str, Any], loai_dat: str = "") -> ThuaExcel:
+    dt = to_decimal(v.get("dien_tich"))
+    return ThuaExcel(excel_row=r, so_to=to_int(v["so_to"]) or 0, so_thua=to_int(v["so_thua"]) or 0,
+                     dien_tich=Decimal(so_chu(dt)) if dt is not None else None, loai_dat=so_chu(v.get("loai_dat")) or loai_dat)
+
+
+def _kiem_thua_tiep(cfg: CauHinhLuong, r: int, v: dict[str, Any]) -> list[VanDe]:
+    """Dòng tiếp theo của hồ sơ chỉ cần Thửa, Tờ, Diện tích."""
+    loi: list[VanDe] = []
+
+    def bao(ma: str, chu: str) -> None:
+        loi.append(VanDe(excel_row=r, muc="loi", ma=ma, noi_dung=chu))
+
+    for t in ("so_to", "so_thua", "dien_tich"):
+        if v.get(t) in (None, ""):
+            bao("BR-10", f"Ô cột {_cot(cfg, t)} trống (dòng tiếp theo của hồ sơ cần Thửa, Tờ, Diện tích)")
+    _kiem_to_thua(cfg, v, bao)
+    try:
+        to_decimal(v.get("dien_tich"))
+    except ValueError:
+        bao("BR-03", f"Cột {_cot(cfg, 'dien_tich')} không phải số: '{v.get('dien_tich')}'")
+    return loi
 
 
 def kiem_tra_dong(cfg: CauHinhLuong, excel_row: int, v: dict[str, Any],
@@ -196,15 +284,7 @@ def kiem_tra_dong(cfg: CauHinhLuong, excel_row: int, v: dict[str, Any],
     for t in cfg.cot:
         if t.endswith("_so_giay_to") and isinstance(v.get(t), (int, float)) and not isinstance(v.get(t), bool):
             bao("BR-02", f"Cột {_cot(cfg, t)} đang là kiểu số, có thể mất số 0 đầu: định dạng ô thành Văn bản")
-    for t in ("so_to", "so_thua"):
-        if t in cfg.cot and isinstance(v.get(t), str) and len(re.findall(r"\d+", v[t])) > 1:  # như models.ThuaDat._nguyen
-            bao("BR-03", f"Cột {_cot(cfg, t)} ghi nhiều số '{v[t]}', tool chưa hỗ trợ: tách mỗi thửa một dòng hoặc làm tay")
-        elif t in cfg.cot and v.get(t) is not None:
-            try:
-                if not (to_int(v[t]) or 0) > 0:
-                    raise ValueError
-            except ValueError:
-                bao("BR-03", f"Cột {_cot(cfg, t)} không phải số nguyên dương: '{v[t]}'")
+    _kiem_to_thua(cfg, v, bao)
     if "gcn_cu" in cfg.cot and v.get("gcn_cu") and not so_phat_hanh_trong(v["gcn_cu"]):
         bao("BR-10", f"Không đọc được số phát hành GCN cũ trong cột {_cot(cfg, 'gcn_cu')}")
     if "ben_chuyen" in cfg.cot and v.get("ben_chuyen"):
@@ -251,30 +331,58 @@ def kiem_tra_file(cfg: CauHinhLuong, dong: list[tuple[int, dict[str, Any]]]) -> 
     ok: list[DongLuong] = []
     van_de: list[VanDe] = []
     cot_khac = {b: {chuan_ten(so_chu(v[b])) for _, v in dong if v.get(b)} for _, b in cfg.khac_nhau}
+    theo_thua = {"so_to", "so_thua"} <= set(cfg.khoa)  # chỉ luồng mà thửa là đối tượng hồ sơ; chung cư nhiều căn chung một thửa
+    # Gom: dòng không STT, không người chuyển, không GCN là thửa tiếp theo của hồ sơ ngay trên (xét ô gốc, không theo ô gộp)
+    # Dòng không STT nhưng có B hoặc L ngay dưới hồ sơ có STT: không rõ thửa tiếp theo hay hồ sơ riêng → chặn nó và hồ sơ ngay trên, không đoán.
+    nhom: list[tuple[int, dict[str, Any], list[tuple[int, dict[str, Any]]]]] = []
+    mo_ho: dict[int, str] = {}
     for r, v in dong:
+        gom_duoc = theo_thua and "stt" in cfg.cot and nhom and v.get("stt") in (None, "")
+        if gom_duoc and all(v.get(t) in (None, "") for t in ("ben_chuyen", "gcn_cu")):
+            nhom[-1][2].append((r, _chuan_so_thua(v)))
+            continue
+        if gom_duoc and nhom[-1][1].get("stt") not in (None, ""):  # file không đánh STT: mỗi dòng có B/L là một hồ sơ như cũ
+            mo_ho[nhom[-1][0]] = f"Dòng {r} không có STT nhưng có người chuyển/GCN: không rõ là thửa tiếp theo hay hồ sơ riêng"
+            mo_ho[r] = "Không có STT nhưng có người chuyển/GCN: ghi STT nếu là hồ sơ riêng, xóa B/L nếu là thửa tiếp theo"
+        nhom.append((r, _chuan_so_thua(v) if theo_thua else v, []))
+    for r, v, tiep in nhom:
         d, vd = kiem_tra_dong(cfg, r, v, cot_khac)
         van_de += vd
-        if d:
+        if r in mo_ho:
+            van_de.append(VanDe(excel_row=r, muc="loi", ma="BR-10", noi_dung=mo_ho[r]))
+            d = None
+        loi_tiep = {x: _kiem_thua_tiep(cfg, x, vt) for x, vt in tiep}
+        for x, _ in tiep:
+            van_de += loi_tiep[x] or ([VanDe(excel_row=x, muc="loi", ma="BR-10", noi_dung=f"Thuộc hồ sơ dòng {r} đang bị chặn")]
+                                      if not d or any(loi_tiep.values()) else [])
+        if d and any(loi_tiep.values()):
+            hong = ", ".join(str(x) for x, l in loi_tiep.items() if l)
+            van_de.append(VanDe(excel_row=r, muc="loi", ma="BR-10", noi_dung=f"Thửa tiếp theo của hồ sơ bị lỗi (dòng {hong})"))
+        elif d:
+            if theo_thua:
+                dau = _thua(r, v)
+                d = replace(d, thua=(dau, *(_thua(x, vt, dau.loai_dat) for x, vt in tiep)))
             ok.append(d)
 
-    def to_thua(d: DongLuong) -> str | None:
-        to, thua = to_int(d.gia_tri.get("so_to")), to_int(d.gia_tri.get("so_thua"))
-        return f"{to}|{thua}" if to and thua else None
+    def to_thua(d: DongLuong) -> list[str]:
+        return [f"{t.so_to}|{t.so_thua}" for t in d.thua if t.so_to and t.so_thua]
 
-    lay: dict[str, Callable[[DongLuong], str | None]] = {
-        "khóa hồ sơ": lambda d: d.key, "số phát hành": lambda d: chuan_ma_phat_hanh(d.gia_tri.get("ma_phat_hanh")),
-        "số phát hành GCN cũ": lambda d: so_phat_hanh_trong(d.gia_tri.get("gcn_cu"))}
-    if {"so_to", "so_thua"} <= set(cfg.khoa):  # chỉ luồng mà thửa là đối tượng hồ sơ; chung cư nhiều căn chung một thửa
+    def mot(f: Callable[[DongLuong], str | None]) -> Callable[[DongLuong], list[str]]:
+        return lambda d: [x] if (x := f(d)) else []
+
+    lay: dict[str, Callable[[DongLuong], list[str]]] = {
+        "khóa hồ sơ": mot(lambda d: d.key), "số phát hành": mot(lambda d: chuan_ma_phat_hanh(d.gia_tri.get("ma_phat_hanh"))),
+        "số phát hành GCN cũ": mot(lambda d: so_phat_hanh_trong(d.gia_tri.get("gcn_cu")))}
+    if theo_thua:
         lay["tờ/thửa"] = to_thua
     for ten, gia_tri in lay.items():
         gap: dict[str, int] = {}
         for d in list(ok):
             gt = gia_tri(d)
-            if not gt:
-                continue
-            if gt in gap:
-                van_de.append(VanDe(excel_row=d.excel_row, muc="loi", ma="BR-03", noi_dung=f"Trùng {ten} với dòng {gap[gt]}"))
+            trung = next((g for g in gt if g in gap), None)
+            if trung:
+                van_de.append(VanDe(excel_row=d.excel_row, muc="loi", ma="BR-03", noi_dung=f"Trùng {ten} với dòng {gap[trung]}"))
                 ok.remove(d)
             else:
-                gap[gt] = d.excel_row
+                gap.update({g: d.excel_row for g in gt})
     return ok, van_de

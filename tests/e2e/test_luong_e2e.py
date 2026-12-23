@@ -140,6 +140,7 @@ def test_dat_nong_nghiep_chay_that(mplis, gia, store, tmp_path):
     vt = gia.ghi(hs, "vi_tri")
     assert (vt["viTriHienTai"], vt["giaDatTheoBangGia"], vt["heSoDieuChinh"]) == ("", "125000", "")
     assert "nha" not in hs["ghi"]
+    assert gia.ghi(hs, "phieu_chuyen")["thuNhapCaNhan"] is True  # người dùng dặn 23/12/2026: mọi hồ sơ Đất NN tích TNCN
 
 
 def test_dat_nong_nghiep_ten_cot_b_khac_mplis_van_chay(mplis, gia, store, tmp_path):
@@ -305,6 +306,7 @@ def test_kiem_tren_mplis_dat_nong_nghiep(mplis, gia, store, tmp_path):
     ws = load_workbook(f2)[cfg.sheet]
     r = cfg.so_dong_tieu_de + 1
     assert ws[f"F{r}"].value == 696 and ws.cell(r + 1, ws.max_column).value.startswith("CẦN XEM: diện tích MPLIS 696 khác Excel 500")
+    assert ws.cell(r, ws.max_column).value.endswith(" · Trọn giấy")  # loại theo diện tích sau sửa (696 = GCN)
     assert not [p for p, _ in gia.nhan if p.endswith("/__gia__/ghi") or p.endswith("/TiepNhanHoSo")]  # không lệnh ghi nào
 
 
@@ -379,3 +381,97 @@ def test_dat_nong_nghiep_chuyen_thue_thua_hai_dong_muc_dich(mplis, gia, store, t
     else:
         assert ev[-1][1] != "Thành công" and "khác mục đích" in str(ev[-1]), ev
         assert "mdsd" not in hs["ghi"]
+
+
+# ----- Đất nông nghiệp nhiều thửa (6.21) -----
+NN_HAI = dict(DONG_NN, stt=1, so_thua=849, so_to=5, dien_tich=193, loai_dat="Đất chuyên trồng lúa",
+              gcn_cu="Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000849 được cấp")
+NN_HAI_TIEP = {"so_thua": 825, "so_to": 5, "dien_tich": 523}  # dòng không STT: thửa tiếp theo của hồ sơ trên
+
+
+def _nap_gop(tmp_path, dong: list[dict]):
+    cfg = cau_hinh("dat_nong_nghiep")
+    lo = nap_lo_luong(tao_file(tmp_path, cfg, dong), cfg)
+    assert not [v for v in lo.van_de if v.muc == "loi"], lo.van_de
+    return cfg, lo.dong
+
+
+def test_dat_nong_nghiep_tron_giay_hai_thua(mplis, gia, store, tmp_path):
+    """GCN có đúng hai thửa trong Excel: trọn giấy; phiếu chuyển: Cập nhật cả 2 thửa, 4 dòng mục đích, 4 dòng vị trí."""
+    cfg, dong = _nap_gop(tmp_path, [NN_HAI, NN_HAI_TIEP])
+    assert len(dong) == 1 and len(dong[0].thua) == 2
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.da_goi("GetGiayChungNhanById") and "da_xu_ly:ChuyenQuyenTronGiay" in hs["ghi"]
+    assert [x["dienTich"] for x in hs["ghi"]["thua_dat"]] == ["193", "523"]
+    assert len(hs["ghi"]["mdsd"]) == 4 and len(hs["ghi"]["vi_tri"]) == 4
+    assert {x["giaDatTheoBangGia"] for x in hs["ghi"]["vi_tri"]} == {"125000"}
+    assert gia.ghi(hs, "phieu_chuyen")["thuNhapCaNhan"] is True
+
+
+def test_dat_nong_nghiep_tncn_da_tich_thi_khong_bo_tich(mplis, gia, store, tmp_path):
+    gia.tncn_san = True
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [DONG_NN])
+    ev = chay(mplis, cfg, dong, store)
+    assert ev[-1][1] == "Thành công", ev
+    assert gia.ghi(gia.ho_so[0], "phieu_chuyen")["thuNhapCaNhan"] is True
+
+
+# ----- Đất nông nghiệp một phần giấy: GCN có 824 + 722, Excel chỉ 824 (video 23/12/2026) -----
+NN_MOT = dict(DONG_NN, so_thua=824, so_to=5, dien_tich=214, loai_dat="Đất chuyên trồng lúa",
+              gcn_cu="Giấy chứng nhận quyền sử dụng đất mang số phát hành: BC 000824 được cấp")
+
+
+def test_dat_nong_nghiep_mot_phan_giay(mplis, gia, store, tmp_path):
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
+    ev = chay(mplis, cfg, dong, store)
+    hs = gia.ho_so[0]
+    assert ev[-1][1] == "Thành công", ev
+    assert "da_xu_ly:ChuyenQuyenMotPhanGiay" in hs["ghi"] and "da_xu_ly:ChuyenQuyenTronGiay" not in hs["ghi"]
+    b1 = gia.ghi(hs, "chuyen_quyen_buoc_1")
+    assert (b1["toChucId"], b1["thua"]) == (TO_CHUC_DUNG, [[5, 824]])  # cây tích sẵn cả 722: tool bỏ tích
+    assert [x["don"] for x in hs["ghi"]["luu_don"]] == [1]  # đơn của công ty, qua hộp cảnh báo bấm Tiếp tục
+    assert [x["dong_so"] for x in hs["ghi"]["xoa_mua"]] == [1, 0]  # xóa 2 chủ cũ từ dưới lên
+    nm = gia.ghi(hs, "nguoi_mua")
+    assert (nm["dong_so"], nm["hoTen"], nm["loaiGiayTo"], nm["soGiayTo"], nm["maSoThue"], nm["diaChi"]) == \
+        (-1, "CÔNG TY THỬ", "Giấy chứng nhận kinh doanh", "0000000002", "0000000002", "Xã A, tỉnh B")
+    assert len(hs["ghi"]["xoa_thua"]) == 1
+    th = gia.ghi(hs, "them_thua")
+    assert (th["soThuTuThua"], th["soHieuToBanDo"], th["dienTich"], th["diaChi"], th["maXa"]) == \
+        ("824", "5", "214", "Xã Mễ Sở, tỉnh Hưng Yên", "Xã Mễ Sở (huyện Văn Giang cũ)")
+    md = gia.ghi(hs, "them_mdsd")
+    assert (md["maDuong"], md["maDoanDuong"], md["mucDichSuDung"]) == ("Xã A:", "Thuộc địa bàn xã A", "LUC (Đất chuyên trồng lúa)")
+    assert gia.ghi(hs, "them_vi_tri")["giaDatTheoBangGia"] == "125000"
+    assert not {"thua_dat", "mdsd", "vi_tri"} & set(hs["ghi"])  # không Chỉnh sửa như trọn giấy
+    assert gia.ghi(hs, "phieu_chuyen")["thuNhapCaNhan"] is True
+
+
+def test_mot_phan_tai_san_chuyen_quyen_sai_thi_dung(mplis, gia, store, tmp_path):
+    """'Danh sách tài sản chuyển quyền' vẫn có 722 sau khi chọn: Cần kiểm tra, không bấm Bước sau."""
+    gia.cay_khoa = ["5|722"]
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
+    chay(mplis, cfg, dong, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.CAN_KIEM_TRA
+    assert "Danh sách tài sản chuyển quyền có 722(5), 824(5), Excel cần 824(5)" in bg.ghi_chu
+    assert "chuyen_quyen_buoc_1" not in gia.ho_so[0]["ghi"]
+
+
+def test_mot_phan_khung_don_ve_tre_van_luu_dung_don_cong_ty(mplis, gia, store, tmp_path):
+    """Bước 3: đơn công ty đứng đầu, khung chủ/tài sản còn hiện đơn bấm trước một lúc (không lớp chờ): không lưu nhầm đơn chủ cũ."""
+    gia.don_tre = True
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
+    chay(mplis, cfg, dong, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG, store.get(dong[0].key).ghi_chu
+    assert [x["don"] for x in gia.ho_so[0]["ghi"]["luu_don"]] == [0]  # đơn 0 là công ty khi don_tre
+
+
+def test_mot_phan_khong_thay_dong_thua_thi_dung(mplis, gia, store, tmp_path, monkeypatch):
+    """Cột Số tờ cấu hình sai: không tìm thấy dòng thửa để gắn mục đích → dừng, không Thêm vào dòng MPLIS đang chọn."""
+    monkeypatch.setitem(mplis.L.data["luong"], "thua_cot_so_to", 3)  # cột Diện tích: vẫn đọc ra số
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
+    chay(mplis, cfg, dong, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.CAN_KIEM_TRA
+    assert "Excel cần 5|824" in bg.ghi_chu and "them_mdsd" not in gia.ho_so[0]["ghi"]

@@ -221,6 +221,21 @@ in_xac_nhan    = { by = "css", value = "#chkInXacNhan" }
 in_thu_hoi     = { by = "css", value = "#chkInXacNhanThuHoi" }
 nut_hoan_tat_bd = { by = "css", value = "#btnHoanTatBienDong" }
 
+# Đất nông nghiệp — Chuyển quyền một phần giấy (GCN nhiều thửa, chỉ chuyển thửa có trong Excel), video 23/12/2026.
+# Lấy 23/12/2026 ở chế độ chỉ đọc: mã tác vụ từ hộp Quy trình xử lý đã lưu; khung, bảng đơn, cây đơn từ DOM wizard chuyển quyền
+# trọn giấy đã lưu (cùng hộp #mdlRemoteForm); chữ hộp cảnh báo từ mã MPLIS (bundle.min.js v20.113). Wizard một phần giấy chưa
+# mở được khi chỉ đọc: khóa có dấu (*) chưa kiểm trên MPLIS thật — chờ lần chạy 🔒 đầu tiên.
+lk_chuyen_quyen_mot_phan = { by = "css", value = "#modalQuyTrinhXuLy a.btnXuLyTacVu[data-actioncode=ChuyenQuyenMotPhanGiay]" }
+khung_gcn_chuyen_quyen = { by = "css", value = "fieldset:has(> legend:text-matches(\"^Danh sách giấy chứng nhận\"))" }   # (*) Bước 1
+cay_gcn_thua   = { by = "css", value = "li.jstree-node > a.jstree-anchor:has-text(\"Thửa đất\")" }   # (*) nút thửa trong cây GCN; ô tích ở nút
+khung_ts_chuyen_quyen = { by = "css", value = "fieldset:has(> legend:has-text(\"Danh sách tài sản chuyển quyền\"))" }   # (*)
+khung_don_dang_ky = { by = "css", value = "table[id^=tblDonDangKy]" }   # Bước 3 "Danh sách đăng ký": Mã đơn, STT hồ sơ, Đại diện khai trình…
+cay_don_chu    = { by = "css", value = "fieldset:has(> legend:text-is(\"Chủ sử dụng\")) .jstree" }   # chủ của đơn đang chọn
+cay_don_tai_san = { by = "css", value = "fieldset:has(> legend:text-is(\"Thửa đất và tài sản gắn liền với đất\")) .jstree" }
+chu_canh_bao_don_khac = "TÀI SẢN ĐÃ ĐƯỢC ĐĂNG KÝ TRONG ĐƠN KHÁC"   # tiêu đề hộp sau "Lưu thông tin đăng ký" (đơn bên nhận)
+# nút đồng ý của hộp cảnh báo: mã MPLIS ghi "Đồng ý", video hiện "TIẾP TỤC"; nhận cả hai, không nhận "Không"
+hop_tiep_tuc   = { by = "css", value = ".jconfirm-buttons button:text-matches(\"^\\s*(tiếp tục|đồng ý)\\s*$\", \"i\")" }
+
 # Lập phiếu chuyển thuế → Xử lý phiếu chuyển (dùng chung hai luồng)
 bang_gcn_pc    = { by = "css", value = "#mdlRemoteForm table[id^=tblGiayChungNhan]" }   # GCN phải được chọn trước khi Lập
 o_chon_gcn_pc  = { by = "css", value = "td.select-checkbox" }
@@ -241,6 +256,7 @@ pc_so_gcn      = { by = "css", value = "[name=soVaoSoGCN]" }   # nhãn "Số gi�
 pc_ngay_cap_gcn = { by = "css", value = "input[name=ngayVaoSo]" }   # nhãn "Ngày cấp giấy chứng nhận", ô ngày jQuery UI dd/mm/yyyy
 pc_hinh_thuc   = { by = "css", value = "select[name=hinhThucSuDungSoHuu] ~ .select2 .select2-selection" }   # nhãn "Hình thức Sử dụng/Sở hữu"
 nut_cap_nhat_pc = { by = "css", value = "#btnCapNhatPhieuChuyen" }
+pc_tncn        = { by = "css", value = "#chkThuNhapCaNhan" }   # "Thuế thu nhập cá nhân" (Xác định nghĩa vụ tài chính), DOM thật đã lưu
 pc_nut_lay_so  = { by = "css", value = "#btnLaySoPC" }   # nút "..." cạnh Số phiếu chuyển, tiêu đề "Lấy số phiếu chuyển" (DOM thật 01/12/2026)
 chu_so_phieu_trung = "Số phiếu chuyển ĐÃ TỒN TẠI"         # hộp khi Cập nhật phiếu với số đã dùng; chỉ có nút Đồng ý
 tb_phieu_chuyen = { by = "text", text = "Cập nhật phiếu chuyển thành công", exact = false }
@@ -263,7 +279,14 @@ ng_ma_so_thue  = { by = "css", value = "[name=maSoThue]" }
 ng_dia_chi     = { by = "css", value = "[name=diaChi]" }
 tb_nguoi_mua   = { by = "text", text = "Cập nhật chủ sử dụng/người mua thành công", exact = false }
 tb_nguoi_ban   = { by = "text", text = "Cập nhật người bán thành công", exact = false }
+# Một phần giấy: bảng người mua/thửa sinh ra sai (chủ cũ, thửa còn lại) → Xóa từng dòng rồi Thêm. Các khung không lồng nhau
+# (DOM thật đã lưu) nên nút Thêm/Xóa bắt theo phần đầu id trong từng khung. Hộp Thêm là hộp Chỉnh sửa (mã MPLIS: một hộp mỗi khung).
+# Hộp hỏi xóa ("Bạn có thật sự muốn xóa … đang chọn không?", nút ĐỒNG Ý / KHÔNG, video) dùng hop / hop_dong_y.
+nut_them       = { by = "css", value = "a[id^=btnThem]" }
+nut_xoa        = { by = "css", value = "a[id^=btnXoa]" }
 khung_thua     = { by = "css", value = "#frmPhieuChuyenThueThuaDat" }
+thua_cot_so_thua = 1   # bảng Thửa đất của phiếu: Xã, Số thửa, Số tờ, Diện tích (video 23/12/2026, đếm từ 0)
+thua_cot_so_to = 2
 khung_mdsd     = { by = "css", value = "#frmPhieuChuyenThueThuaMucDich" }
 khung_vi_tri   = { by = "css", value = "#frmPhieuChuyenThueViTri" }
 modal_thua     = { by = "css", value = "[id^=mdlChiTietThuaDat]" }
@@ -274,6 +297,12 @@ mdsd_doan_duong = { by = "css", value = "select[name=maDoanDuong] ~ .select2 .se
 vt_vi_tri      = { by = "css", value = "select[name=viTriHienTai] ~ .select2 .select2-selection" }
 vt_gia_dat     = { by = "css", value = "[name=giaDatTheoBangGia]" }
 vt_he_so       = { by = "css", value = "[name=heSoDieuChinh]" }
+thua_so_thua   = { by = "css", value = "[name=soThuTuThua]" }   # hộp "Thông tin thửa đất" (DOM thật đã lưu)
+thua_so_to     = { by = "css", value = "[name=soHieuToBanDo]" }
+thua_dien_tich = { by = "css", value = "[name=dienTich]" }
+thua_dia_chi   = { by = "css", value = "[name=diaChi]" }
+thua_xa        = { by = "css", value = "select[name=maXa] ~ .select2 .select2-selection" }   # mục dạng "xã Như Quỳnh (xã Đình Dù - huyện Văn Lâm cũ)"
+mdsd_muc_dich  = { by = "css", value = "select[name=mucDichSuDung] ~ .select2 .select2-selection" }   # mục dạng "LUC (Đất chuyên trồng lúa)"
 tb_thua_dat    = { by = "text", text = "Cập nhật thửa đất thành công", exact = false }
 tb_mdsd        = { by = "text", text = "Cập nhật mục đích sử dụng thành công", exact = false }
 tb_vi_tri      = { by = "text", text = "Cập nhật vị trí thành công", exact = false }

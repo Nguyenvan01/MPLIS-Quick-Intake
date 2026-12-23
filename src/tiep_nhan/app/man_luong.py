@@ -23,7 +23,7 @@ from ..domain.chuan_hoa import chuan_ma_phat_hanh, so_phat_hanh_hop_le
 from ..domain.luong import THU_TU, CauHinhLuong, DongLuong, so_chu, tach_nguoi
 from ..infra.config import config_file, doc_luong
 from ..infra.excel_kiem import co_the_ghi, file_kiem
-from ..infra.excel_luong import ghi_file_mau
+from ..infra.excel_luong import ghi_file_mau, sheet_dung_mau
 from ..infra.excel_out import KetQuaDong, ghi_ket_qua
 from ..infra.logging import che_so_trong_chu
 from .giao_dien import (BONG, CO_NHAN, CO_TIEU_DE_HOP, CHU_LOI, CHU_PHU, NEN_DANG_CHAY, NHAN, NUT_CHINH, VAI_MAU, VIEN_DAM, ChipLoc, DelegateDong, DelegateTrangThai,
@@ -284,6 +284,15 @@ class TabLuong(QWidget):
             o.addWidget(t)
             o.addWidget(gia_tri)
             cot.addLayout(o)
+        self.chon_sheet = QComboBox()  # file nhiều sheet cùng mẫu (Đất NN): người dùng chọn sheet để chạy
+        self.chon_sheet.setAccessibleName("Sheet")
+        self.chon_sheet.currentTextChanged.connect(self._doi_sheet)
+        self.o_sheet = QWidget()
+        lay = QVBoxLayout(self.o_sheet)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(_o_nhan("Sheet", self.chon_sheet))
+        self.o_sheet.hide()
+        cot.addWidget(self.o_sheet)
         self.nut_khac = NutPhu("Đổi loại hoặc file")
         self.nut_khac.clicked.connect(self.dat_lai)
         cot.addWidget(self.nut_khac, 0, Qt.AlignmentFlag.AlignLeft)
@@ -499,16 +508,22 @@ class TabLuong(QWidget):
         self._xoa_lan_thu()
         self.bao_file.setText(bao)
         self.bao_file.setVisible(bool(bao))
+        self._dat_sheet([], "")
 
     def _xoa_lan_thu(self) -> None:
         self.nguoi_thu, self._cung_truoc = None, True
         self.dat_thu, self.loi_thu, self.co_san, self.loi_that = set(), set(), set(), set()
 
-    def mo_file(self, f: Path) -> None:
+    def mo_file(self, f: Path, sheet: str | None = None) -> None:
         if self.p.dang_chay:
             return
-        lo = nap_lo_luong(f, self.cfg)
+        try:
+            ds = sheet_dung_mau(f, self.cfg.so_dong_tieu_de, self.cfg.cot) if "stt" in self.cfg.cot else []
+        except Exception:  # noqa: BLE001 — file hỏng: nap_lo_luong báo lỗi cấp file
+            ds = []
+        lo = nap_lo_luong(f, self.cfg, sheet if sheet in ds else (ds[0] if ds else None))
         self._bo_file()
+        self._dat_sheet(ds if len(ds) > 1 else [], lo.cfg.sheet)
         chung = [che_so_trong_chu(f"{v.ma}: {v.noi_dung}") for v in lo.van_de if v.excel_row == 0 and v.muc == "loi"]
         if chung:
             self._file_hong(f, chung)
@@ -519,6 +534,7 @@ class TabLuong(QWidget):
             (loi if v.muc == "loi" else canh_bao).setdefault(v.excel_row, []).append(f"{v.ma}: {v.noi_dung}")
         self.canh_bao_file = [che_so_trong_chu(x) for x in canh_bao.get(0, [])]
         co = {d.excel_row: d.key for d in lo.dong}
+        thua = {d.excel_row: d.thua for d in lo.dong if len(d.thua) > 1}  # hồ sơ nhiều thửa: một dòng bảng, ghi mọi thửa
         dong = []
         for r in sorted({*co, *loi} - {0}):
             v = lo.tho.get(r, {})
@@ -526,11 +542,24 @@ class TabLuong(QWidget):
                 chu, vi_tri = ", ".join(n.ten for n in tach_nguoi(v.get("ben_chuyen"))), so_chu(v.get("dia_chi_ben_chuyen"))
             else:
                 chu, vi_tri = ", ".join(so_chu(v[t]) for t in ("ong_ho_ten", "ba_ho_ten") if v.get(t)), so_chu(v.get("ma_can_ho"))
-            dong.append(DongBang(str(r), co.get(r, ""), chu, _to_thua(v.get("so_to"), v.get("so_thua")), vi_tri,
+            to_thua = ", ".join(_to_thua(t.so_to, t.so_thua) for t in thua[r]) if r in thua else _to_thua(v.get("so_to"), v.get("so_thua"))
+            dong.append(DongBang(str(r), co.get(r, ""), chu, to_thua, vi_tri,
                                  "" if r in co else "; ".join(loi[r]), "; ".join(canh_bao.get(r, []))))
         self._nap_ket_qua(d.key for d in dong if d.key)
         self._ve_bang(dong, tich_mac_dinh=True)
         self.doi()
+
+    def _dat_sheet(self, ds: list[str], hien: str) -> None:
+        self.chon_sheet.blockSignals(True)
+        self.chon_sheet.clear()
+        self.chon_sheet.addItems(ds)
+        self.chon_sheet.setCurrentText(hien)
+        self.chon_sheet.blockSignals(False)
+        self.o_sheet.setVisible(bool(ds))
+
+    def _doi_sheet(self, ten: str) -> None:
+        if self.file and self.lo and ten and ten != self.lo.cfg.sheet:
+            self.mo_file(self.file, sheet=ten)
 
     def _file_hong(self, f: Path, ly_do: list[str]) -> None:
         self.bao_file.setText(f"{f.name} chưa dùng được.\n" + "\n".join(ly_do[:3]))
@@ -1045,7 +1074,7 @@ class TabLuong(QWidget):
             tom += f" · {dem['bị chặn']} bị chặn"
         if hop_xac_nhan(self, "Đã kiểm trên MPLIS", tom, [("File", f.name)], "Nạp file đã kiểm", nut_huy="Mở thư mục"):
             self._het_chay()  # luồng kiểm đã ghi xong file, chỉ còn chờ kết thúc
-            self.mo_file(f)
+            self.mo_file(f, sheet=self.lo.cfg.sheet if self.lo else None)
         else:
             _mo(f.parent)
 
@@ -1071,9 +1100,10 @@ class TabLuong(QWidget):
 
     def _ghi_ket_qua(self) -> Path:
         b = self.bang
-        dong = [KetQuaDong(int(d.dong), b.item(i, COT_MA).text(), b.item(i, COT_TRANG_THAI).text(), b.item(i, COT_GHI_CHU).data(KHOA))
-                for i, d in enumerate(self.dong_bang)]
-        return ghi_ket_qua(self.file, self.cfg.so_dong_tieu_de, dong, sheet=self.cfg.sheet)
+        phu = {d.excel_row: d.cac_dong[1:] for d in self.lo.dong} if self.lo else {}  # dòng tiếp theo của hồ sơ nhiều thửa
+        dong = [KetQuaDong(r, b.item(i, COT_MA).text(), b.item(i, COT_TRANG_THAI).text(), b.item(i, COT_GHI_CHU).data(KHOA))
+                for i, d in enumerate(self.dong_bang) for r in (int(d.dong), *phu.get(int(d.dong), ()))]
+        return ghi_ket_qua(self.file, self.cfg.so_dong_tieu_de, dong, sheet=self.lo.cfg.sheet if self.lo else self.cfg.sheet)
 
 
 class ManLuong(ManHinh):
