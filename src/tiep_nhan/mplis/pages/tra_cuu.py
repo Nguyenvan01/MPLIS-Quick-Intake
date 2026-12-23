@@ -80,6 +80,12 @@ def doc_thua_cua_gcn(kq: dict[str, Any]) -> dict[tuple[int, int], Decimal]:
             for t in (x.get("ThuaDat") for x in ds) if t and t.get("isLastest")}
     if not thua:
         raise RuntimeError("MPLIS không trả thửa nào của GCN")
+    # Thửa không hiện hành mà khác số mọi thửa hiện hành: bỏ đi thì có thể thành "trọn giấy" sai → dừng, không đoán.
+    cu = {(int(t["soHieuToBanDo"]), int(t["soThuTuThua"])) for t in (x.get("ThuaDat") for x in ds)
+          if t and not t.get("isLastest")} - set(thua)
+    if cu:
+        ds_cu = ", ".join(f"{so}({to})" for to, so in sorted(cu))
+        raise RuntimeError(f"GCN trên MPLIS có thửa không hiện hành {ds_cu}: không chắc trọn giấy hay một phần giấy, cần người kiểm")
     return thua
 
 

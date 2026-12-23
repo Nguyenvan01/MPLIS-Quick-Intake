@@ -456,3 +456,22 @@ def test_mot_phan_tai_san_chuyen_quyen_sai_thi_dung(mplis, gia, store, tmp_path)
     assert bg.trang_thai is TrangThai.CAN_KIEM_TRA
     assert "Danh sách tài sản chuyển quyền có 722(5), 824(5), Excel cần 824(5)" in bg.ghi_chu
     assert "chuyen_quyen_buoc_1" not in gia.ho_so[0]["ghi"]
+
+
+def test_mot_phan_khung_don_ve_tre_van_luu_dung_don_cong_ty(mplis, gia, store, tmp_path):
+    """Bước 3: đơn công ty đứng đầu, khung chủ/tài sản còn hiện đơn bấm trước một lúc (không lớp chờ): không lưu nhầm đơn chủ cũ."""
+    gia.don_tre = True
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
+    chay(mplis, cfg, dong, store)
+    assert store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG, store.get(dong[0].key).ghi_chu
+    assert [x["don"] for x in gia.ho_so[0]["ghi"]["luu_don"]] == [0]  # đơn 0 là công ty khi don_tre
+
+
+def test_mot_phan_khong_thay_dong_thua_thi_dung(mplis, gia, store, tmp_path, monkeypatch):
+    """Cột Số tờ cấu hình sai: không tìm thấy dòng thửa để gắn mục đích → dừng, không Thêm vào dòng MPLIS đang chọn."""
+    monkeypatch.setitem(mplis.L.data["luong"], "thua_cot_so_to", 3)  # cột Diện tích: vẫn đọc ra số
+    cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
+    chay(mplis, cfg, dong, store)
+    bg = store.get(dong[0].key)
+    assert bg.trang_thai is TrangThai.CAN_KIEM_TRA
+    assert "Excel cần 5|824" in bg.ghi_chu and "them_mdsd" not in gia.ho_so[0]["ghi"]

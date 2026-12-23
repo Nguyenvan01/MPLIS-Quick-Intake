@@ -115,9 +115,11 @@ Không dùng: G, J (video không sửa thời hạn), K, X (= I/1000).
 
 ### Nhiều thửa, trọn giấy / một phần giấy (6.21, 2 video 23/12/2026)
 - File nhiều sheet thì chọn sheet khi nạp. Dòng **không có STT (cột A)** là thửa tiếp theo của hồ sơ ngay trên: bảng hiện
-  một dòng cho cả hồ sơ, kết quả ghi vào mọi dòng của hồ sơ.
+  một dòng cho cả hồ sơ, kết quả ghi vào mọi dòng của hồ sơ. Dòng không STT mà có cột B hoặc L ngay dưới hồ sơ có STT:
+  không rõ thửa tiếp theo hay hồ sơ riêng → chặn cả hai dòng (BR-10), sửa file rồi nạp lại.
 - Trước mọi bước, tool đọc các thửa của GCN cột L (chỉ đọc): Excel đủ mọi thửa của GCN → **Trọn giấy**; thiếu → **Một phần giấy**
-  (thửa có trong Excel chuyển cho bên mua, thửa còn lại vẫn của chủ cũ). Thửa Excel không có trong GCN, diện tích khác → dừng.
+  (thửa có trong Excel chuyển cho bên mua, thửa còn lại vẫn của chủ cũ). Thửa Excel không có trong GCN, diện tích khác, GCN có
+  thửa không hiện hành → dừng.
 - **Trọn giấy nhiều thửa**: như một thửa, ở phiếu chuyển Chỉnh sửa → Cập nhật từng thửa.
 - **Một phần giấy**: tác vụ "Chuyển quyền một phần giấy"; Bước 1 chỉ tích các thửa có trong Excel và đối chiếu "Danh sách tài
   sản chuyển quyền"; Bước 3 chọn đơn của bên mua (đúng tên, đúng thửa) → "Lưu thông tin đăng ký" → cảnh báo "Tài sản đã được

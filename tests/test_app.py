@@ -1456,3 +1456,21 @@ def test_tab_dat_nn_mot_sheet_khong_hien_chon_sheet(qtbot, tmp_path, monkeypatch
     t = w.man[S.LUONG].mo_tab("dat_nong_nghiep")
     t.mo_file(tao_file(tmp_path, cau_hinh("dat_nong_nghiep"), [DAU_2, TIEP_2]))
     assert t.o_sheet.isHidden()
+
+
+def test_tab_dat_nn_mot_sheet_dung_mau_khong_phai_sheet_dau_van_nap(qtbot, tmp_path, monkeypatch):
+    """Sheet đầu là bảng tổng hợp, chỉ một sheet đúng mẫu: nạp sheet đó, không chặn cả file vì sai tiêu đề (rà soát cuối)."""
+    from openpyxl import load_workbook as nap_wb
+
+    from tiep_nhan.mplis.fake import FakeLuong
+    from .test_luong import DAU_2, TIEP_2, cau_hinh, tao_file_nhieu_sheet
+
+    cfg = cau_hinh("dat_nong_nghiep")
+    f = tao_file_nhieu_sheet(tmp_path, cfg, {"tron 2 thua": [DAU_2, TIEP_2]}, "Tong hop")
+    wb = nap_wb(f)
+    wb.move_sheet("Tong hop", offset=-1)
+    wb.save(f)
+    w, _p = _man_luong(qtbot, tmp_path, monkeypatch, lambda: nullcontext(FakeLuong()))
+    t = w.man[S.LUONG].mo_tab("dat_nong_nghiep")
+    t.mo_file(f)
+    assert t.lo is not None and t.lo.cfg.sheet == "tron 2 thua" and t.bang.rowCount() == 1

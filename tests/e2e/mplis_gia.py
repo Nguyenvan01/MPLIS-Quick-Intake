@@ -73,6 +73,7 @@ class MplisGia:
         self.nhan_form: list[tuple[str, str]] = []           # form tải file (Xuất phiếu chuyển Word): (đường dẫn, phoGiamDoc=…)
         self.tncn_san: bool = False                         # phiếu chuyển mở ra đã tích "Thuế thu nhập cá nhân"
         self.cay_khoa: list[str] = []                       # "tờ|thửa" trong cây GCN bấm không bỏ tích được (thử kiểm tài sản)
+        self.don_tre: bool = False                          # Bước 3 một phần: đơn công ty đứng đầu, khung chủ/tài sản vẽ trễ
 
     # ----- tiện ích cho test -----
     def da_goi(self, ten: str) -> list[dict]:
@@ -171,7 +172,7 @@ class MplisGia:
                 "nguoiMua": mua, "nguoiBan": ban, "gcn": gcn, "nha": nha, "maVach": "AB1234567", "soGcn": "CS 00123",
                 "thua": {**{k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich", "mucDich")},
                          "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]},
-                "tncn": self.tncn_san, "thuaGcn": thua_gcn, "cayKhoa": self.cay_khoa,
+                "tncn": self.tncn_san, "thuaGcn": thua_gcn, "cayKhoa": self.cay_khoa, "donTre": self.don_tre,
                 "thuaPhieu": phieu or [{"tenXa": TEN_XA_NN, **{k: str(t[k]) for k in ("soThuTuThua", "soHieuToBanDo", "dienTich")},
                                         "mdsd": t.get("mdsd") or [[t["mucDich"], t["dienTich"]]]}]}
 

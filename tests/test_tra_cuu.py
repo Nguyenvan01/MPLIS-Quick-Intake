@@ -371,8 +371,15 @@ def _dkq(to, thua, dt, moi=True, loai=6):
 
 def test_doc_thua_cua_gcn():
     kq = {"success": True, "Value": {"giayChungNhanId": 1, "ListDangKyQuyen": [
-        _dkq(5, 849, 193), _dkq(5, 825, 523.0), _dkq(5, 849, 193), _dkq(0, 0, 0, loai=1), _dkq(5, 700, 50, moi=False)]}}
-    assert doc_thua_cua_gcn(kq) == {(5, 849): Decimal("193"), (5, 825): Decimal("523")}
+        _dkq(5, 849, 193), _dkq(5, 825, 523.0), _dkq(5, 849, 193), _dkq(0, 0, 0, loai=1), _dkq(5, 849, 190, moi=False)]}}
+    assert doc_thua_cua_gcn(kq) == {(5, 849): Decimal("193"), (5, 825): Decimal("523")}  # bản cũ của thửa hiện hành: bỏ
+
+
+def test_doc_thua_cua_gcn_co_thua_khong_hien_hanh_thi_dung():
+    """Bỏ qua thửa không hiện hành chỉ đẩy về "trọn giấy" (chuyển luôn thửa của chủ cũ) → dừng, người kiểm (rà soát cuối)."""
+    kq = {"success": True, "Value": {"ListDangKyQuyen": [_dkq(5, 849, 193), _dkq(5, 700, 50, moi=False)]}}
+    with pytest.raises(RuntimeError, match=r"không hiện hành.*700\(5\)"):
+        doc_thua_cua_gcn(kq)
 
 
 @pytest.mark.parametrize("kq", [{"success": False, "Value": None}, {"success": True, "Value": {"ListDangKyQuyen": []}}])

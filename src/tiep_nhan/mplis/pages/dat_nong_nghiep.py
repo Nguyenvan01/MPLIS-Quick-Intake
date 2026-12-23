@@ -148,21 +148,40 @@ class DatNongNghiepPage(LuongPage):
         dong = self._dong_bang(bang)
         expect(dong.first).to_be_visible()
         ten, can = d.chu("ben_mua_ten"), {(t.so_to, t.so_thua) for t in d.thua}
-        khop = []
-        for i in range(dong.count()):  # bảng đơn chỉ có mã, STT, đại diện: bấm từng đơn rồi đọc chủ và tài sản bên dưới
+        chu_o = self._lh("cay_don_chu", w)
+
+        def doc() -> tuple[str, set[tuple[int, int] | None]]:
+            return (" ".join(chu_o.all_inner_texts()),
+                    {thua_trong_chu(t) for t in self._l("cay_gcn_thua", self._lh("cay_don_tai_san", w)).all_inner_texts()} - {None})
+
+        def bam(i: int) -> None:
+            """Khung chủ/tài sản có thể nạp sau khi dòng đã đổi màu (không lớp chờ): chờ chữ khung đổi khỏi đơn trước."""
+            truoc = chu_o.all_inner_texts()
             dong.nth(i).click()
             expect(dong.nth(i)).to_have_class(re.compile(r"\bselected\b"))
             self._cho()
-            chu = " ".join(self._lh("cay_don_chu", w).all_inner_texts())
-            ts = {thua_trong_chu(t) for t in self._l("cay_gcn_thua", self._lh("cay_don_tai_san", w)).all_inner_texts()} - {None}
+            try:
+                expect(chu_o).not_to_have_text(truoc, timeout=10_000)
+            except AssertionError:
+                pass  # hai đơn cùng chữ chủ: kiểm lại ở dưới trước khi lưu
+
+        khop = []
+        for i in range(dong.count()):  # bảng đơn chỉ có mã, STT, đại diện: bấm từng đơn rồi đọc chủ và tài sản bên dưới
+            bam(i)
+            chu, ts = doc()
             if _gon(ten) in _gon(chu) and ts == can:
                 khop.append(i)
         if len(khop) != 1:
             raise RuntimeError(f"Bước 3 có {len(khop)} đơn đăng ký của '{ten}' đúng các thửa trong Excel, cần đúng một")
         if "selected" not in (dong.nth(khop[0]).get_attribute("class") or ""):
-            dong.nth(khop[0]).click()
-            expect(dong.nth(khop[0])).to_have_class(re.compile(r"\bselected\b"))
-            self._cho()
+            bam(khop[0])
+        try:  # đọc lại đơn đang chọn ngay trước khi lưu: khung nạp trễ thì lần đọc trên có thể là của đơn khác
+            expect(chu_o).to_contain_text(ten.strip(), timeout=10_000)
+        except AssertionError:
+            pass
+        chu, ts = doc()
+        if not (_gon(ten) in _gon(chu) and ts == can):
+            raise RuntimeError(f"Bước 3: đơn đang chọn không còn là đơn của '{ten}' với các thửa trong Excel, không lưu")
         tb = self._l("tb_luu_dang_ky").filter(visible=True)
         canh_bao = self._hien("hop").filter(has_text=self.L.data["luong"]["chu_canh_bao_don_khac"])
         self._khong_co_hop("trước Lưu thông tin đăng ký")
@@ -265,6 +284,7 @@ class DatNongNghiepPage(LuongPage):
             if (to_int(o[cot_to]), to_int(o[cot_thua])) == (t.so_to, t.so_thua):
                 dong.nth(i).click()
                 return
+        raise RuntimeError(f"Không thấy dòng thửa {t.so_thua}({t.so_to}) trong bảng {khung} để gắn dòng mới, không Thêm")
 
     def _thua_mot_phan(self, d: DongLuong, ctx: dict[str, str]) -> None:
         self._tab("tab_pc_thua")
@@ -282,8 +302,13 @@ class DatNongNghiepPage(LuongPage):
             self._dien("thua_so_to", m, str(t.so_to))
             self._go("thua_dien_tich", m, format(t.dien_tich, "f") if t.dien_tich is not None else "")
             self._dien("thua_dia_chi", m, d.chu("dia_chi_ben_chuyen"))  # cột C (người dùng chốt 23/12/2026)
-            self._chon("thua_xa", m, ctx["xa"], khop=khop_xa_thua)
+            self._chon("thua_xa", m, ctx["xa"], khop=khop_xa_thua, ma=self.dm.anh_xa("xa", ctx["xa"]) if self.dm else None)
             self._luu_them(m, k, "thửa đất")
+        tren = sorted(_khoa(to_int(o[cfg["thua_cot_so_to"]]), to_int(o[cfg["thua_cot_so_thua"]]))
+                      for o in (self._o_bang(r) for r in self._dong_bang(k).all()))
+        if tren != sorted(_khoa(t.so_to, t.so_thua) for t in d.thua):  # xóa nhầm dòng / đọc sai cột thì dừng ở đây
+            raise RuntimeError(f"Bảng thửa trên phiếu là {', '.join(tren) or 'trống'}, Excel cần "
+                               f"{', '.join(_khoa(t.so_to, t.so_thua) for t in d.thua)}")
         # ponytail: thửa đã có mục đích / vị trí (chạy lại sau lỗi) thì giữ nguyên, chỉ thêm phần thiếu.
         for t in d.thua:
             for khung, hop, mo_ta, dien in (("khung_mdsd", "modal_mdsd", "mục đích sử dụng", self._dien_mdsd),

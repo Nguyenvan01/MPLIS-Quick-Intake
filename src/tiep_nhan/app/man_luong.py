@@ -521,7 +521,7 @@ class TabLuong(QWidget):
             ds = sheet_dung_mau(f, self.cfg.so_dong_tieu_de, self.cfg.cot) if "stt" in self.cfg.cot else []
         except Exception:  # noqa: BLE001 — file hỏng: nap_lo_luong báo lỗi cấp file
             ds = []
-        lo = nap_lo_luong(f, self.cfg, sheet if sheet in ds else (ds[0] if len(ds) > 1 else None))
+        lo = nap_lo_luong(f, self.cfg, sheet if sheet in ds else (ds[0] if ds else None))
         self._bo_file()
         self._dat_sheet(ds if len(ds) > 1 else [], lo.cfg.sheet)
         chung = [che_so_trong_chu(f"{v.ma}: {v.noi_dung}") for v in lo.van_de if v.excel_row == 0 and v.muc == "loi"]

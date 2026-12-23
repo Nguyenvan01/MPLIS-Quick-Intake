@@ -455,12 +455,14 @@ function veDonMotPhan() {  // Bước 3: đơn 1 chủ cũ + thửa còn lại, 
   CQ.don = [
     { chu: HS.nguoiBan.map(n => 'Cá nhân ' + n.hoTen), ts: HS.thuaGcn.filter(t => !k.includes(`${t.to}|${t.so}`)) },
     { chu: [`Tổ chức 887295_0 - Tên tổ chức: ${CQ.toChuc ? CQ.toChuc.ten : ''} - Mã định danh: -/-`], ts: HS.thuaGcn.filter(t => k.includes(`${t.to}|${t.so}`)) }];
-  veBang($('table[id^=tblDonDangKy] tbody', CQ.f), CQ.don.map((x, i) => [null, `00052${i}.CN.001`, String(520 + i), i ? '' : HS.nguoiBan[0].hoTen]), 4);
+  if (HS.donTre) CQ.don.reverse();
+  veBang($('table[id^=tblDonDangKy] tbody', CQ.f), CQ.don.map((x, i) => [null, `00052${i}.CN.001`, String(520 + i), x.chu[0].startsWith('Cá') ? HS.nguoiBan[0].hoTen : '']), 4);
   $('.don-chu', CQ.f).innerHTML = '';
   $('.don-ts', CQ.f).innerHTML = '';
 }
-function veDon(tr) {
-  const x = tr.classList.contains('selected') ? CQ.don[viTri(tr)] : { chu: [], ts: [] };
+function veDon(tr) {  // donTre: khung còn hiện đơn bấm trước, 1,5 giây sau mới vẽ đơn vừa bấm, không có lớp chờ (rà soát cuối)
+  if (HS.donTre && !tr._ve) { const cu = CQ.donCu; CQ.donCu = tr; if (cu) { cu._ve = 1; veDon(cu); cu._ve = 0; } else veDon({ _ve: 1, rong: 1 }); setTimeout(() => { tr._ve = 1; veDon(tr); tr._ve = 0; }, 1500); return; }
+  const x = !tr.rong && (tr._ve || tr.classList.contains('selected')) ? CQ.don[viTri(tr)] : { chu: [], ts: [] };
   $('.don-chu', CQ.f).innerHTML = '<ul>' + x.chu.map(c => `<li class="jstree-node"><a class="jstree-anchor">${c}</a></li>`).join('') + '</ul>';
   $('.don-ts', CQ.f).innerHTML = cayThua(x.ts.map(t => [t.to, t.so, t.dt]));
 }
@@ -468,9 +470,9 @@ LAM.luuDonMotPhan = () => {
   const tr = $('table[id^=tblDonDangKy] tbody tr.selected', CQ.f);
   if (!tr) return hop('Thông báo', 'Vui lòng chọn đơn đăng ký');
   const i = viTri(tr), luu = () => ghi(GHI, { hanh_dong: 'luu_don', don: i }, 'Cập nhật đơn đăng ký thành công!');
-  if (!i) return luu();
+  if (!CQ.don[i].chu[0].startsWith('Tổ chức')) return luu();
   hop('CẢNH BÁO TÀI SẢN ĐÃ ĐƯỢC ĐĂNG KÝ TRONG ĐƠN KHÁC',
-      `Thửa đất số ${CQ.don[1].ts.map(t => `${t.so}(${t.to})`).join(', ')} đang đăng ký đã tồn tại trong đơn đăng ký khác. Bạn có muốn tiếp tục lưu thông tin đăng ký hay không?`,
+      `Thửa đất số ${CQ.don[i].ts.map(t => `${t.so}(${t.to})`).join(', ')} đang đăng ký đã tồn tại trong đơn đăng ký khác. Bạn có muốn tiếp tục lưu thông tin đăng ký hay không?`,
       [['Tiếp tục', luu], ['Không']]);
 };
 LAM.timChu = ten => {

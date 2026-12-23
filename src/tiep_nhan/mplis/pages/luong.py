@@ -137,8 +137,9 @@ class LuongPage(ChuyenQuyenPage):
         self._cho()
 
     def _chon(self, ten: str, scope: Locator, gia_tri: str, tim: str | None = None,
-              khop: Callable[[str, str], bool] = khop_chu) -> None:
-        """Ô select2: mở, gõ tìm, chờ hết "Đang tìm kiếm…", chọn đúng một mục rồi đọc lại."""
+              khop: Callable[[str, str], bool] = khop_chu, ma: str | None = None) -> None:
+        """Ô select2: mở, gõ tìm, chờ hết "Đang tìm kiếm…", chọn đúng một mục rồi đọc lại. Có `ma` (danh_muc.toml) thì chọn
+        mục khớp chữ mà id kết thúc bằng '-<mã>' (như _chon_xa: 'xã Như Quỳnh (…)' và 'TT Như Quỳnh' cùng tên)."""
         if not gia_tri:
             raise ValueError(f"Thiếu giá trị cho ô {ten}")
         o = self._lh(ten, scope)
@@ -157,7 +158,14 @@ class LuongPage(ChuyenQuyenPage):
                 break  # danh sách không đổi nữa: để chon_mot báo không có lựa chọn
             expect(self._l("select2_dang_tim")).to_have_count(0, timeout=30_000)
             chu = ds.all_inner_texts()
-        i = chon_mot(chu, gia_tri, khop)
+        if ma:
+            vt = [i for i, t in enumerate(chu) if khop(t, gia_tri) and (ds.nth(i).get_attribute("id") or "").endswith(f"-{ma}")]
+            if len(vt) != 1:
+                raise RuntimeError(f"Ô {ten} MPLIS có {len(vt)} mục mã {ma} cho '{gia_tri}' (đang có: {'; '.join(t.strip() for t in chu[:6])})"
+                                   ": sửa mã trong danh_muc.toml")
+            i = vt[0]
+        else:
+            i = chon_mot(chu, gia_tri, khop)
         ds.nth(i).click()
         self._cho()
         if not da_chon(o.inner_text(), chu[i]):

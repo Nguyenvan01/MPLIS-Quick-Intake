@@ -333,15 +333,24 @@ def kiem_tra_file(cfg: CauHinhLuong, dong: list[tuple[int, dict[str, Any]]]) -> 
     cot_khac = {b: {chuan_ten(so_chu(v[b])) for _, v in dong if v.get(b)} for _, b in cfg.khac_nhau}
     theo_thua = {"so_to", "so_thua"} <= set(cfg.khoa)  # chỉ luồng mà thửa là đối tượng hồ sơ; chung cư nhiều căn chung một thửa
     # Gom: dòng không STT, không người chuyển, không GCN là thửa tiếp theo của hồ sơ ngay trên (xét ô gốc, không theo ô gộp)
+    # Dòng không STT nhưng có B hoặc L ngay dưới hồ sơ có STT: không rõ thửa tiếp theo hay hồ sơ riêng → chặn nó và hồ sơ ngay trên, không đoán.
     nhom: list[tuple[int, dict[str, Any], list[tuple[int, dict[str, Any]]]]] = []
+    mo_ho: dict[int, str] = {}
     for r, v in dong:
-        if theo_thua and "stt" in cfg.cot and nhom and all(v.get(t) in (None, "") for t in ("stt", "ben_chuyen", "gcn_cu")):
+        gom_duoc = theo_thua and "stt" in cfg.cot and nhom and v.get("stt") in (None, "")
+        if gom_duoc and all(v.get(t) in (None, "") for t in ("ben_chuyen", "gcn_cu")):
             nhom[-1][2].append((r, _chuan_so_thua(v)))
-        else:
-            nhom.append((r, _chuan_so_thua(v) if theo_thua else v, []))
+            continue
+        if gom_duoc and nhom[-1][1].get("stt") not in (None, ""):  # file không đánh STT: mỗi dòng có B/L là một hồ sơ như cũ
+            mo_ho[nhom[-1][0]] = f"Dòng {r} không có STT nhưng có người chuyển/GCN: không rõ là thửa tiếp theo hay hồ sơ riêng"
+            mo_ho[r] = "Không có STT nhưng có người chuyển/GCN: ghi STT nếu là hồ sơ riêng, xóa B/L nếu là thửa tiếp theo"
+        nhom.append((r, _chuan_so_thua(v) if theo_thua else v, []))
     for r, v, tiep in nhom:
         d, vd = kiem_tra_dong(cfg, r, v, cot_khac)
         van_de += vd
+        if r in mo_ho:
+            van_de.append(VanDe(excel_row=r, muc="loi", ma="BR-10", noi_dung=mo_ho[r]))
+            d = None
         loi_tiep = {x: _kiem_thua_tiep(cfg, x, vt) for x, vt in tiep}
         for x, _ in tiep:
             van_de += loi_tiep[x] or ([VanDe(excel_row=x, muc="loi", ma="BR-10", noi_dung=f"Thuộc hồ sơ dòng {r} đang bị chặn")]

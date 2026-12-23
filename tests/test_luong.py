@@ -793,9 +793,17 @@ def test_dong_tiep_theo_thieu_dien_tich_chan_ca_ho_so(tmp_path):
     assert any(v.excel_row == 3 and v.muc == "loi" for v in lo.van_de)
 
 
-def test_dong_khong_stt_nhung_co_ben_chuyen_la_ho_so_rieng(tmp_path):
+def test_dong_khong_stt_nhung_co_ben_chuyen_thi_chan_ca_ho_so_tren(tmp_path):
+    """Không rõ là thửa tiếp theo (ô gộp không đều, lặp cột B) hay hồ sơ riêng: chạy dòng trên một mình có thể thành một phần
+    giấy ngoài ý người dùng (rà soát cuối nhánh) → chặn cả hai."""
     lo = _nap_nn(tmp_path, [DAU_2, dict(DONG_NN, so_thua=1075)])
-    assert len(lo.dong) == 2
+    assert not lo.dong
+    assert {v.excel_row for v in lo.van_de if v.muc == "loi" and v.ma == "BR-10"} >= {3, 4}
+
+
+def test_dong_tiep_theo_lap_lai_gcn_thi_chan_ca_ho_so_tren(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, dict(TIEP_2, gcn_cu=GCN_2)])
+    assert not lo.dong and any(v.excel_row == 3 and "Dòng 4" in v.noi_dung for v in lo.van_de)
 
 
 def test_thua_dong_tiep_theo_trung_ho_so_khac(tmp_path):
