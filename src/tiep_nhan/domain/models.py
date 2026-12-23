@@ -107,7 +107,7 @@ class NhaO(_Base):
 class DongPhieu(_Base):
     """Một dòng của phiếu chuyển, đã kiểm tra kiểu dữ liệu."""
     excel_row: int
-    stt: int
+    stt: int | None = None  # chỉ để hiển thị: ô trống / công thức chưa có giá trị đã tính không chặn dòng
     ma_dau_vao: str = Field(min_length=3)
     ben_chuyen: str | None = None
     xac_nhan: str | None = None
@@ -180,7 +180,7 @@ class HoSo(_Base):
     @property
     def mo_ta(self) -> str:
         thua = ", ".join(f"{d.thua.so_to}/{d.thua.so_thua}" for d in self.dong)
-        return f"STT {', '.join(str(d.stt) for d in self.dong)} · tờ/thửa {thua} · {self.dau.ten_chu}"
+        return f"STT {', '.join(str(d.stt or '?') for d in self.dong)} · tờ/thửa {thua} · {self.dau.ten_chu}"
 
 
 VanDeMuc = Literal["loi", "canh_bao"]
