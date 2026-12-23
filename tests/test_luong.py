@@ -714,3 +714,96 @@ def test_file_khong_co_sheet_cau_hinh_thi_doc_va_ghi_sheet_dau(tmp_path):
     ra = load_workbook(ghi_ket_qua(f, cfg.so_dong_tieu_de, [KetQuaDong(lo.dong[0].excel_row, "H31-1", "Thành công", "")],
                                    sheet=cfg.sheet, dich=tmp_path / "kq.xlsx"))
     assert "H31-1" in [c.value for c in ra["Trọn thửa"][lo.dong[0].excel_row]] and ra["1 phần tách"].max_column == 1
+
+
+# ----- Đất NN: hồ sơ nhiều thửa (dòng không STT là thửa tiếp theo) -----
+from decimal import Decimal  # noqa: E402
+
+from tiep_nhan.domain.luong import ThuaExcel, so_thua_excel  # noqa: E402
+
+GCN_2 = "Giấy chứng nhận quyền sử dụng đất mang số phát hành: AA 00000002 được cấp"
+DAU_2 = dict(DONG_NN, stt=1, so_thua=849, so_to=5, dien_tich=193, loai_dat="Đất chuyên trồng lúa", gcn_cu=GCN_2)
+TIEP_2 = {"so_thua": 825, "so_to": 5, "dien_tich": 523}
+
+
+def tao_file_gop(tmp_path, cfg, dong, gop=()):
+    f = tao_file(tmp_path, cfg, dong)
+    from openpyxl import load_workbook
+    wb = load_workbook(f)
+    for x in gop:
+        wb.active.merge_cells(x)
+    wb.save(f)
+    return f
+
+
+def _nap_nn(tmp_path, dong, gop=()):
+    cfg = cau_hinh("dat_nong_nghiep")
+    return nap_lo_luong(tao_file_gop(tmp_path, cfg, dong, gop), cfg)
+
+
+def test_so_thua_excel():
+    assert so_thua_excel(849) == 849 and so_thua_excel("849") == 849
+    assert so_thua_excel("870 (tách từ thửa 777)") == 870
+    assert so_thua_excel("849, 825") is None
+
+
+def test_gom_hai_dong_thanh_mot_ho_so(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, TIEP_2], gop=["A3:A4", "B3:B4", "L3:L4", "M3:M4", "N3:N4"])
+    assert not [v for v in lo.van_de if v.muc == "loi"]
+    assert len(lo.dong) == 1
+    d = lo.dong[0]
+    assert [(t.so_to, t.so_thua, t.dien_tich) for t in d.thua] == [(5, 849, Decimal(193)), (5, 825, Decimal(523))]
+    assert d.cac_dong == (3, 4) and d.key == "dat_nong_nghiep|H00.00-000000-0006|5|849"
+    assert d.thua[1].loai_dat == "Đất chuyên trồng lúa"  # dòng tiếp theo không ghi H thì lấy của dòng đầu
+
+
+def test_gom_khong_dua_vao_o_gop(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, TIEP_2])
+    assert [t.so_thua for t in lo.dong[0].thua] == [849, 825]
+
+
+def test_so_thua_co_ghi_chu_tach_thua(tmp_path):
+    lo = _nap_nn(tmp_path, [dict(DAU_2, so_thua="870 (tách từ thửa 777)")])
+    assert lo.dong[0].thua[0].so_thua == 870 and lo.dong[0].gia_tri["so_thua"] == 870
+    assert lo.dong[0].key.endswith("|5|870")
+
+
+def test_so_thua_nhieu_so_van_chan(tmp_path):
+    lo = _nap_nn(tmp_path, [dict(DAU_2, so_thua="849, 825")])
+    assert not lo.dong and any(v.ma == "BR-03" for v in lo.van_de)
+
+
+def test_file_cu_co_stt_moi_dong_khong_gom(tmp_path):
+    dong = [dict(DONG_NN, stt=i + 1, so_thua=1075 + i, gcn_cu=f"GCN mang số phát hành: BC 00000{i} được cấp") for i in range(2)]
+    lo = _nap_nn(tmp_path, dong)
+    assert [d.cac_dong for d in lo.dong] == [(3,), (4,)]
+    assert [d.key for d in lo.dong] == ["dat_nong_nghiep|H00.00-000000-0006|57|1075", "dat_nong_nghiep|H00.00-000000-0006|57|1076"]
+    assert [len(d.thua) for d in lo.dong] == [1, 1]
+
+
+def test_dong_dau_bi_chan_thi_dong_tiep_theo_cung_chan(tmp_path):
+    lo = _nap_nn(tmp_path, [dict(DAU_2, so_phieu_chuyen=None), TIEP_2])
+    assert not lo.dong
+    assert {v.excel_row for v in lo.van_de if v.muc == "loi"} == {3, 4}
+
+
+def test_dong_tiep_theo_thieu_dien_tich_chan_ca_ho_so(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, dict(TIEP_2, dien_tich=None)])
+    assert not lo.dong and any(v.excel_row == 4 and v.ma == "BR-10" for v in lo.van_de)
+    assert any(v.excel_row == 3 and v.muc == "loi" for v in lo.van_de)
+
+
+def test_dong_khong_stt_nhung_co_ben_chuyen_la_ho_so_rieng(tmp_path):
+    lo = _nap_nn(tmp_path, [DAU_2, dict(DONG_NN, so_thua=1075)])
+    assert len(lo.dong) == 2
+
+
+def test_thua_dong_tiep_theo_trung_ho_so_khac(tmp_path):
+    khac = dict(DONG_NN, stt=2, so_thua=825, so_to=5, gcn_cu="GCN mang số phát hành: AA 00000009 được cấp")
+    lo = _nap_nn(tmp_path, [DAU_2, TIEP_2, khac])
+    assert any(v.ma == "BR-03" and v.excel_row == 5 for v in lo.van_de)
+
+
+def test_chung_cu_khong_co_thua(tmp_path):
+    _, dong = _lo(tmp_path, 1)
+    assert dong[0].thua == () and dong[0].cac_dong == (dong[0].excel_row,)

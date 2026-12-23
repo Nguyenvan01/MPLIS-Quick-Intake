@@ -30,6 +30,7 @@ ma_vach = "0"
 xoa_so_gcn = false
 
 [cot]
+stt = { cot = "A", tieu_de = "STT", vi_du = 1, mo_ta = "Dòng không có STT là thửa tiếp theo của hồ sơ ngay trên" }
 ben_chuyen = { cot = "B", tieu_de = "Tên người chuyển quyền sử dụng đất", vi_du = "Hộ ông Lê Văn A, CCCD số: 001090000001 và bà Phạm Thị B, CCCD số: 001191000002", mo_ta = "Một hoặc hai người, mỗi người kèm \"CCCD số: …\"" }   # "Hộ ông A, CCCD số: … và bà B, CCCD số: …"
 dia_chi_ben_chuyen = { cot = "C", tieu_de = "Địa chỉ", vi_du = "Xã Mễ Sở, tỉnh Hưng Yên", mo_ta = "Phải ghi xã: tool tìm thửa ở xã này" }
 so_thua = { cot = "D", tieu_de = "Thửa đất", vi_du = 1075 }
