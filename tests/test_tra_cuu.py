@@ -357,3 +357,45 @@ def test_wizard_biet_da_gui_buoc_1_chua(hong, da_ghi):
     with pytest.raises(RuntimeError):
         w.dien(_hs())
     assert w.da_ghi is da_ghi
+
+
+# ----- Thửa của GCN (Đất NN một phần giấy): AdvancedSearchGiayChungNhan → GetGiayChungNhanById, dạng phản hồi MPLIS thật 23/12/2026 -----
+from decimal import Decimal  # noqa: E402
+
+from tiep_nhan.mplis.pages.tra_cuu import chon_gcn_theo_so, doc_thua_cua_gcn  # noqa: E402
+
+
+def _dkq(to, thua, dt, moi=True, loai=6):
+    return {"typeItem": loai, "ThuaDat": {"soHieuToBanDo": to, "soThuTuThua": thua, "dienTich": dt, "isLastest": moi} if loai == 6 else None}
+
+
+def test_doc_thua_cua_gcn():
+    kq = {"success": True, "Value": {"giayChungNhanId": 1, "ListDangKyQuyen": [
+        _dkq(5, 849, 193), _dkq(5, 825, 523.0), _dkq(5, 849, 193), _dkq(0, 0, 0, loai=1), _dkq(5, 700, 50, moi=False)]}}
+    assert doc_thua_cua_gcn(kq) == {(5, 849): Decimal("193"), (5, 825): Decimal("523")}
+
+
+@pytest.mark.parametrize("kq", [{"success": False, "Value": None}, {"success": True, "Value": {"ListDangKyQuyen": []}}])
+def test_doc_thua_cua_gcn_khong_co_thua_thi_dung(kq):
+    with pytest.raises(RuntimeError):
+        doc_thua_cua_gcn(kq)
+
+
+def test_chon_gcn_theo_so_phat_hanh():
+    ds = [{"giayChungNhanId": 7, "soPhatHanh": "AA 00000077", "isLastest": True},
+          {"giayChungNhanId": 8, "soPhatHanh": "AA 00000077", "isLastest": False},
+          {"giayChungNhanId": 9, "soPhatHanh": "AB 1", "isLastest": True}]
+    assert chon_gcn_theo_so(ds, "aa00000077") == 7
+
+
+@pytest.mark.parametrize("ds", [[], [{"giayChungNhanId": 7, "soPhatHanh": "AA 1", "isLastest": True},
+                                    {"giayChungNhanId": 9, "soPhatHanh": "AA1", "isLastest": True}]])
+def test_chon_gcn_theo_so_khong_dung_mot_thi_dung(ds):
+    with pytest.raises(RuntimeError):
+        chon_gcn_theo_so(ds, "AA 1")
+
+
+def test_chon_gcn_theo_so_mot_ban_khong_hien_hanh_van_lay():
+    """Bước chọn GCN trên giao diện cũng chỉ theo số cột L, không xét isLastest: đọc thửa cùng GCN đó."""
+    assert chon_gcn_theo_so([{"giayChungNhanId": 3, "soPhatHanh": "BC 000001", "isLastest": False},
+                             {"giayChungNhanId": 4, "soPhatHanh": "BC 000009", "isLastest": True}], "BC 000001") == 3

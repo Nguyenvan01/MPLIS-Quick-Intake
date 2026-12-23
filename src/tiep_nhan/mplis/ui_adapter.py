@@ -11,7 +11,7 @@ from loguru import logger
 from playwright.sync_api import expect
 
 from ..domain.danh_muc import DanhMuc
-from ..domain.luong import TEN_BUOC, CauHinhLuong, DongLuong
+from ..domain.luong import TEN_BUOC, CauHinhLuong, DongLuong, so_phat_hanh_trong
 from ..domain.models import HoSo
 from ..infra.config import SHOT_DIR, TRACE_DIR, Settings, doc_luong
 from . import api_ghi as G
@@ -26,7 +26,7 @@ from .pages.luong import LuongPage
 from .pages.tiep_nhan import HET_PHIEN, TiepNhanPage, da_dang_nhap
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, to_int
 from ..domain.kiem_mplis import TrenMplis
-from .pages.tra_cuu import (API_DS_PHIEU, API_TIM_THUA, API_TRA_HO_SO, TraCuuPage, chon_trung, chua_tra, doc_het_trang, doc_ds_phieu, doi_chieu_thua, gia_tri_doc,
+from .pages.tra_cuu import (API_DS_PHIEU, API_GCN_THEO_ID, chon_gcn_theo_so, doc_thua_cua_gcn, API_TIM_THUA, API_TRA_HO_SO, TraCuuPage, chon_trung, chua_tra, doc_het_trang, doc_ds_phieu, doi_chieu_thua, gia_tri_doc,
                             tham_so_tim_ca_nhan, tham_so_tim_gcn, tham_so_tim_thua, tham_so_tra_ho_so)
 
 
@@ -271,7 +271,17 @@ class PlaywrightMplis:
             API_TRA_HO_SO, tham_so_tra_ho_so(int(v), so_thua=so_thua, so_to=so_to, start=s, length=n))), so_to, so_thua)
 
     def thua_cua_gcn(self, xa: str, d: DongLuong) -> dict[tuple[int, int], Decimal]:
-        raise NotImplementedError("Chưa có lệnh đọc thửa của GCN")
+        """Chỉ đọc: tra GCN theo thửa đầu của hồ sơ, lấy GCN hiện hành số phát hành cột L, rồi đọc mọi thửa của GCN đó.
+        Gọi API cả khi bật chạy trên giao diện, như kiểm phiếu chuyển đã lập: màn hình không có chỗ đọc thửa của GCN."""
+        v = self.dm.anh_xa("xa", xa)
+        if not (v and v.isdigit()):
+            raise ValueError(f"Chưa có mã xã cho {xa!r} trong danh_muc.toml")
+        if not d.thua:
+            raise RuntimeError("Lỗi của phần mềm (hồ sơ không có thửa), báo người hỗ trợ")
+        to, thua = str(d.thua[0].so_to), str(d.thua[0].so_thua)
+        gcn = chon_gcn_theo_so(doc_het_trang(lambda s, n: self._goi_form(G.API_TIM_GCN, tham_so_tim_gcn(int(v), thua, to, s, n))),
+                               so_phat_hanh_trong(d.gia_tri.get("gcn_cu")) or "")
+        return doc_thua_cua_gcn(self._doc_cho(lambda: self._goi_json(API_GCN_THEO_ID, {"giayChungNhanId": gcn, "getDangKyQuyen": True})))
 
     def tra_mplis(self, cfg: CauHinhLuong, d: DongLuong) -> TrenMplis:
         """Chỉ đọc, cho "Kiểm trên MPLIS". Đất NN: thửa (diện tích), GCN hiện hành (chủ, số phát hành), hồ sơ chưa trả trên thửa.

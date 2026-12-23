@@ -159,8 +159,14 @@ class MplisGia:
             if ten == "AdvancedSearchThuaDat":
                 return {"success": True, "data": [t] if t else []}
             # MPLIS thật (01/12/2026): hoTenChu và ChuSoHuu của kết quả tra GCN luôn trống; GCN đầu là GCN hiện hành
-            ds = [dict(g, isLastest=i == 0, hoTenChu=None, ChuSoHuu=None) for i, g in enumerate(t["gcn"])] if t else []
+            ds = [dict(g, giayChungNhanId=t["thuaDatId"] * 10 + i, isLastest=i == 0, hoTenChu=None, ChuSoHuu=None)
+                  for i, g in enumerate(t["gcn"])] if t else []
             return {"data": ds, "recordsTotal": len(ds), "recordsFiltered": len(ds)}
+        if ten == "GetGiayChungNhanById":  # thửa của GCN: mặc định chỉ thửa mang GCN đó (trọn giấy); "thua_gcn" để thử một phần giấy
+            t = next((x for x in THUA.values() if x["thuaDatId"] == (_so(than.get("giayChungNhanId")) or 0) // 10), None)
+            ds = [{"typeItem": 6, "ThuaDat": {"soHieuToBanDo": to, "soThuTuThua": so, "dienTich": dt, "isLastest": True}}
+                  for to, so, dt in (t.get("thua_gcn") or [(t["soHieuToBanDo"], t["soThuTuThua"], t["dienTich"])])] if t else []
+            return {"success": t is not None, "Value": {"ListDangKyQuyen": ds} if t else None}
         if ten == "KiemTraNganChanThua":  # chủ GCN chỉ có ở đây: người đại diện (MPLIS tự điền làm người nộp)
             vao = (than.get("kiemTraNganChanThuaInputs") or [{}])[0]
             t = THUA.get((_so(vao.get("soThua")), _so(vao.get("soTo"))))

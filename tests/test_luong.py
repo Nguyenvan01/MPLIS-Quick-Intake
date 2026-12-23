@@ -925,6 +925,7 @@ def test_chay_tiep_ho_so_da_luu_van_co_loai(tmp_path, store):
 
 def test_cau_hinh_chua_bat_thi_khong_tra_thua_gcn(tmp_path, store):
     cfg, dong = _lo_nn(tmp_path, 1)
+    cfg = replace(cfg, hang_so={k: v for k, v in cfg.hang_so.items() if k != "tac_vu_mot_phan"})  # cấu hình thật đã bật (Task 4)
     port = FakeLuong(loi_thua_gcn=_KhongDungApi("không được gọi"))
     chay(cfg, dong, port, store)
     assert "loai_chuyen_quyen" not in port.ctx_nhan[0] and store.get(dong[0].key).trang_thai is TrangThai.THANH_CONG

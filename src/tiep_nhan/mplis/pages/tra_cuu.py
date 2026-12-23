@@ -1,7 +1,9 @@
 """Tra cứu hồ sơ tiếp nhận: tìm trùng (BR-04) và đọc lại để so khớp (BR-07)."""
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any
 from urllib.parse import urljoin
 
@@ -13,6 +15,7 @@ from .tiep_nhan import TiepNhanPage, khop_dien_tich
 API_TRA_HO_SO = "/dc/DangKyAjax/AdvancedSearchHoSoTiepNhan"
 API_TIM_THUA = "/dc/TaiSanAjax/AdvancedSearchThuaDat"
 API_DS_PHIEU = "/dc/Actions/GetSettingsPhieuChuyenThue"  # trang hồ sơ gọi khi mở, trả danh sách phiếu chuyển của hồ sơ
+API_GCN_THEO_ID = "/dc/DangKyAjax/GetGiayChungNhanById"  # chi tiết GCN, kèm đăng ký quyền (thửa) khi getDangKyQuyen=true
 TINH_ID = 33  # Hưng Yên
 TRANG_GIAO_DIEN = 10  # bảng tra cứu trên giao diện hiện 10 dòng một trang
 
@@ -56,6 +59,28 @@ def tham_so_tim_gcn(xa_id: int, so_thua: str, so_to: str, start: int = 0, length
          ("soThuTuThua", so_thua), ("soHieuToBanDo", so_to), ("soThuTuThuaCu", ""), ("soHieuToBanDoCu", ""), ("soNha", ""),
          ("diaChiChiTiet", ""), ("tuNgayVaoSo", ""), ("denNgayVaoSo", "")]
     return ts + [(f"model[{k}]", str(v)) for k, v in m]
+
+
+def chon_gcn_theo_so(ds: list[dict[str, Any]], so_phat_hanh: str) -> int:
+    """giayChungNhanId của GCN số phát hành cột L, trong kết quả tra GCN theo thửa. Như bước chọn GCN trên giao diện: theo số,
+    không xét isLastest; cùng số có nhiều bản thì lấy bản hiện hành (isLastest)."""
+    gon = lambda s: re.sub(r"\s", "", str(s or "")).upper()  # noqa: E731
+    khop = [g for g in ds if gon(g.get("soPhatHanh")) == gon(so_phat_hanh)]
+    khop = [g for g in khop if g.get("isLastest")] or khop
+    if len(khop) != 1:
+        raise RuntimeError(f"MPLIS có {len(khop)} GCN số {so_phat_hanh} trên thửa, cần người kiểm")
+    return int(khop[0]["giayChungNhanId"])
+
+
+def doc_thua_cua_gcn(kq: dict[str, Any]) -> dict[tuple[int, int], Decimal]:
+    """(tờ, thửa) → diện tích của mọi thửa hiện hành trên GCN, từ GetGiayChungNhanById (MPLIS thật 23/12/2026: một dòng
+    ListDangKyQuyen cho mỗi chủ × thửa, thửa có typeItem 6 và ThuaDat; cùng thửa lặp lại theo số chủ)."""
+    ds = ((kq.get("Value") or {}).get("ListDangKyQuyen") or []) if kq.get("success") else []
+    thua = {(int(t["soHieuToBanDo"]), int(t["soThuTuThua"])): Decimal(str(t["dienTich"]))
+            for t in (x.get("ThuaDat") for x in ds) if t and t.get("isLastest")}
+    if not thua:
+        raise RuntimeError("MPLIS không trả thửa nào của GCN")
+    return thua
 
 
 def doc_het_trang(mot_trang: Callable[[int, int], dict], length: int = 100, toi_da: int = 5000) -> list[dict[str, Any]]:

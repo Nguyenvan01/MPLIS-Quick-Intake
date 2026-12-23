@@ -23,6 +23,7 @@ quy_trinh_khop = "_đối với thủ tục chuyển đổi"   # biến thể c�
 can_bo = "ndanh.tnmt"
 tac_vu_thanh_phan = "Cập nhật thành phần hồ sơ"
 tac_vu_chuyen_quyen = "Chuyển quyền trọn giấy"
+tac_vu_mot_phan = "Chuyển quyền một phần giấy"   # GCN có thửa không có trong Excel (thửa còn lại của chủ cũ)
 tac_vu_phieu_chuyen = "Lập phiếu chuyển thuế điện tử"
 loai_chu_moi = "Tổ chức"
 kieu_chuyen_quyen = "Chuyển nhượng quyền sử dụng đất"
