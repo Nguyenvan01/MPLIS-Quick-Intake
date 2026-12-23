@@ -21,6 +21,7 @@ API_TIM_CA_NHAN = "/dc/ChuSoHuuAjax/AdvancedSearchCaNhan"
 API_NGAN_CHAN_GCN = "/dc/DangKyAjax/KiemTraNganChanThanhPhanHoSoTruocBienDongByGCNIds"
 API_THEM_GCN = "/dc/DangKyAjax/AddGiayChungNhanVaoThanhPhanHoSo"
 API_DA_XU_LY = "/dc/DangKyAjax/UpdateTacVuDaXuLy"
+API_CAI_DAT_TRANG = "/dc/HomeAjax/GetClientSettings"  # chỉ đọc, trang MPLIS tự gọi: value.currentUserInfo.UserName (harvest 17/12)
 API_CHUYEN = "/dc/WorkflowAjax/executeCommand"
 API_TIM_GCN = "/dc/DangKyAjax/AdvancedSearchGiayChungNhan"  # chỉ đọc; trả GCN theo thửa kèm daCongNhanPhapLy
 API_THANH_PHAN = "/dc/BienDongAjax/GetTraCuuBienDongChuyenQuyenTronGiay"  # chỉ đọc; wizard gọi khi mở, trả GCN đã gắn vào hồ sơ

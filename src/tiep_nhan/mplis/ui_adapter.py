@@ -408,6 +408,17 @@ class PlaywrightMplis:
             raise RuntimeError(f"MPLIS không chuyển được cho {tk}: {kq.get('message') or kq.get('status') or ''}")
         return tk
 
+    def tai_khoan_dang_nhap(self) -> str:
+        """Người dùng đăng nhập trong cửa sổ trình duyệt nên tool không biết là ai: hỏi MPLIS. Lỗi thì "" (theo Cài đặt)."""
+        try:
+            kq = self._goi_json(G.API_CAI_DAT_TRANG, {})
+        except HetPhien:
+            raise
+        except Exception as e:  # noqa: BLE001 — không đọc được thì theo "Tài khoản của tôi" như trước
+            logger.info(f"Không đọc được tài khoản đang đăng nhập: {type(e).__name__}")
+            return ""
+        return str(((kq.get("value") or {}).get("currentUserInfo") or {}).get("UserName") or "").strip()
+
     def dien_chuyen_quyen(self, hs: HoSo, ma_ho_so: str) -> None:
         self.wizard.url_ho_so = self.form.url_ho_so
         self.wizard.hoi_so_moi = self.hoi_so_moi

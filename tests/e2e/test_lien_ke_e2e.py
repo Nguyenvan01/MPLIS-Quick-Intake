@@ -35,6 +35,7 @@ class MayChu:
         self.hong: str | None = None   # lệnh trả lỗi một lần
         self.mat_phan_hoi: str | None = None  # lệnh làm xong trên máy chủ nhưng phản hồi không về (một lần)
         self.sai: list[str] = []
+        self.dang_nhap = ""            # GetClientSettings: tài khoản đang đăng nhập ("" = trang không trả)
 
     def dat(self, state: str, tac_vu: list[str], gcn: int) -> None:
         self.state, self.tac_vu, self.gcn = state, tac_vu, gcn
@@ -60,6 +61,8 @@ class MayChu:
         ds = lambda x: {"data": x, "recordsFiltered": len(x)}  # noqa: E731
         if ten == "AdvancedSearchHoSoTiepNhan":
             return ds([self._ho_so()] if self.state else [])
+        if ten == "GetClientSettings":  # chỉ đọc; khuôn theo harvest 17/12/2026
+            return {"success": True, "value": {"aplicationName": "VBDLIS", "currentUserInfo": {"UserName": self.dang_nhap} if self.dang_nhap else None}}
         if ten == "AdvancedSearchThuaDat":
             return ds([{"thuaDatId": 1, "soThuTuThua": t.so_thua, "soHieuToBanDo": t.so_to, "dienTich": t.dien_tich, "diaChi": "xã A"}])
         if ten == "AdvancedSearchGiayChungNhan":
@@ -203,6 +206,14 @@ def test_da_chuyen_cho_minh_khi_chua_khai_tai_khoan_thi_lan_sau_vao_wizard(chay,
     luot(tai_khoan="")
     assert m.ghi == TRON[:4] and store.get(hs.key).trang_thai is TrangThai.DA_CHUYEN_NGUOI_KHAC
     ev = luot()
+    assert store.get(hs.key).trang_thai is TrangThai.THANH_CONG and m.ghi == TRON, ev[-1]
+
+
+def test_chua_khai_tai_khoan_doc_tai_khoan_dang_nhap_tu_mplis_thi_vao_wizard_ngay(chay, store):
+    """Người dùng đăng nhập trong trình duyệt, Cài đặt trống (23/12/2026: 3 hồ sơ "Đã chuyển", wizard trống)."""
+    m, hs, luot = chay(1133, "ONT (Đất ở tại nông thôn)")
+    m.dang_nhap = "Toi.Tnmt"
+    ev = luot(tai_khoan="")
     assert store.get(hs.key).trang_thai is TrangThai.THANH_CONG and m.ghi == TRON, ev[-1]
 
 

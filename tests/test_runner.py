@@ -693,3 +693,44 @@ def test_chay_giao_dien_khong_hoi_duoc_buoc_thi_theo_moc_da_luu(ho_so, store):
     port = _co_san(ho_so, None, loi_buoc=KhongDungApi("x"))
     run(ho_so[:1], port, store)
     assert port.goi[0] == "chuyen_xu_ly" and store.get(ho_so[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_chua_khai_tai_khoan_nhung_doc_duoc_tai_khoan_dang_nhap_thi_lam_wizard(ho_so, store):
+    """Người dùng đăng nhập trong cửa sổ trình duyệt, Cài đặt để trống "Tài khoản của tôi" (23/12/2026: Liền kề "Đã chuyển",
+    wizard trống): tool hỏi MPLIS ai đang đăng nhập; người nhận Thụ lý là chính mình thì làm wizard."""
+    port = FakeMplis(tai_khoan_chuyen="ltphuong.tnmt", dang_nhap="LTPhuong.tnmt")
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False)).run()
+    assert "dien_chuyen_quyen" in port.goi and store.get(ho_so[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_tai_khoan_dang_nhap_that_khac_cai_dat_thi_theo_dang_nhap(ho_so, store):
+    port = FakeMplis(tai_khoan_chuyen="toi", dang_nhap="nguoi.khac")
+    ev = run(ho_so[:1], port, store)  # Cài đặt ghi "toi" nhưng MPLIS đang đăng nhập nguoi.khac: sau chuyển không mở lại được
+    assert "dien_chuyen_quyen" not in port.goi and ev[-1][1] == "Đã chuyển"
+
+
+def test_khong_biet_tai_khoan_dang_nhap_thi_ghi_chu_huong_dan(ho_so, store):
+    port = FakeMplis()
+    ev = []
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False), on_event=lambda *e: ev.append(e)).run()
+    assert "Tài khoản của tôi" in ev[-1][2]
+
+
+def test_ho_so_da_chuyen_cho_minh_chay_lai_khi_cai_dat_trong_thi_lam_wizard(ho_so, store):
+    """3 hồ sơ Liền kề 23/12/2026: đã ghi "Đã chuyển cho ltphuong.tnmt", Cài đặt trống. Chạy lại: MPLIS báo đang đăng nhập
+    ltphuong.tnmt → làm tiếp wizard, không tạo mới."""
+    from tiep_nhan.core.runner import con_lam_tiep
+    store.mark(ho_so[0].key, TrangThai.DA_CHUYEN_NGUOI_KHAC, "Đã chuyển cho ltphuong.tnmt", "HS-9")
+    assert con_lam_tiep(store.get(ho_so[0].key), "", chua_biet_thi_cho=True)  # màn hình cho chọn chạy lại
+    port = _co_san(ho_so, BuocHoSo.THU_LY, tai_khoan_chuyen="ltphuong.tnmt", dang_nhap="ltphuong.tnmt")
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False)).run()
+    assert port.goi == ["dien_chuyen_quyen", "hoan_tat", "mo_du_thao", "luu_du_thao"] and port.so_lan_luu == 0
+    assert store.get(ho_so[0].key).trang_thai is TrangThai.THANH_CONG
+
+
+def test_ho_so_da_chuyen_khong_biet_tai_khoan_thi_van_bo_qua(ho_so, store):
+    store.mark(ho_so[0].key, TrangThai.DA_CHUYEN_NGUOI_KHAC, "Đã chuyển cho ltphuong.tnmt", "HS-9")
+    port = FakeMplis()
+    ev = []
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False), on_event=lambda *e: ev.append(e)).run()
+    assert port.goi == [] and ev[-1][1] == "Bỏ qua"

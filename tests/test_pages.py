@@ -35,6 +35,7 @@ def test_chenh_lech_dong_trung_thi_xoa_dong_thua():
 
 def test_thua_trong_chu():
     assert thua_trong_chu("Thửa đất 1158131_0 824(5) - Diện tích: 214 m² - Địa chỉ: Thôn A") == (5, 824)
+    assert thua_trong_chu("Thửa đất 729821_11 3390 (3) - Diện tích: 167.38 m² - Địa chỉ: Khu đô thị") == (3, 3390)  # MPLIS thật 23/12
     assert thua_trong_chu("LUC - Số thứ tự 1 - Diện tích 214 m²") is None
 
 
