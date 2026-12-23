@@ -51,6 +51,7 @@ Chuẩn chung: Excel là nguồn gốc, tool chỉ chặn khi không thể nhậ
 | BR-09 | Cột Người nộp (nếu có) có thể là người nhận hoặc người khác; có cột này thì tool gõ thẳng, không tra bảng cá nhân. Trùng tên một người nhận thì điền cả CCCD, địa chỉ của người đó; người khác thì chỉ điền họ tên (cảnh báo). Một người nhận là cá nhân, hai người là vợ chồng. Chồng/vợ xác định theo chữ số thứ 4 của CCCD (chẵn Nam, lẻ Nữ), không theo cột; không có CCCD thì theo cột. Hai người cùng giới: chặn | Lỗi | `domain/rules.py` |
 | BR-10 | Luồng mới (`config/luong`): ô bắt buộc của luồng không được trống; tiêu đề cột trong Excel phải khớp cấu hình (lệch thì chặn cả file); số phát hành GCN cũ phải đọc được | Lỗi | `domain/luong.py`, `infra/excel_luong.py` |
 | BR-11 | Luồng mới: cột khai báo `khac_nhau` (vd Đường) mang một giá trị của cột kia (vd Loại đất) thì chặn dòng, không đoán cột nào đúng | Lỗi | `domain/luong.py` |
+| BR-12 | Liền kề, chế độ "Gộp các dòng cùng Mã đầu vào": các dòng gộp phải cùng người nhận (họ tên + CCCD); khác người nhận thì chặn mọi dòng của nhóm, hướng dẫn chuyển "Mỗi dòng một hồ sơ" | Lỗi | `domain/gom_ho_so.py` |
 
 Cán bộ XL là tài khoản hoặc đuôi họ tên. Tên khớp nhiều người trên MPLIS thì lấy người chọn ở ô "Người xử lý tác vụ tiếp theo" nếu
 người đó nằm trong số khớp, không thì dừng hồ sơ. Tên chỉ khớp một người thì luôn theo Excel.

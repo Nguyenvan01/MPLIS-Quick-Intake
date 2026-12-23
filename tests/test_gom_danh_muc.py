@@ -111,3 +111,31 @@ def test_khong_tim_thay_xa_bao_ngay_khi_nap_file():
 def test_ket_cau_ghi_dau_cham_van_khop():
     dm = DanhMuc.doc(CONFIG / "danh_muc.toml")
     assert dm.anh_xa("ket_cau", "Tường gạch. khung sàn bằng bê tông cốt thép") == "Tường gạch, khung sàn bằng bê tông cốt thép"
+
+
+def _dong(r: int, ma: str, ten: str, cccd: str):
+    from tiep_nhan.domain.rules import kiem_tra_dong
+    from tiep_nhan.infra.excel_in import RawRow
+    d, _ = kiem_tra_dong(RawRow(excel_row=r, values=dict(stt=r, ma_dau_vao=ma, so_to=3, so_thua=100 + r, ba_ho_ten=ten,
+                                                         ba_nam_sinh=1963, ba_cccd=cccd)))
+    assert d is not None
+    return d
+
+
+def test_br12_gop_cung_ma_khac_nguoi_nhan_thi_chan_ca_nhom():
+    """Gộp theo Mã đầu vào: mỗi dòng cùng mã là một chủ khác (file thật 23/12/2026) → chặn mọi dòng của nhóm."""
+    from tiep_nhan.domain.gom_ho_so import kiem_gop
+    hs = gom([_dong(2, "H31.1", "NGUYỄN THỊ AN", "001163000001"), _dong(3, "H31.1", "TRẦN THỊ BÌNH", "001163000003"),
+              _dong(4, "H31.2", "LÊ THỊ CÚC", "001163000005")], CheDoGom.THEO_MA_DAU_VAO)
+    loi = kiem_gop(hs)
+    assert {v.excel_row for v in loi} == {2, 3} and all(v.muc == "loi" and v.ma == "BR-12" for v in loi)
+    assert "Mỗi dòng một hồ sơ" in loi[0].noi_dung
+
+
+def test_br12_gop_cung_ma_cung_nguoi_nhan_thi_khong_chan():
+    """Một người nhận nhiều căn cùng Mã đầu vào: được gộp (tên viết hoa/thường khác nhau vẫn là một người)."""
+    from tiep_nhan.domain.gom_ho_so import kiem_gop
+    hs = gom([_dong(2, "H31.1", "NGUYỄN THỊ AN", "001163000001"), _dong(3, "H31.1", "Nguyễn Thị  An", "001163000001")],
+             CheDoGom.THEO_MA_DAU_VAO)
+    assert kiem_gop(hs) == []
+    assert kiem_gop(gom([_dong(2, "H31.1", "A B", "001163000001"), _dong(3, "H31.1", "C D", "001163000003")])) == []  # mỗi dòng
