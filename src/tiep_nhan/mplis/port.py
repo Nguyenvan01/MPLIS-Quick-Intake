@@ -59,6 +59,7 @@ class MplisPort(Protocol):
     def chuyen_xu_ly(self, hs: HoSo, ma_ho_so: str) -> str: ...  # trả tài khoản đã nhận; đánh dấu đã xử lý, chuyển Cán bộ XL
     def dien_chuyen_quyen(self, hs: HoSo, ma_ho_so: str) -> None: ...  # wizard đến Bước 4, chưa Hoàn tất
     def wizard_da_ghi(self) -> bool: ...                       # wizard vừa chạy đã gửi Bước 1 lên máy chủ chưa
+    def tai_khoan_dang_nhap(self) -> str: ...                 # tài khoản MPLIS đang đăng nhập; "" nếu không đọc được
     def hoan_tat(self, hs: HoSo, ma_ho_so: str) -> None: ...
     def mo_du_thao(self, hs: HoSo, ma_ho_so: str) -> None: ...  # mở màn "Dự thảo giấy chứng nhận"
     def luu_du_thao(self, hs: HoSo, ma_ho_so: str) -> None: ...  # trên màn dự thảo đang mở: Tạo QR mới rồi Lưu dự thảo

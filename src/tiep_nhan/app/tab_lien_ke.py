@@ -99,7 +99,7 @@ class TabLienKe(TabLuong):
 
     def _tiep_duoc(self, k: str) -> bool:
         bg = self.p.store.get(k)
-        return bg.trang_thai in (TrangThai.DANG_TAO, *MOC_SAU_LUU) or con_lam_tiep(bg, self.p.settings.username)
+        return bg.trang_thai in (TrangThai.DANG_TAO, *MOC_SAU_LUU) or con_lam_tiep(bg, self.p.settings.username, chua_biet_thi_cho=True)
 
     def _dong_thue(self, k: str) -> DongLuong | None:
         hs = self._ho_so(k)

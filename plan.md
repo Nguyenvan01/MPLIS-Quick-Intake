@@ -198,6 +198,11 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   (m) xong 23/12/2026, bản 0.9.0: Liền kề, ô STT trống không chặn dòng (STT chỉ để hiển thị).
   (n) xong 23/12/2026, bản 0.9.1: Liền kề, chế độ gộp theo Mã đầu vào: các dòng cùng mã mà khác người nhận thì chặn cả nhóm (BR-12),
   không gộp nhiều chủ vào một hồ sơ (file thật của người dùng: 21 dòng, mỗi mã nhiều chủ khác nhau).
+  (o) xong 23/12/2026, bản 0.9.2, sau lần chạy thật của người dùng: (1) Đất NN một phần giấy dừng ở Bước 1 "Danh sách tài sản
+  chuyển quyền có trống": cây MPLIS thật ghi "3390 (3)" (có dấu cách), tool chỉ đọc "824(5)" → đọc được cả hai; hồ sơ đã lưu
+  chạy tiếp từ Bước 1. (2) Liền kề "Đã chuyển" mà wizard trống: người dùng đăng nhập trong trình duyệt, Cài đặt "Tài khoản của
+  tôi" không khớp/trống nên tool coi là chuyển cho người khác → tool hỏi MPLIS tài khoản đang đăng nhập
+  (`HomeAjax/GetClientSettings`, chỉ đọc); hồ sơ đã ghi "Đã chuyển cho <mình>" chạy lại được, làm tiếp wizard.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;

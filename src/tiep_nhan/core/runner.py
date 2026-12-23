@@ -10,7 +10,7 @@ from loguru import logger
 from ..domain.chuan_hoa import chuan_ma_phat_hanh
 from ..domain.models import HoSo
 from ..infra.logging import che_so_trong_chu
-from ..mplis.port import BuocHoSo, KhongDungApi, MplisPort, SoPhatHanhTrung, so_sanh
+from ..mplis.port import BuocHoSo, HetPhien, KhongDungApi, MplisPort, SoPhatHanhTrung, so_sanh
 from .loi import ly_do_loi
 from .state import BanGhi, StateStore, TrangThai
 
@@ -34,14 +34,19 @@ THU_LY_CHUA_RO = f"Hồ sơ {BuocHoSo.THU_LY}, tool không rõ đã nhập dở 
 MOC_THEO_BUOC = {BuocHoSo.CHUA_GAN_GCN: TrangThai.DA_LUU, BuocHoSo.DA_GAN_GCN: TrangThai.DA_CHON_GCN}
 
 
-def con_lam_tiep(bg: BanGhi, tai_khoan: str) -> bool:
-    """Hồ sơ từng ghi là xong nhưng có thể còn bước: "Đã có sẵn" chưa xem bước, hoặc đã chuyển cho chính tài khoản nay đang dùng."""
+def con_lam_tiep(bg: BanGhi, tai_khoan: str, chua_biet_thi_cho: bool = False) -> bool:
+    """Hồ sơ từng ghi là xong nhưng có thể còn bước: "Đã có sẵn" chưa xem bước, hoặc đã chuyển cho chính tài khoản nay đang dùng.
+    `chua_biet_thi_cho`: màn hình chưa biết tài khoản (đăng nhập trong trình duyệt) thì cho chọn chạy lại, runner hỏi MPLIS."""
     if not bg.ma_ho_so:
         return False
     if bg.trang_thai is TrangThai.DA_CO_SAN:
         return bg.ghi_chu == CO_SAN_CHUA_RO
+    if bg.trang_thai is not TrangThai.DA_CHUYEN_NGUOI_KHAC or not bg.ghi_chu.startswith("Đã chuyển cho "):
+        return False
     tk = tai_khoan.strip()
-    return bg.trang_thai is TrangThai.DA_CHUYEN_NGUOI_KHAC and bool(tk) and bg.ghi_chu.casefold() == f"Đã chuyển cho {tk}".casefold()
+    if not tk:
+        return chua_biet_thi_cho
+    return bg.ghi_chu.split(";")[0].removeprefix("Đã chuyển cho ").strip().casefold() == tk.casefold()
 
 
 def _doi_so_phat_hanh(hs: HoSo, so: str) -> HoSo:
@@ -105,6 +110,18 @@ class Runner:
         self._dang = ""  # key hồ sơ đang chạy, để báo bước đúng dòng
         self.port = _DoGio(port, lambda nhan: self._dang and self.emit(self._dang, "Đang chạy", nhan, ""))
         self.should_stop = should_stop
+        self._dang_nhap: str | None = None  # tài khoản MPLIS đang đăng nhập, hỏi một lần khi cần
+
+    def _tai_khoan(self) -> str:
+        """Tài khoản thật đang đăng nhập MPLIS (người dùng đăng nhập trong trình duyệt); không đọc được thì theo Cài đặt."""
+        if self._dang_nhap is None:
+            try:
+                self._dang_nhap = (self.port.tai_khoan_dang_nhap() or "").strip()
+            except HetPhien:
+                raise
+            except Exception:  # noqa: BLE001
+                self._dang_nhap = ""
+        return self._dang_nhap or self.opts.tai_khoan.strip()
 
     def run(self) -> None:
         if not self.opts.dry_run:
@@ -178,7 +195,7 @@ class Runner:
     def mot_ho_so(self, hs: HoSo) -> None:
         self._dang = hs.key
         bg = self.store.get(hs.key)
-        lam_tiep = con_lam_tiep(bg, self.opts.tai_khoan)
+        lam_tiep = con_lam_tiep(bg, self._tai_khoan() if bg.trang_thai is TrangThai.DA_CHUYEN_NGUOI_KHAC else self.opts.tai_khoan)
         if bg.trang_thai.ket_thuc and not lam_tiep:
             self.emit(hs.key, "Bỏ qua", "Đã xong ở lần chạy trước", bg.ma_ho_so)
             return
@@ -280,7 +297,7 @@ class Runner:
                 self._sau_luu(hs, ma, "Hoàn tất phần còn dở")
                 return
         moc = MOC_THEO_BUOC.get(buoc)
-        if buoc is BuocHoSo.THU_LY and chua_vao_wizard and self.opts.tai_khoan:
+        if buoc is BuocHoSo.THU_LY and chua_vao_wizard and self._tai_khoan():
             moc = TrangThai.DA_CHUYEN_XU_LY
         if moc and self.opts.dry_run:
             self.emit(hs.key, "Chạy thử", f"Hồ sơ {ma} {buoc}. Chạy thật sẽ làm tiếp, không tạo mới", ma)
@@ -305,8 +322,10 @@ class Runner:
             self.store.mark(hs.key, TrangThai.DA_CHON_GCN, "Đã chọn GCN, chưa chuyển xử lý", ma)
         if self.store.get(hs.key).trang_thai is TrangThai.DA_CHON_GCN:
             nhan = self.port.chuyen_xu_ly(hs, ma)
-            if not self.opts.tai_khoan or (nhan or "").strip().casefold() != self.opts.tai_khoan.strip().casefold():
-                note = f"Đã chuyển cho {nhan}"
+            tk = self._tai_khoan()
+            if not tk or (nhan or "").strip().casefold() != tk.casefold():
+                note = f"Đã chuyển cho {nhan}" + ("" if tk else "; chưa biết tài khoản đăng nhập nên không làm wizard: "
+                                                             "khai ở Cài đặt → Tài khoản của tôi")
                 self.store.mark(hs.key, TrangThai.DA_CHUYEN_NGUOI_KHAC, note, ma)
                 self.emit(hs.key, "Đã chuyển", note, ma)
                 return

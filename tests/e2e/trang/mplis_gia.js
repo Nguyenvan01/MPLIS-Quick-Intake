@@ -437,7 +437,7 @@ KHOI.ChuyenQuyenMotPhanGiay = f => {
 };
 function thuaDaChon() { return $$('.cay-gcn a[data-k].jstree-clicked', CQ.f).map(a => a.dataset.k); }
 function cayThua(ds) {  // [[tờ, thửa, dt]] → cây như MPLIS
-  return '<ul>' + ds.map(([to, so, dt]) => `<li class="jstree-node"><a class="jstree-anchor">Thửa đất ${so}0_0 ${so}(${to}) - Diện tích: ${dt} m²</a></li>`).join('') + '</ul>';
+  return '<ul>' + ds.map(([to, so, dt]) => `<li class="jstree-node"><a class="jstree-anchor">Thửa đất ${so}0_0 ${so} (${to}) - Diện tích: ${dt} m²</a></li>`).join('') + '</ul>';
 }
 function veTs() {
   const k = thuaDaChon();

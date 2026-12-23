@@ -22,6 +22,7 @@ class FakeMplis:
     lech_khi_doc: set[str] = field(default_factory=set)              # key hồ sơ sẽ đọc lại bị lệch
     so_lan_luu: int = 0
     tai_khoan_chuyen: str = "toi"                                    # tài khoản nhận ở bước chuyển
+    dang_nhap: str = ""                                              # tài khoản MPLIS đang đăng nhập ("" = không đọc được)
     loi_chon_gcn: set[str] = field(default_factory=set)              # key hồ sơ lỗi một lần khi chọn GCN
     loi_chuyen: set[str] = field(default_factory=set)                # key hồ sơ lỗi một lần khi chuyển xử lý
     loi_chuyen_quyen: set[str] = field(default_factory=set)          # key hồ sơ lỗi trong wizard
@@ -118,6 +119,9 @@ class FakeMplis:
             raise RuntimeError("lỗi giả lập khi chuyển xử lý")
         self._da_lam.setdefault(hs.key, set()).add("chuyen_xu_ly")
         return self.tai_khoan_chuyen
+
+    def tai_khoan_dang_nhap(self) -> str:
+        return self.dang_nhap
 
     def kiem_thua(self, hs: HoSo) -> str | None:
         if self.loi_kiem_thua:

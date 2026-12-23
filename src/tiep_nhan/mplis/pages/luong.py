@@ -61,8 +61,9 @@ def chenh_lech(tren_phieu: list[str], can_co: list[str], khop: Callable[[str, st
 
 
 def thua_trong_chu(chu: str) -> tuple[int, int] | None:
-    """(tờ, thửa) trong chữ nút thửa của cây MPLIS: 'Thửa đất 1158131_0 824(5) - Diện tích…' → (5, 824)."""
-    m = re.match(r"\s*Thửa đất\s+\S+\s+(\d+)\((\d+)\)", chu or "")
+    """(tờ, thửa) trong chữ nút thửa của cây MPLIS: 'Thửa đất 729821_11 3390 (3) - Diện tích…' → (3, 3390). MPLIS thật có
+    dấu cách trước ngoặc (wizard 23/12/2026); khung hình video đọc ra liền '824(5)' nên nhận cả hai."""
+    m = re.match(r"\s*Thửa đất\s+\S+\s+(\d+)\s*\((\d+)\)", chu or "")
     return (int(m.group(2)), int(m.group(1))) if m else None
 
 
