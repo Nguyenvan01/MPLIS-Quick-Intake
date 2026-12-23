@@ -195,6 +195,20 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   từng dòng như nhau; khác mục đích vẫn dừng. Tab Đất nông nghiệp: file không có sheet cấu hình ("Sheet1") thì đọc/ghi sheet đầu.
   (l) xong 22/12/2026, bản 0.8.2: Đất nông nghiệp, Tiếp nhận: người nộp hồ sơ là công ty bên nhận (cột R tên, T số giấy tờ,
   U địa chỉ), gõ đè lên chủ GCN cũ mà MPLIS tự điền (người dùng chốt 22/12/2026).
+- [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
+  không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
+  `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
+  thửa có trong Excel chuyển cho công ty, thửa còn lại của GCN là của chủ cũ; "(tách từ thửa …)" chỉ là ghi chú, GCN đã ghi thửa
+  mới; người dùng sửa cột V/W theo chữ MPLIS; mọi hồ sơ Đất NN tích "Thuế thu nhập cá nhân".
+  ⚠ Trước khi xong: KHÔNG chạy thật sheet "một phần" bằng bản ≤ 0.8.2 (tool chạy "Chuyển quyền trọn giấy", chuyển luôn thửa của chủ cũ).
+  - [ ] (a) Gom dòng thành hồ sơ nhiều thửa, đọc "870 (tách từ thửa 777)" (Task 1)
+  - [ ] (b) Tab: chọn sheet, một dòng mỗi hồ sơ, ghi kết quả mọi dòng (Task 2)
+  - [ ] (c) Runner tự chọn trọn giấy / một phần giấy theo thửa của GCN (Task 3)
+  - [ ] (d) 👤 Lấy locator + lệnh chỉ đọc thửa của GCN (Task 4) — không có lệnh đọc thì hỏi lại người dùng
+  - [ ] (e) Trọn giấy nhiều thửa + tích TNCN (Task 5)
+  - [ ] (f) Một phần giấy: tác vụ, cây thửa, Bước 3, xóa/thêm người mua và thửa trên phiếu (Task 6)
+  - [ ] (g) Kiểm trên MPLIS ghi loại, tài liệu, bản 0.9.0 (Task 7)
+  - [ ] (h) 🔒 Chạy thật 3 hồ sơ có người dùng ngồi xem (Task 8)
 
 Câu hỏi mở của Giai đoạn 6 (đang làm theo video cho đến khi người dùng trả lời):
 29. ~~Đất nông nghiệp V/W~~ Đã rõ 30/11/2026: người dùng sửa file (Copy of …), V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh". Cũ: 37/38 dòng: cột V là loại đất, W = "Xã Mễ Sở" (chỉ dòng 3 có V = "Xã Mễ Sở", W = "Thuộc địa bàn xã Bình Minh" như video). Đường/Đoạn đường điền gì? Tool đang chặn các dòng này (BR-11).
