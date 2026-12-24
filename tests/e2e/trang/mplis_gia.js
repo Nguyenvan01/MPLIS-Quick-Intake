@@ -167,6 +167,21 @@ function moS2(sel) {
 // ----- sự kiện chung -----
 document.addEventListener('click', e => {
   const t = e.target;
+  const dv = t.closest('.vbdlis-dvhc-mode .dropdown-toggle, .dvhc-mode');
+  if (dv) {
+    e.preventDefault();
+    if (dv.classList.contains('dvhc-mode')) {  // menu đang ở <body>: trả về chỗ cũ trong hộp
+      const ul = dv.closest('.dropdown-menu');
+      ul.classList.remove('open');
+      ul._goc.append(ul);
+      PC.dvhc = Number(dv.dataset.value);
+      datDvhc(ul._goc.closest('.modal'), PC.dvhc);
+    } else {  // như MPLIS: menu mở ra được chuyển sang <body>, nằm ngoài hộp
+      const goc = dv.closest('.vbdlis-dvhc-mode'), ul = $('.dropdown-menu', goc);
+      if (ul) { ul._goc = goc; document.body.append(ul); ul.classList.add('open'); }
+    }
+    return;
+  }
   const cb = t.closest('td.select-checkbox');
   if (cb) { cb.parentElement.classList.toggle('selected'); return; }
   const tr = t.closest('table.dt-mot tbody tr, table.dt-user tbody tr');
@@ -574,11 +589,19 @@ function dongChon(b) {
   if (!tr) hop('Thông báo', 'Vui lòng chọn một dòng để chỉnh sửa');
   return tr;
 }
+// Như MPLIS (xulyphieuchuyen.min.js, 24/12/2026): người mua/bán dùng chung một hộp; Thêm mở ở ĐVHC 3 cấp, Chỉnh sửa sau đó
+// vẫn kẹt 3 cấp với ô Xã* trống (người cũ không có huyện) tới khi chọn lại "ĐVHC 2 cấp" ở nút cờ lê; MPLIS tự điền lại Xã.
+function datDvhc(m, cap) {
+  $('[name=maTinh]', m).setAttribute('dvhc-mode', String(cap));
+  $('[name=maXa]', m).value = cap === 2 && m._i >= 0 ? '12004' : '';
+}
 function moNguoi(vai, i, x) {
   const m = mau('tpl-nguoi');
   Object.assign(m, { _vai: vai, _i: i });
   for (const k of ['hoTen', 'soGiayTo', 'maSoThue', 'diaChi']) $(`[name=${k}]`, m).value = x[k] || '';
   datSelect($('[name=loaiGiayTo]', m), x.loaiGiayTo || '');
+  if (i < 0) PC.dvhc = 3;
+  datDvhc(m, PC.dvhc || 2);
   moHop(m);
   xuLy();
 }
@@ -586,6 +609,7 @@ LAM.suaNguoi = b => { const tr = dongChon(b); if (tr) moNguoi(b.dataset.vai, viT
 LAM.themNguoiBan = () => moNguoi('ban', -1, {});
 LAM.capNhatNguoi = b => {
   const m = b.closest('.modal'), n = doc(m), mua = m._vai === 'mua';
+  if (m._i >= 0 && !n.maXa) return;  // MPLIS: ô bắt buộc trống thì bỏ qua Cập nhật, không thông báo
   if (!n.hoTen || !n.soGiayTo || !n.diaChi) return hop('Thông báo', 'Vui lòng nhập Họ tên, Số giấy tờ và Địa chỉ');
   ghi(GHI, { hanh_dong: mua ? 'nguoi_mua' : 'nguoi_ban', dong_so: m._i, ...n },
       mua ? 'Cập nhật chủ sử dụng/người mua thành công!' : 'Cập nhật người bán thành công!',

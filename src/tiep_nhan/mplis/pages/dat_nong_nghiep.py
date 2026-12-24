@@ -240,7 +240,9 @@ class DatNongNghiepPage(LuongPage):
         for i in range(dong.count()):
             self._dong_bang(k).nth(i).click()
             self._lh("nut_chinh_sua", k).click()
-            self._cap_nhat(self._thay("modal_nguoi_ban"), "tb_nguoi_ban")
+            m = self._thay("modal_nguoi_ban")
+            self._dvhc_2_cap(m)  # một phần giấy: Thêm người mua vừa để hộp ở 3 cấp
+            self._cap_nhat(m, "tb_nguoi_ban")
 
     def thua_dat(self, d: DongLuong, ctx: dict[str, str]) -> None:
         if _mot_phan(ctx):

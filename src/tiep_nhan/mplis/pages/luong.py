@@ -316,6 +316,16 @@ class LuongPage(ChuyenQuyenPage):
         if d.gia_tri.get("ngay_cap_gcn"):
             self._dien_ngay("pc_ngay_cap_gcn", pc, ngay_vn(d.gia_tri["ngay_cap_gcn"]))
 
+    def _dvhc_2_cap(self, hop: Locator) -> None:
+        """Hộp người mua/bán dùng chung: Thêm mở ở ĐVHC 3 cấp, Chỉnh sửa sau đó có lúc vẫn 3 cấp với ô Xã* trống, MPLIS bỏ qua
+        Cập nhật không báo gì (xulyphieuchuyen.min.js, MPLIS thật 24/12/2026). Chọn lại "ĐVHC 2 cấp" như Chỉnh sửa: MPLIS tự điền Xã."""
+        if self._l("ng_tinh_2_cap", hop).count():
+            return
+        self._lh("ng_dvhc_menu", hop).click()
+        self._lh("ng_dvhc_2_cap").click()  # menu mở ra nằm ở <body>, không trong hộp
+        expect(self._l("ng_tinh_2_cap", hop)).to_have_count(1)
+        expect(self._l("ng_xa", hop)).not_to_have_value("")
+
     def _sua_nguoi(self, hop: Locator, ten: str | None, loai_giay_to: str, so_giay_to: str, dia_chi: str) -> None:
         """Hộp người mua/người bán: Số giấy tờ và Mã số thuế cùng một số như video."""
         if ten is not None:

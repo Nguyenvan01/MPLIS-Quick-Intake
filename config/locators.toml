@@ -277,7 +277,13 @@ ng_loai_giay_to = { by = "css", value = "select[name=loaiGiayTo] ~ .select2 .sel
 ng_so_giay_to  = { by = "css", value = "[name=soGiayTo]" }
 ng_ma_so_thue  = { by = "css", value = "[name=maSoThue]" }
 ng_dia_chi     = { by = "css", value = "[name=diaChi]" }
-tb_nguoi_mua   = { by = "text", text = "Cập nhật chủ sử dụng/người mua thành công", exact = false }
+# Kiểu địa giới của hộp (DOM thật 24/12/2026): nút cờ lê cạnh ô Tỉnh mở menu "ĐVHC 2 cấp / ĐVHC 3 cấp" (menu mở ra được
+# MPLIS chuyển sang <body>, nằm ngoài hộp); ô Tỉnh mang dvhc-mode
+ng_dvhc_menu   = { by = "css", value = ".vbdlis-dvhc-mode .dropdown-toggle" }
+ng_dvhc_2_cap  = { by = "css", value = ".vbdlis-dvhc-dropdown-menu .dvhc-mode[data-value='2']" }
+ng_tinh_2_cap  = { by = "css", value = "select[name=maTinh][dvhc-mode='2']" }
+ng_xa          = { by = "css", value = "select[name=maXa]" }
+tb_nguoi_mua  = { by = "text", text = "Cập nhật chủ sử dụng/người mua thành công", exact = false }
 tb_nguoi_ban   = { by = "text", text = "Cập nhật người bán thành công", exact = false }
 # Một phần giấy: bảng người mua/thửa sinh ra sai (chủ cũ, thửa còn lại) → Xóa từng dòng rồi Thêm. Các khung không lồng nhau
 # (DOM thật đã lưu) nên nút Thêm/Xóa bắt theo phần đầu id trong từng khung. Hộp Thêm là hộp Chỉnh sửa (mã MPLIS: một hộp mỗi khung).
