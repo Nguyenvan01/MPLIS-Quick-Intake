@@ -35,6 +35,7 @@ class BuocHoSo(StrEnum):
     DA_GAN_GCN = "ở Tiếp nhận, đã gắn GCN"
     THU_LY = "ở Thụ lý, chưa Hoàn tất chuyển quyền"
     DA_CHUYEN_QUYEN = "đã Hoàn tất chuyển quyền"
+    DA_TRA = "đã trả hồ sơ"  # kể cả làm xong đã trả kết quả: chỉ tạo mới khi người dùng chọn
     KHAC = "đã trả hoặc ở bước khác"
 
 
@@ -43,7 +44,7 @@ class MplisPort(Protocol):
     nguoi_chon: str  # người xử lý chọn trên màn hình, dùng khi Cán bộ XL trong Excel khớp nhiều người
 
     def cho_dang_nhap(self) -> None: ...                       # người dùng tự đăng nhập (captcha, Authenticator)
-    def tim_trung(self, hs: HoSo) -> str | None: ...          # mã hồ sơ nếu MPLIS đã có (BR-04)
+    def tim_trung(self, hs: HoSo, bo_qua_da_tra: bool = False) -> str | None: ...  # mã hồ sơ nếu MPLIS đã có (BR-04)
     def buoc_hien_tai(self, hs: HoSo, ma_ho_so: str) -> BuocHoSo: ...  # đọc bước của hồ sơ và đặt nó làm hồ sơ đang làm (chỉ đọc)
     def so_da_cap(self, ds: list[str]) -> set[str]: ...        # các số phát hành MPLIS báo đã cấp (chỉ đọc)
     def ds_nguoi_xu_ly(self) -> dict[str, str]: ...            # tài khoản -> họ tên người nhận bước Thụ lý (chỉ đọc)

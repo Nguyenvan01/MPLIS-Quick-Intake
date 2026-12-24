@@ -135,12 +135,11 @@ def chon_ban_ghi_ca_nhan(ds: list[dict], n: Nguoi) -> dict | None:
     if not ds:
         return None
     khop = [r for r in ds if _chuan(r.get("hoTen")) == _chuan(n.ho_ten) and str(r.get("namSinh") or "").endswith(str(n.nam_sinh))]
-    # một người bị nhập trùng trong danh bạ (giống hệt nhau trừ mã): lấy bản đầu như người dùng chọn trên giao diện
-    if len({tuple(_chuan(r.get(k)) for k in ("hoTen", "namSinh", "gioiTinh", "diaChi")) for r in khop}) == 1:
-        return khop[0]
-    if len(khop) != 1:
+    # cùng số giấy tờ, họ tên, năm sinh, giới tính là một người: MPLIS nhập trùng hoặc lưu thêm bản ghi khi đổi địa chỉ
+    # (đợt 26, 24/12/2026). Lấy bản trùng địa chỉ Excel, không có thì bản đầu như người dùng chọn trên giao diện
+    if not khop or len({tuple(_chuan(r.get(k)) for k in ("hoTen", "namSinh", "gioiTinh")) for r in khop}) != 1:
         raise RuntimeError(f"{len(ds)} cá nhân cùng số giấy tờ, không xác định được bản ghi khớp họ tên và năm sinh")
-    return khop[0]
+    return next((r for r in khop if n.dia_chi and _chuan(r.get("diaChi")) == _chuan(n.dia_chi)), khop[0])
 
 
 def chon_gcn_hien_hanh(ds: list[dict]) -> dict:
@@ -178,7 +177,7 @@ def buoc_cua_ho_so(r: dict) -> BuocHoSo:
     """Bước của một dòng kết quả tra cứu hồ sơ. Giá trị StateName, TacVuDaXuLy, daTra đối chiếu trace 11/2026 và MPLIS 16/12/2026."""
     tac_vu = set(str(r.get("TacVuDaXuLy") or "").split("|"))
     if r.get("daTra") is True:
-        return BuocHoSo.KHAC
+        return BuocHoSo.DA_TRA
     if "ChuyenQuyenTronGiay" in tac_vu:
         return BuocHoSo.DA_CHUYEN_QUYEN
     if r.get("StateName") == "ThuLyHoSo":

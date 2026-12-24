@@ -58,9 +58,11 @@ class FakeMplis:
     def mo_ho_so(self, duong_dan: str) -> None:
         self.mo_lai.append(duong_dan)
 
-    def tim_trung(self, hs: HoSo) -> str | None:
+    def tim_trung(self, hs: HoSo, bo_qua_da_tra: bool = False) -> str | None:
         can = gia_tri_so_khop(hs)
         for ma, data in self.da_co.items():
+            if bo_qua_da_tra and data.get("_da_tra"):
+                continue
             if all(data.get(k) == can.get(k) for k in ("so_to", "so_thua")) and data.get("_key") == hs.key:
                 return ma
         return None

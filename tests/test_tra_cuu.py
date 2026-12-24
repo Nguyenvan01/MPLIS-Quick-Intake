@@ -23,6 +23,13 @@ def _ban_ghi(so_bn, giay, thua=(("3549", "3", 56),)):
             "thuaDat": [{"soThua": a, "soTo": b, "dienTich": c} for a, b, c in thua]}
 
 
+def test_ho_so_da_tra_chi_bo_qua_khi_nguoi_dung_cho_tao_moi():
+    da_tra = dict(_ban_ghi("A", NAM), daTra=True)
+    assert chon_trung([da_tra], _hs()) == "A"  # mặc định vẫn là trùng: hồ sơ làm xong đã trả kết quả cũng daTra
+    assert chon_trung([da_tra], _hs(), bo_qua_da_tra=True) is None
+    assert chon_trung([da_tra, _ban_ghi("B", NU)], _hs(), bo_qua_da_tra=True) == "B"  # hồ sơ mới tạo lại vẫn là trùng
+
+
 def test_trung_khi_cung_thua_cung_nguoi_nop():
     assert chon_trung([_ban_ghi("A", "999999999999"), _ban_ghi("B", NAM)], _hs()) == "B"
 
@@ -67,8 +74,16 @@ def test_nam_sinh_dang_ngay_day_du():
     assert chon_ca_nhan([_dong("Nguyễn Văn A", "05/03/1962"), _dong("Nguyễn Văn A", "1970")], _nguoi()) == 0
 
 
-def test_nhieu_ban_ghi_khop_nhung_khac_dia_chi_thi_khong_chon():
-    assert chon_ca_nhan([_dong("Nguyễn Văn A", "1962"), _dong("Nguyễn Văn A", "1962", "Nơi khác", "124")], _nguoi()) is None
+def test_mot_nguoi_nhieu_ban_ghi_khac_dia_chi_thi_chon_ban_trung_dia_chi_excel():
+    # cùng số giấy tờ, họ tên, năm sinh, giới tính: một người, MPLIS lưu thêm bản ghi khi đổi địa chỉ (đợt 26, 24/12/2026)
+    ds = [_dong("NGUYỄN VĂN A", "1962", "Tây Hồ, Hà Nội"), _dong("Nguyễn Văn A", "1962", "xã  Long Hưng, Văn Giang", "124")]
+    assert chon_ca_nhan(ds, _nguoi()) == 0
+    assert chon_ca_nhan(ds, _nguoi().model_copy(update={"dia_chi": "Xã Long Hưng, Văn Giang"})) == 1
+
+
+def test_cung_ten_nam_sinh_nhung_khac_gioi_tinh_thi_khong_chon():
+    nu = ["", "124", "Nguyễn Văn A", "Nữ", "1962", "Địa chỉ"]
+    assert chon_ca_nhan([_dong("Nguyễn Văn A", "1962"), nu], _nguoi()) is None
 
 
 def test_mot_nguoi_bi_nhap_trung_thi_chon_ban_dau():
@@ -227,7 +242,7 @@ def _adapter(chay_giao_dien: bool):
     goi = []
 
     class TraCuuGia:
-        def tim(self, hs):
+        def tim(self, hs, bo_qua_da_tra=False):
             goi.append("ui_tim")
             return "HS-UI"
 

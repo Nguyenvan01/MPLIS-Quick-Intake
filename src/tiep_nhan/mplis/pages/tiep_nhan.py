@@ -32,12 +32,13 @@ def khop_can_bo(o: list[str], ten: str) -> bool:
 
 
 def chon_ca_nhan(dong: list[list[str]], n: Nguoi) -> int | None:
-    """Vị trí bản ghi khớp họ tên và năm sinh (cột 3 và 5). Nhiều bản ghi khớp mà giống hệt nhau trừ mã (một người bị nhập
-    trùng trong danh bạ MPLIS) thì lấy bản đầu như người dùng; khác nhau thì None."""
+    """Vị trí bản ghi khớp họ tên và năm sinh (cột 3 và 5). Nhiều bản ghi khớp mà cùng họ tên, giới tính, năm sinh (bảng đã
+    lọc theo số giấy tờ: một người bị nhập trùng hoặc có bản ghi theo địa chỉ cũ) thì lấy bản trùng địa chỉ Excel, không có
+    thì bản đầu như người dùng; khác nhau thì None."""
     khop = [i for i, c in enumerate(dong) if _chuan(c[2]) == _chuan(n.ho_ten) and c[4].strip().endswith(str(n.nam_sinh))]
-    if len({tuple(_chuan(x) for x in dong[i][2:]) for i in khop}) == 1:
-        return khop[0]
-    return None
+    if not khop or len({tuple(_chuan(x) for x in dong[i][2:5]) for i in khop}) != 1:
+        return None
+    return next((i for i in khop if n.dia_chi and _chuan(dong[i][5]) == _chuan(n.dia_chi)), khop[0])
 
 
 def khop_ten_xa(xa: str) -> re.Pattern:

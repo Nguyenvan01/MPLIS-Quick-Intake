@@ -25,11 +25,13 @@ class RunOptions:
     tim_trung_truoc: bool = True
     tai_khoan: str = ""  # tài khoản đang đăng nhập; chuyển cho người khác thì không làm wizard
     nguoi_chon: str = ""  # người xử lý chọn trên màn hình; chỉ dùng khi Cán bộ XL trong Excel khớp nhiều người
+    tao_moi_da_tra: frozenset[str] = frozenset()  # hồ sơ người dùng chọn tạo mới dù MPLIS có hồ sơ cũ đã trả
 
 
 MOC_SAU_LUU = (TrangThai.DA_LUU, TrangThai.DA_CHON_GCN, TrangThai.DA_CHUYEN_XU_LY, TrangThai.DANG_HOAN_TAT)
 
 CO_SAN_CHUA_RO = "Đã có trên MPLIS, không tạo mới"  # bản cũ ghi vậy cho mọi hồ sơ có sẵn, không xem nó đang ở bước nào
+DA_TRA_CO_SAN = f"Đã có trên MPLIS, {BuocHoSo.DA_TRA}"  # người dùng chọn "Tạo mới cho hồ sơ đã trả" mới tạo
 THU_LY_CHUA_RO = f"Hồ sơ {BuocHoSo.THU_LY}, tool không rõ đã nhập dở chưa: làm tiếp chuyển quyền trên MPLIS"
 MOC_THEO_BUOC = {BuocHoSo.CHUA_GAN_GCN: TrangThai.DA_LUU, BuocHoSo.DA_GAN_GCN: TrangThai.DA_CHON_GCN}
 
@@ -240,7 +242,7 @@ class Runner:
 
             # 1. Tìm trùng — bắt buộc khi lần trước bị ngắt sau khi bấm Lưu (DANG_TAO)
             if self.opts.tim_trung_truoc or bg.trang_thai is TrangThai.DANG_TAO:
-                ma = self.port.tim_trung(hs)
+                ma = self.port.tim_trung(hs, hs.key in self.opts.tao_moi_da_tra)
                 if ma:
                     if bg.trang_thai is TrangThai.DANG_TAO:  # chính lần trước đã tạo xong
                         self.store.mark(hs.key, TrangThai.DA_LUU, "Tìm lại được sau lần chạy bị ngắt", ma)

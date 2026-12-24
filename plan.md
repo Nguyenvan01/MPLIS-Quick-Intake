@@ -207,6 +207,11 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   mua/bán dùng chung một hộp; "Thêm người mua" (chỉ một phần giấy làm) mở hộp ở ĐVHC 3 cấp, Chỉnh sửa người bán sau đó có lúc
   vẫn 3 cấp với ô Xã* trống và MPLIS bỏ qua Cập nhật không báo gì (xulyphieuchuyen.min.js; làm lại được trên MPLIS thật, cửa sổ
   có lớp chặn, không lưu phiếu). Tool chọn lại "ĐVHC 2 cấp" (menu mở ra nằm ở <body>) trước khi Cập nhật người bán.
+  (q) xong 24/12/2026, bản 0.9.4, Liền kề đợt 26 (người dùng chạy bằng tài khoản khác rồi trả hồ sơ để làm lại): (1) hồ sơ cũ
+  đã trả (`daTra`) vẫn là "Đã có sẵn" nhưng ghi rõ "đã trả hồ sơ"; người dùng chọn "Hỏi rồi mới tạo": chuột phải → "Tạo mới
+  cho hồ sơ đã trả", xác nhận, lượt chạy thật tới tạo hồ sơ mới (tra trùng bỏ qua hồ sơ đã trả). (2) "3 cá nhân cùng số giấy tờ":
+  MPLIS có nhiều bản ghi một người (cùng số giấy tờ, họ tên, năm sinh, giới tính) chỉ khác địa chỉ (địa danh cũ/mới) → coi là
+  một người, lấy bản trùng địa chỉ Excel, không có thì bản đầu (bản 0.8 chỉ gộp bản ghi giống hệt nhau).
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;

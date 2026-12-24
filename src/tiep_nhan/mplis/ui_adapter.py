@@ -237,16 +237,16 @@ class PlaywrightMplis:
         xa = self._xa_id(hs)
         return doc_het_trang(lambda s, n: self._goi_form(API_TRA_HO_SO, tham_so_tra_ho_so(xa, start=s, length=n, **loc)))
 
-    def tim_trung(self, hs: HoSo) -> str | None:
+    def tim_trung(self, hs: HoSo, bo_qua_da_tra: bool = False) -> str | None:
         """Tra trùng bằng API, đọc đủ mọi trang; API lỗi hoặc người dùng chọn chạy trên giao diện thì tra qua giao diện."""
         if self.settings.chay_giao_dien:
-            return self.tra_cuu.tim(hs)
+            return self.tra_cuu.tim(hs, bo_qua_da_tra)
         try:
             ds = self._tra_ho_so(hs, so_thua=str(hs.dau.thua.so_thua), so_to=str(hs.dau.thua.so_to))
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Tra trùng bằng API không được, chuyển sang giao diện: {type(e).__name__}: {str(e)[:150]}")
-            return self.tra_cuu.tim(hs)
-        return chon_trung(ds, hs)
+            return self.tra_cuu.tim(hs, bo_qua_da_tra)
+        return chon_trung(ds, hs, bo_qua_da_tra)
 
     def buoc_hien_tai(self, hs: HoSo, ma_ho_so: str) -> BuocHoSo:
         self._can_api()
