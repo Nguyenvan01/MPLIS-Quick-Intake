@@ -121,9 +121,12 @@ def mot_trang_giao_dien(kq: dict[str, Any]) -> list[dict[str, Any]]:
     return ds
 
 
-def chon_trung(ban_ghi: list[dict[str, Any]], hs: HoSo) -> str | None:
-    """Số biên nhận của hồ sơ cùng thửa và cùng người nộp. MPLIS bỏ qua lọc giấy tờ nên phải tự so."""
+def chon_trung(ban_ghi: list[dict[str, Any]], hs: HoSo, bo_qua_da_tra: bool = False) -> str | None:
+    """Số biên nhận của hồ sơ cùng thửa và cùng người nộp. MPLIS bỏ qua lọc giấy tờ nên phải tự so.
+    `bo_qua_da_tra`: người dùng chọn tạo mới cho hồ sơ đã trả (trả lại để làm lại) thì hồ sơ daTra không tính là trùng."""
     d = hs.dau
+    if bo_qua_da_tra:
+        ban_ghi = [x for x in ban_ghi if x.get("daTra") is not True]
     thua = (str(d.thua.so_thua), str(d.thua.so_to))
     giay = {n.cccd for n in d.nguoi if n.cccd}
     cung_thua = [x for x in ban_ghi if thua in {(str(t.get("soThua")), str(t.get("soTo"))) for t in x.get("thuaDat") or []}]
@@ -172,12 +175,12 @@ class TraCuuPage(TiepNhanPage):
         return mot_trang_giao_dien(ri.value.json())
 
 
-    def tim(self, hs: HoSo) -> str | None:
+    def tim(self, hs: HoSo, bo_qua_da_tra: bool = False) -> str | None:
         d = hs.dau
         xa = d.thua.ten_xa
         if not xa:
             raise ValueError(f"Không tách được tên xã từ địa chỉ: {d.thua.dia_chi!r}")
-        return chon_trung(self._tim(xa, {"o_so_thua": str(d.thua.so_thua), "o_so_to": str(d.thua.so_to)}), hs)
+        return chon_trung(self._tim(xa, {"o_so_thua": str(d.thua.so_thua), "o_so_to": str(d.thua.so_to)}), hs, bo_qua_da_tra)
 
     def doc(self, hs: HoSo, ma_ho_so: str) -> dict[str, str]:
         kq = self._tim(hs.dau.thua.ten_xa or "", {"o_so_bien_nhan": ma_ho_so})

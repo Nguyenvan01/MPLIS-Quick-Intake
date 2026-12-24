@@ -109,8 +109,12 @@ def test_chon_ban_ghi_ca_nhan(hs):
     assert chon_ban_ghi_ca_nhan([], n) is None
     assert chon_ban_ghi_ca_nhan([dung, {"caNhanId": 6, "hoTen": "KHÁC", "namSinh": n.nam_sinh}], n) == dung
     assert chon_ban_ghi_ca_nhan([dung, dict(dung, caNhanId=7)], n) == dung  # một người bị nhập trùng: lấy bản đầu
+    # một người, MPLIS lưu thêm bản ghi khi đổi địa chỉ: lấy bản trùng địa chỉ Excel, không có thì bản đầu
+    hai_noi = [dict(dung, diaChi="Nơi cũ"), dict(dung, caNhanId=7, diaChi=n.dia_chi)]
+    assert chon_ban_ghi_ca_nhan(hai_noi, n)["caNhanId"] == 7
+    assert chon_ban_ghi_ca_nhan(hai_noi, n.model_copy(update={"dia_chi": "Chỗ khác"}))["caNhanId"] == 5
     with pytest.raises(RuntimeError):
-        chon_ban_ghi_ca_nhan([dict(dung, diaChi="A"), dict(dung, caNhanId=7, diaChi="B")], n)
+        chon_ban_ghi_ca_nhan([dict(dung, gioiTinh=True), dict(dung, caNhanId=7, gioiTinh=False)], n)
 
 
 def test_chon_tai_khoan():
@@ -181,7 +185,8 @@ def test_so_phat_hanh_trung_gcn_cu_thi_dung():
 @pytest.mark.parametrize(("state", "tac_vu", "tra", "buoc"), [
     ("TiepNhan", None, False, BuocHoSo.CHUA_GAN_GCN), ("TiepNhan", "XuLyHoSo", False, BuocHoSo.DA_GAN_GCN),
     ("ThuLyHoSo", "XuLyHoSo", False, BuocHoSo.THU_LY), ("ThuLyHoSo", "XuLyHoSo|ChuyenQuyenTronGiay", False, BuocHoSo.DA_CHUYEN_QUYEN),
-    ("ThuLyHoSo", "KetISO|TraHoSo", True, BuocHoSo.KHAC), ("TraKetQua", "CapNhatThanhPhanHoSo|KetISO|TraHoSo", True, BuocHoSo.KHAC),
+    ("ThuLyHoSo", "KetISO|TraHoSo", True, BuocHoSo.DA_TRA), ("TraKetQua", "CapNhatThanhPhanHoSo|KetISO|TraHoSo", True, BuocHoSo.DA_TRA),
+    ("TraKetQua", "CapNhatThanhPhanHoSo|ChuyenQuyenTronGiay|KetISO|TraHoSo", True, BuocHoSo.DA_TRA),  # đợt 26: làm xong rồi trả lại
     ("BuocLa", "XuLyHoSo", False, BuocHoSo.KHAC)])
 def test_buoc_cua_ho_so(state, tac_vu, tra, buoc):
     assert buoc_cua_ho_so({"StateName": state, "TacVuDaXuLy": tac_vu, "daTra": tra}) is buoc

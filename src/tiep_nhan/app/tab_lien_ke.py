@@ -13,7 +13,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
 from ..core.batch import LoLuong, nap_lo_luong, xuat_ket_qua
-from ..core.runner import MOC_SAU_LUU, THU_LY_CHUA_RO, RunOptions, con_lam_tiep, mo_lai_doi_so
+from ..core.runner import DA_TRA_CO_SAN, MOC_SAU_LUU, THU_LY_CHUA_RO, RunOptions, con_lam_tiep, mo_lai_doi_so
+from ..mplis.port import BuocHoSo
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.luong import DongLuong, so_chu
@@ -140,7 +141,8 @@ class TabLienKe(TabLuong):
         p, s = self.p, self.p.settings
         # đã đặt lại hoặc chạy lại sau lỗi thì buộc tra trùng
         opts = RunOptions(dry_run=not that, tai_khoan=s.username, nguoi_chon=self._tai_khoan(),
-                          tim_trung_truoc=s.tim_trung_truoc or p.da_reset or viec == "lai")
+                          tim_trung_truoc=s.tim_trung_truoc or p.da_reset or viec == "lai",
+                          tao_moi_da_tra=frozenset(p.tao_moi_da_tra & set(keys)))
         w = Worker([h for h in p.lo.ho_so if h.key in keys], p.store, p.tao_port, opts)
         w.danh_ba.connect(self._luu_danh_ba)
         return w
@@ -294,6 +296,7 @@ class TabLienKe(TabLuong):
         p = self.p
         if p.che_do_chay == "that":  # chạy thử chỉ để soát: danh sách chạy lại giữ cho lần chạy thật
             p.can_chay, p.da_reset = None, False
+            p.tao_moi_da_tra.clear()
             self.dai_chay_lai.hide()
         super()._xong()
 
@@ -310,6 +313,8 @@ class TabLienKe(TabLuong):
         m.addAction("Mở bản ghi thao tác", lambda: _mo(trace)).setEnabled(bool(trace))
         m.addSeparator()
         m.addAction(f"Chạy lại {len(lai)} hồ sơ đã chọn", lambda: self.chay_lai(lai)).setEnabled(bool(lai) and not p.dang_chay)
+        da_tra = self.ho_so_da_tra(keys)
+        m.addAction(f"Tạo mới cho {len(da_tra)} hồ sơ đã trả", lambda: self.tao_moi_da_tra(da_tra)).setEnabled(bool(da_tra) and not p.dang_chay)
         super()._them_viec_menu(m, r, keys)
 
     def chay_lai(self, keys: list[str]) -> None:
@@ -354,6 +359,31 @@ class TabLienKe(TabLuong):
         p.can_chay, p.da_reset = [hs for hs in p.lo.ho_so if hs.key in tat_ca], True
         self.hien_lo(tich_mac_dinh=True)
         self.dai_chay_lai_chu.setText(f"Lượt chạy tới chỉ chạy lại {len(p.can_chay)} hồ sơ")
+        self.dai_chay_lai.show()
+
+    def ho_so_da_tra(self, keys: list[str]) -> list[str]:
+        """Hồ sơ Đã có sẵn vì MPLIS có hồ sơ cũ đã trả. Ghi chú bản 0.9.3 trở về trước gộp "đã trả hoặc ở bước khác": vẫn nhận,
+        vì lượt tạo mới chỉ bỏ qua hồ sơ đã trả, gặp hồ sơ chưa trả thì vẫn báo Đã có sẵn."""
+        ghi = (DA_TRA_CO_SAN, f"Đã có trên MPLIS, {BuocHoSo.KHAC}")
+        return [k for k in keys if k and (b := self.p.store.get(k)).trang_thai is TrangThai.DA_CO_SAN and b.ghi_chu in ghi]
+
+    def tao_moi_da_tra(self, keys: list[str]) -> None:
+        """Hồ sơ cũ đã trả lại để làm lại: người dùng xác nhận thì lượt chạy tới tạo hồ sơ mới trên MPLIS."""
+        p = self.p
+        da_tra = self.ho_so_da_tra(keys)
+        if p.dang_chay or not da_tra:
+            return
+        if not hop_xac_nhan(self, "Tạo mới cho hồ sơ đã trả", f"Tool sẽ tạo {len(da_tra)} hồ sơ MỚI trên MPLIS ở lượt chạy thật tới, "
+                            "dù MPLIS đã có hồ sơ cũ (đã trả) của cùng thửa và người nộp. Chỉ đồng ý khi hồ sơ cũ đã được trả lại để làm lại.",
+                            [], f"Tạo mới {len(da_tra)} hồ sơ", "canh_bao"):
+            return
+        for k in da_tra:
+            p.store.reset(k)
+            p.ket_qua.pop(k, None)
+        p.tao_moi_da_tra |= set(da_tra)
+        p.can_chay, p.da_reset = [hs for hs in p.lo.ho_so if hs.key in p.tao_moi_da_tra], True
+        self.hien_lo(tich_mac_dinh=True)
+        self.dai_chay_lai_chu.setText(f"Lượt chạy tới tạo mới {len(p.can_chay)} hồ sơ đã trả")
         self.dai_chay_lai.show()
 
     def bo_chay_lai(self) -> None:

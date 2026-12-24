@@ -2,7 +2,7 @@
 import pytest
 from loguru import logger
 
-from tiep_nhan.core.runner import Runner, RunOptions, con_lam_tiep, mo_lai_doi_so
+from tiep_nhan.core.runner import DA_TRA_CO_SAN, Runner, RunOptions, con_lam_tiep, mo_lai_doi_so
 from tiep_nhan.core.state import StateStore, TrangThai
 from tiep_nhan.domain.gom_ho_so import gom
 from tiep_nhan.domain.rules import kiem_tra_file
@@ -623,6 +623,30 @@ def test_ho_so_co_san_khong_con_viec_hoac_khong_ro_thi_khong_ghi(ho_so, store, b
     run(ho_so[:1], port, store)
     bg = store.get(ho_so[0].key)
     assert port.goi == [] and bg.trang_thai is tt and buoc in bg.ghi_chu and not con_lam_tiep(bg, "toi")
+
+
+def _da_tra(ho_so):
+    from tiep_nhan.mplis.port import gia_tri_so_khop
+    return FakeMplis(da_co={"HS-9": dict(gia_tri_so_khop(ho_so[0]), _key=ho_so[0].key, _da_tra=True)}, buoc=BuocHoSo.DA_TRA)
+
+
+def test_ho_so_da_tra_mac_dinh_la_co_san_va_ghi_ro_da_tra(ho_so, store):
+    port = _da_tra(ho_so)
+    run(ho_so[:1], port, store)
+    bg = store.get(ho_so[0].key)
+    assert port.so_lan_luu == 0 and bg.trang_thai is TrangThai.DA_CO_SAN and bg.ghi_chu == DA_TRA_CO_SAN and bg.ma_ho_so == "HS-9"
+
+
+def test_nguoi_dung_chon_tao_moi_cho_ho_so_da_tra_thi_tao_ho_so_moi(ho_so, store):
+    port = _da_tra(ho_so)
+    port.buoc = None
+    Runner(ho_so[:2], port, store, RunOptions(dry_run=False, tai_khoan="toi", tao_moi_da_tra=frozenset({ho_so[0].key}))).run()
+    bg = store.get(ho_so[0].key)
+    assert port.so_lan_luu == 2 and bg.trang_thai is TrangThai.THANH_CONG and bg.ma_ho_so != "HS-9"
+    # chạy lại vẫn cho tạo mới: gặp hồ sơ vừa tạo (chưa trả) là trùng, không tạo lần hai
+    store.reset(ho_so[0].key)
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=False, tai_khoan="toi", tao_moi_da_tra=frozenset({ho_so[0].key}))).run()
+    assert port.so_lan_luu == 2 and store.get(ho_so[0].key).ma_ho_so == bg.ma_ho_so
 
 
 def test_chay_thu_ho_so_co_san_chi_bao_buoc(ho_so, store):

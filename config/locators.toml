@@ -227,7 +227,7 @@ nut_hoan_tat_bd = { by = "css", value = "#btnHoanTatBienDong" }
 # mở được khi chỉ đọc: khóa có dấu (*) chưa kiểm trên MPLIS thật — chờ lần chạy 🔒 đầu tiên.
 lk_chuyen_quyen_mot_phan = { by = "css", value = "#modalQuyTrinhXuLy a.btnXuLyTacVu[data-actioncode=ChuyenQuyenMotPhanGiay]" }
 khung_gcn_chuyen_quyen = { by = "css", value = "fieldset:has(> legend:text-matches(\"^Danh sách giấy chứng nhận\"))" }   # (*) Bước 1
-cay_gcn_thua   = { by = "css", value = "li.jstree-node > a.jstree-anchor:has-text(\"Thửa đất\")" }   # (*) nút thửa trong cây GCN; ô tích ở nút
+cay_gcn_thua   = { by = "css", value = "li.jstree-node > a.jstree-anchor:has-text(\"Thửa đất\")" }   # (*) nút thửa trong cây GCN; bấm đúp mới đưa sang Danh sách tài sản chuyển quyền
 khung_ts_chuyen_quyen = { by = "css", value = "fieldset:has(> legend:has-text(\"Danh sách tài sản chuyển quyền\"))" }   # (*)
 khung_don_dang_ky = { by = "css", value = "table[id^=tblDonDangKy]" }   # Bước 3 "Danh sách đăng ký": Mã đơn, STT hồ sơ, Đại diện khai trình…
 cay_don_chu    = { by = "css", value = "fieldset:has(> legend:text-is(\"Chủ sử dụng\")) .jstree" }   # chủ của đơn đang chọn

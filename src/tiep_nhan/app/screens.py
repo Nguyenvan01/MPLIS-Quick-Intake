@@ -71,6 +71,7 @@ class Phien:
     ket_qua: dict[str, tuple[str, str, str]] = field(default_factory=dict)  # key -> (trạng thái, ghi chú, mã)
     can_chay: list[HoSo] | None = None  # None = cả lô
     da_reset: bool = False
+    tao_moi_da_tra: set[str] = field(default_factory=set)  # hồ sơ người dùng chọn tạo mới dù MPLIS có hồ sơ cũ đã trả
     dang_chay: bool = False
     che_do_chay: str | None = None      # "thu" | "that" | "thue" trong lúc đang chạy
     tien_do: tuple[int, int] | None = None  # (hồ sơ đang làm, tổng) trong lúc đang chạy

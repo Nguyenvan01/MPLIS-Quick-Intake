@@ -439,10 +439,12 @@ function veBuoc() {
   $('[data-lam=buocSau]', CQ.f).hidden = CQ.buoc === 4;
 }
 KHOI.ChuyenQuyenMotPhanGiay = f => {
-  CQ = { f, buoc: 1, toChuc: null, ketQua: [], motPhan: true };
-  const ul = tao('<ul></ul>');  // cây GCN: mọi thửa tích sẵn (MPLIS thật chưa rõ); thửa khóa (HS.cayKhoa) bấm không đổi
+  // MPLIS thật (ChuyenQuyenMotPhanGiay.min.js, onSelectTaisan): cây GCN không ô tích; bấm một lần chỉ bôi xanh, bấm đúp mới
+  // đưa thửa vào "Danh sách tài sản chuyển quyền" (đã có thì chỉ cảnh báo). HS.tsSan: thửa có sẵn trong danh sách lúc mở
+  CQ = { f, buoc: 1, toChuc: null, ketQua: [], motPhan: true, ts: [...(HS.tsSan || [])] };
+  const ul = tao('<ul></ul>');
   for (const t of HS.thuaGcn) {
-    const li = tao(`<li class="jstree-node" aria-selected="true"><a class="jstree-anchor jstree-clicked" data-lam="chonThuaCay" data-k="${t.to}|${t.so}">`
+    const li = tao(`<li class="jstree-node" aria-selected="false"><a class="jstree-anchor" data-lam="chonThuaCay" data-k="${t.to}|${t.so}">`
                  + `Thửa đất ${t.so}0_0 ${t.so}(${t.to}) - Diện tích: ${t.dt} m²</a><ul><li class="jstree-node"><a class="jstree-anchor">LUC - Số thứ tự 1</a></li></ul></li>`);
     ul.append(li);
   }
@@ -450,7 +452,7 @@ KHOI.ChuyenQuyenMotPhanGiay = f => {
   veTs();
   veBuoc();
 };
-function thuaDaChon() { return $$('.cay-gcn a[data-k].jstree-clicked', CQ.f).map(a => a.dataset.k); }
+function thuaDaChon() { return CQ.ts; }
 function cayThua(ds) {  // [[tờ, thửa, dt]] → cây như MPLIS
   return '<ul>' + ds.map(([to, so, dt]) => `<li class="jstree-node"><a class="jstree-anchor">Thửa đất ${so}0_0 ${so} (${to}) - Diện tích: ${dt} m²</a></li>`).join('') + '</ul>';
 }
@@ -458,13 +460,18 @@ function veTs() {
   const k = thuaDaChon();
   $('.cay-ts', CQ.f).innerHTML = cayThua(HS.thuaGcn.filter(t => k.includes(`${t.to}|${t.so}`)).map(t => [t.to, t.so, t.dt]));
 }
-LAM.chonThuaCay = a => {
-  if ((HS.cayKhoa || []).includes(a.dataset.k)) return;
-  const co = !a.classList.contains('jstree-clicked');
-  a.classList.toggle('jstree-clicked', co);
-  a.parentElement.setAttribute('aria-selected', String(co));
-  xuLy(veTs);
+LAM.chonThuaCay = a => {  // bấm một lần: chỉ bôi xanh
+  $$('.cay-gcn a.jstree-clicked', CQ.f).forEach(x => { x.classList.remove('jstree-clicked'); x.parentElement.setAttribute('aria-selected', 'false'); });
+  a.classList.add('jstree-clicked');
+  a.parentElement.setAttribute('aria-selected', 'true');
 };
+document.addEventListener('dblclick', e => {
+  const a = e.target.closest('[data-lam=chonThuaCay]');
+  if (!a) return;
+  if (CQ.ts.includes(a.dataset.k)) return;  // MPLIS: "Thửa đất này đã được chọn"
+  CQ.ts.push(a.dataset.k);
+  xuLy(veTs);
+});
 function veDonMotPhan() {  // Bước 3: đơn 1 chủ cũ + thửa còn lại, đơn 2 tổ chức + thửa chuyển (video)
   const k = thuaDaChon();
   CQ.don = [
