@@ -452,7 +452,7 @@ def test_dat_nong_nghiep_mot_phan_giay(mplis, gia, store, tmp_path):
 
 def test_mot_phan_tai_san_chuyen_quyen_sai_thi_dung(mplis, gia, store, tmp_path):
     """'Danh sách tài sản chuyển quyền' vẫn có 722 sau khi chọn: Cần kiểm tra, không bấm Bước sau."""
-    gia.cay_khoa = ["5|722"]
+    gia.ts_san = ["5|722"]
     cfg, dong = nap(tmp_path, "dat_nong_nghiep", [NN_MOT])
     chay(mplis, cfg, dong, store)
     bg = store.get(dong[0].key)

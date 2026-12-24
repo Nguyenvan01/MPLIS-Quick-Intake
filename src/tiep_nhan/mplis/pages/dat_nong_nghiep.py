@@ -105,20 +105,20 @@ class DatNongNghiepPage(LuongPage):
         self._sau(2)
 
     def _chon_thua_chuyen(self, d: DongLuong) -> None:
-        """Một phần giấy, Bước 1: trong cây GCN chỉ tích các thửa có trong Excel (video: chỉ 824, không 722), rồi đối chiếu
-        "Danh sách tài sản chuyển quyền". Không biết lúc mở cây đã tích sẵn thửa nào nên đọc trạng thái từng nút."""
+        """Một phần giấy, Bước 1: bấm đúp các thửa có trong Excel (video: chỉ 824, không 722) trong cây GCN rồi đối chiếu
+        "Danh sách tài sản chuyển quyền". MPLIS (ChuyenQuyenMotPhanGiay.min.js, onSelectTaisan) chỉ thêm thửa khi bấm đúp;
+        bấm một lần chỉ bôi xanh (video người dùng 26/12/2026). Thửa đã có trong danh sách thì không bấm lại."""
         w = self._wiz()
         can = {(t.so_to, t.so_thua) for t in d.thua}
         nut = self._l("cay_gcn_thua", self._lh("khung_gcn_chuyen_quyen", w))
         expect(nut.first).to_be_visible(timeout=60_000)  # cây tự nạp sau khi mở tác vụ
-        da_chon = "a => a.classList.contains('jstree-clicked') || a.classList.contains('jstree-checked')" \
-                  " || a.parentElement.getAttribute('aria-selected') === 'true'"
+        ts = self._l("cay_gcn_thua", self._lh("khung_ts_chuyen_quyen", w))
+        co = {thua_trong_chu(t) for t in ts.all_inner_texts()}
         for i in range(nut.count()):
             tt = thua_trong_chu(nut.nth(i).inner_text())
-            if tt is not None and (tt in can) != nut.nth(i).evaluate(da_chon):
-                nut.nth(i).click()
+            if tt in can and tt not in co:
+                nut.nth(i).dblclick()
                 self._cho()
-        ts = self._l("cay_gcn_thua", self._lh("khung_ts_chuyen_quyen", w))
         try:
             expect(ts).to_have_count(len(can))
         except AssertionError:

@@ -211,7 +211,10 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   đã trả (`daTra`) vẫn là "Đã có sẵn" nhưng ghi rõ "đã trả hồ sơ"; người dùng chọn "Hỏi rồi mới tạo": chuột phải → "Tạo mới
   cho hồ sơ đã trả", xác nhận, lượt chạy thật tới tạo hồ sơ mới (tra trùng bỏ qua hồ sơ đã trả). (2) "3 cá nhân cùng số giấy tờ":
   MPLIS có nhiều bản ghi một người (cùng số giấy tờ, họ tên, năm sinh, giới tính) chỉ khác địa chỉ (địa danh cũ/mới) → coi là
-  một người, lấy bản trùng địa chỉ Excel, không có thì bản đầu (bản 0.8 chỉ gộp bản ghi giống hệt nhau).
+  một người, lấy bản trùng địa chỉ Excel, không có thì bản đầu (bản 0.8 chỉ gộp bản ghi giống hệt nhau). (3) Đất NN một phần
+  giấy, Bước 1: tool bấm một lần vào thửa trong cây GCN, MPLIS chỉ bôi xanh, người dùng phải tự chọn (video 26/12/2026).
+  ChuyenQuyenMotPhanGiay.min.js (`onSelectTaisan`): chỉ bấm đúp mới đưa thửa vào "Danh sách tài sản chuyển quyền" → tool bấm
+  đúp thửa có trong Excel mà danh sách chưa có; MPLIS giả sửa theo.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
