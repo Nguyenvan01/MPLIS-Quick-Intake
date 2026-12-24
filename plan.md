@@ -203,6 +203,10 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   chạy tiếp từ Bước 1. (2) Liền kề "Đã chuyển" mà wizard trống: người dùng đăng nhập trong trình duyệt, Cài đặt "Tài khoản của
   tôi" không khớp/trống nên tool coi là chuyển cho người khác → tool hỏi MPLIS tài khoản đang đăng nhập
   (`HomeAjax/GetClientSettings`, chỉ đọc); hồ sơ đã ghi "Đã chuyển cho <mình>" chạy lại được, làm tiếp wizard.
+  (p) xong 24/12/2026, bản 0.9.3: Đất NN một phần giấy, Chuyển thuế dừng ở "Phiếu chuyển: người bán" (thửa 812, 815). Người
+  mua/bán dùng chung một hộp; "Thêm người mua" (chỉ một phần giấy làm) mở hộp ở ĐVHC 3 cấp, Chỉnh sửa người bán sau đó có lúc
+  vẫn 3 cấp với ô Xã* trống và MPLIS bỏ qua Cập nhật không báo gì (xulyphieuchuyen.min.js; làm lại được trên MPLIS thật, cửa sổ
+  có lớp chặn, không lưu phiếu). Tool chọn lại "ĐVHC 2 cấp" (menu mở ra nằm ở <body>) trước khi Cập nhật người bán.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;

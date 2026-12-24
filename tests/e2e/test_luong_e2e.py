@@ -436,6 +436,9 @@ def test_dat_nong_nghiep_mot_phan_giay(mplis, gia, store, tmp_path):
     nm = gia.ghi(hs, "nguoi_mua")
     assert (nm["dong_so"], nm["hoTen"], nm["loaiGiayTo"], nm["soGiayTo"], nm["maSoThue"], nm["diaChi"]) == \
         (-1, "CÔNG TY THỬ", "Giấy chứng nhận kinh doanh", "0000000002", "0000000002", "Xã A, tỉnh B")
+    # Thêm người mua làm hộp người bán kẹt ĐVHC 3 cấp, Xã trống (MPLIS thật 24/12/2026): tool chuyển về 2 cấp rồi mới Cập nhật
+    nb = hs["ghi"]["nguoi_ban"]
+    assert [x["dong_so"] for x in nb] == list(range(len(nb))) and nb and {x["maXa"] for x in nb} == {"xã Như Quỳnh"}
     assert len(hs["ghi"]["xoa_thua"]) == 1
     th = gia.ghi(hs, "them_thua")
     assert (th["soThuTuThua"], th["soHieuToBanDo"], th["dienTich"], th["diaChi"], th["maXa"]) == \
