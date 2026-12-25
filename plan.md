@@ -218,6 +218,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   (r) bản 0.9.5, 25/12/2026: đợt 26 trên 0.9.4 vẫn "Đã có sẵn" mà chuột phải không tạo mới được. MPLIS (chỉ đọc) cho thấy
   9061–9076 đều `daTra` = true, `TraKetQua`; dòng lưu từ lượt chạy trước khi hồ sơ bị trả mang ghi chú cũ (vd "đã chuyển quyền")
   nên bị lọc. Nay "Tạo mới cho hồ sơ đã trả" nhận mọi dòng Đã có sẵn: lượt tạo mới tra lại MPLIS, hồ sơ chưa trả vẫn không tạo.
+  (s) bản 0.9.6, 25/12/2026: 0.9.5 vẫn "Tạo mới cho 0 hồ sơ" vì "Đã có sẵn" trong ảnh là của lượt chạy thử (chạy thử không ghi
+  trạng thái; "Đánh dấu 1 hồ sơ đã xong" còn bật chứng tỏ hồ sơ chưa kết thúc). Nay nhận cả dòng chạy thử báo Đã có sẵn (`co_san`);
+  chọn tạo mới thì hồ sơ về bước Chạy thử (tra trùng bỏ qua hồ sơ đã trả → đạt), rồi Chạy thật.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
