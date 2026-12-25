@@ -1062,15 +1062,17 @@ def test_lien_ke_tao_moi_cho_ho_so_da_tra_sau_khi_nguoi_dung_xac_nhan(cua_so, ma
     monkeypatch.setattr("tiep_nhan.app.tab_lien_ke.hop_xac_nhan", lambda _w, td, *a, **k: hoi.append(td) or dong_y)
     _nap(cua_so, mau)
     p, t = cua_so.phien, _tab(cua_so)
-    k, khac = p.lo.ho_so[0].key, p.lo.ho_so[1].key
+    k, cu, khac = (h.key for h in p.lo.ho_so[:3])
     p.store.mark(k, TrangThai.DA_CO_SAN, DA_TRA_CO_SAN, "HS-9")
-    p.store.mark(khac, TrangThai.DA_CO_SAN, "Đã có trên MPLIS, đã Hoàn tất chuyển quyền", "HS-8")
-    assert t.ho_so_da_tra([k, khac]) == [k]
-    t.tao_moi_da_tra([k, khac])
+    # ghi chú lưu từ lượt chạy trước khi hồ sơ bị trả lại (đợt 26): vẫn chọn được, runner tra lại MPLIS rồi mới tạo
+    p.store.mark(cu, TrangThai.DA_CO_SAN, "Đã có trên MPLIS, đã Hoàn tất chuyển quyền", "HS-7")
+    p.store.mark(khac, TrangThai.THANH_CONG, "Đã chuyển quyền", "HS-8")
+    assert t.ho_so_da_tra([k, cu, khac]) == [k, cu]
+    t.tao_moi_da_tra([k, cu, khac])
     assert len(hoi) == 1 and p.store.get(khac).ma_ho_so == "HS-8"
     if dong_y:
-        assert p.store.get(k).trang_thai is TrangThai.CHO and not p.store.get(k).ma_ho_so
-        assert [h.key for h in p.can_chay] == [k] and p.da_reset and p.tao_moi_da_tra == {k}
+        assert all(p.store.get(x).trang_thai is TrangThai.CHO and not p.store.get(x).ma_ho_so for x in (k, cu))
+        assert [h.key for h in p.can_chay] == [k, cu] and p.da_reset and p.tao_moi_da_tra == {k, cu}
         assert t._tao_worker([k], True, "chay").opts.tao_moi_da_tra == {k}
     else:
         assert p.store.get(k).ma_ho_so == "HS-9" and not p.tao_moi_da_tra

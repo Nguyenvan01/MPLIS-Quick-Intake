@@ -215,6 +215,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   giấy, Bước 1: tool bấm một lần vào thửa trong cây GCN, MPLIS chỉ bôi xanh, người dùng phải tự chọn (video 26/12/2026).
   ChuyenQuyenMotPhanGiay.min.js (`onSelectTaisan`): chỉ bấm đúp mới đưa thửa vào "Danh sách tài sản chuyển quyền" → tool bấm
   đúp thửa có trong Excel mà danh sách chưa có; MPLIS giả sửa theo.
+  (r) bản 0.9.5, 25/12/2026: đợt 26 trên 0.9.4 vẫn "Đã có sẵn" mà chuột phải không tạo mới được. MPLIS (chỉ đọc) cho thấy
+  9061–9076 đều `daTra` = true, `TraKetQua`; dòng lưu từ lượt chạy trước khi hồ sơ bị trả mang ghi chú cũ (vd "đã chuyển quyền")
+  nên bị lọc. Nay "Tạo mới cho hồ sơ đã trả" nhận mọi dòng Đã có sẵn: lượt tạo mới tra lại MPLIS, hồ sơ chưa trả vẫn không tạo.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
