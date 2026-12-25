@@ -361,9 +361,10 @@ class TabLienKe(TabLuong):
         self.dai_chay_lai.show()
 
     def ho_so_da_tra(self, keys: list[str]) -> list[str]:
-        """Hồ sơ Đã có sẵn, mọi ghi chú: ghi chú lưu từ lượt trước có thể có trước khi hồ sơ cũ bị trả (đợt 26: "đã chuyển quyền").
-        An toàn vì lượt tạo mới tra lại MPLIS và chỉ bỏ qua hồ sơ đã trả; gặp hồ sơ chưa trả thì vẫn báo Đã có sẵn, không tạo."""
-        return [k for k in keys if k and self.p.store.get(k).trang_thai is TrangThai.DA_CO_SAN]
+        """Hồ sơ Đã có sẵn, mọi ghi chú, kể cả do chạy thử báo (chạy thử không ghi trạng thái, đợt 26). Ghi chú lưu từ lượt trước
+        có thể có trước khi hồ sơ cũ bị trả ("đã chuyển quyền"). An toàn vì lượt tạo mới tra lại MPLIS và chỉ bỏ qua hồ sơ đã trả;
+        gặp hồ sơ chưa trả thì vẫn báo Đã có sẵn, không tạo."""
+        return [k for k in keys if k and (self.p.store.get(k).trang_thai is TrangThai.DA_CO_SAN or k in self.co_san)]
 
     def tao_moi_da_tra(self, keys: list[str]) -> None:
         """Hồ sơ cũ đã trả lại để làm lại: người dùng xác nhận thì lượt chạy tới tạo hồ sơ mới trên MPLIS."""
@@ -379,10 +380,11 @@ class TabLienKe(TabLuong):
         for k in da_tra:
             p.store.reset(k)
             p.ket_qua.pop(k, None)
+            self.co_san.discard(k)
         p.tao_moi_da_tra |= set(da_tra)
         p.can_chay, p.da_reset = [hs for hs in p.lo.ho_so if hs.key in p.tao_moi_da_tra], True
         self.hien_lo(tich_mac_dinh=True)
-        self.dai_chay_lai_chu.setText(f"Lượt chạy tới tạo mới {len(p.can_chay)} hồ sơ đã trả")
+        self.dai_chay_lai_chu.setText(f"Chạy thử rồi Chạy thật để tạo mới {len(p.can_chay)} hồ sơ đã trả")
         self.dai_chay_lai.show()
 
     def bo_chay_lai(self) -> None:

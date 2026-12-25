@@ -649,6 +649,13 @@ def test_nguoi_dung_chon_tao_moi_cho_ho_so_da_tra_thi_tao_ho_so_moi(ho_so, store
     assert port.so_lan_luu == 2 and store.get(ho_so[0].key).ma_ho_so == bg.ma_ho_so
 
 
+def test_chay_thu_ho_so_da_tra_duoc_chon_tao_moi_thi_dat_khong_luu(ho_so, store):
+    port = _da_tra(ho_so)
+    ev: list = []
+    Runner(ho_so[:1], port, store, RunOptions(dry_run=True, tao_moi_da_tra=frozenset({ho_so[0].key})), on_event=lambda *a: ev.append(a)).run()
+    assert ev[-1][1] == "Chạy thử" and port.so_lan_luu == 0 and store.get(ho_so[0].key).trang_thai is TrangThai.CHO
+
+
 def test_chay_thu_ho_so_co_san_chi_bao_buoc(ho_so, store):
     port = _co_san(ho_so, BuocHoSo.DA_GAN_GCN)
     ev = run(ho_so[:1], port, store, dry=True)

@@ -1078,6 +1078,22 @@ def test_lien_ke_tao_moi_cho_ho_so_da_tra_sau_khi_nguoi_dung_xac_nhan(cua_so, ma
         assert p.store.get(k).ma_ho_so == "HS-9" and not p.tao_moi_da_tra
 
 
+def test_lien_ke_tao_moi_cho_ho_so_chay_thu_bao_da_co_san(cua_so, mau, monkeypatch):
+    """Đợt 26: chạy thử báo Đã có sẵn nhưng không ghi trạng thái; chuột phải vẫn tạo mới được, hồ sơ quay về bước Chạy thử."""
+    monkeypatch.setattr("tiep_nhan.app.tab_lien_ke.hop_xac_nhan", lambda *a, **k: True)
+    _nap(cua_so, mau)
+    _het_loi(cua_so)
+    p, t = cua_so.phien, _tab(cua_so)
+    k, chua = p.lo.ho_so[0].key, p.lo.ho_so[1].key
+    p.che_do_chay = "thu"
+    t._su_kien(k, "Đã có sẵn", "Đã có trên MPLIS, đã trả hồ sơ", "HS-9")
+    assert p.store.get(k).trang_thai is TrangThai.CHO and k in t.co_san
+    assert t.ho_so_da_tra([k, chua]) == [k]
+    t.tao_moi_da_tra([k, chua])
+    assert p.tao_moi_da_tra == {k} and k not in t.co_san and k not in p.ket_qua and t._viec(k) == "thu"
+    assert t._tao_worker([k], False, "thu").opts.tao_moi_da_tra == {k}
+
+
 def test_lien_ke_ho_so_da_chuyen_cho_minh_hoac_co_san_chua_xem_buoc_thi_con_viec(cua_so, mau):
     _nap(cua_so, mau)
     p, t = cua_so.phien, _tab(cua_so)
