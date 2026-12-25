@@ -86,6 +86,16 @@ def test_cung_ten_nam_sinh_nhung_khac_gioi_tinh_thi_khong_chon():
     assert chon_ca_nhan([_dong("Nguyễn Văn A", "1962"), nu], _nguoi()) is None
 
 
+def test_mplis_hoac_excel_trong_nam_sinh_thi_chon_theo_ten():
+    # đợt 26 dòng 10: CCCD gắn hai bản ghi (chồng, vợ nhập nhầm cùng số), cả hai trống năm sinh; Excel ghi 1962
+    ds = [_dong("TRỊNH THỊ  YẾN", "", ma="1"), _dong("NGUYỄN VĂN A", "", ma="2")]
+    assert chon_ca_nhan(ds, _nguoi()) == 1
+    assert chon_ca_nhan([_dong("Nguyễn Văn A", "1962")], _nguoi().model_copy(update={"nam_sinh": None})) == 0
+    # có bản trùng cả năm sinh thì lấy bản đó; năm sinh hai bên đều có mà khác nhau thì không chọn
+    assert chon_ca_nhan([_dong("Nguyễn Văn A", "", ma="1"), _dong("Nguyễn Văn A", "1962", ma="2")], _nguoi()) == 1
+    assert chon_ca_nhan([_dong("Nguyễn Văn A", "1961")], _nguoi()) is None
+
+
 def test_mot_nguoi_bi_nhap_trung_thi_chon_ban_dau():
     # danh bạ MPLIS có 3 bản ghi giống hệt nhau, chỉ khác mã (file khách 10/11/2026)
     assert chon_ca_nhan([_dong("Nguyễn Văn A", "1962", ma=m) for m in ("1", "2", "3")], _nguoi()) == 0

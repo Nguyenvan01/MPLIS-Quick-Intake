@@ -115,6 +115,12 @@ def test_chon_ban_ghi_ca_nhan(hs):
     assert chon_ban_ghi_ca_nhan(hai_noi, n.model_copy(update={"dia_chi": "Chỗ khác"}))["caNhanId"] == 5
     with pytest.raises(RuntimeError):
         chon_ban_ghi_ca_nhan([dict(dung, gioiTinh=True), dict(dung, caNhanId=7, gioiTinh=False)], n)
+    # MPLIS trống năm sinh (đợt 26 dòng 10): chọn theo họ tên; MPLIS ghi năm khác Excel thì vẫn dừng
+    vo = {"caNhanId": 8, "hoTen": "Trịnh Thị Yến", "namSinh": None}
+    assert chon_ban_ghi_ca_nhan([vo, dict(dung, caNhanId=9, namSinh=None)], n)["caNhanId"] == 9
+    assert chon_ban_ghi_ca_nhan([dict(dung, caNhanId=9, namSinh=None), dung], n) == dung
+    with pytest.raises(RuntimeError):
+        chon_ban_ghi_ca_nhan([dict(dung, namSinh=n.nam_sinh - 1)], n)
 
 
 def test_chon_tai_khoan():

@@ -134,7 +134,9 @@ def chon_ban_ghi_ca_nhan(ds: list[dict], n: Nguoi) -> dict | None:
     """Như giao diện (câu hỏi 18): không có bản ghi thì gõ tay; có thì phải đúng một bản ghi khớp họ tên và năm sinh."""
     if not ds:
         return None
-    khop = [r for r in ds if _chuan(r.get("hoTen")) == _chuan(n.ho_ten) and str(r.get("namSinh") or "").endswith(str(n.nam_sinh))]
+    ten, nam = [r for r in ds if _chuan(r.get("hoTen")) == _chuan(n.ho_ten)], str(n.nam_sinh or "")
+    # năm sinh chỉ mâu thuẫn khi MPLIS và Excel cùng có mà khác nhau (MPLIS hay để trống: đợt 26 dòng 10); có bản trùng năm thì lấy
+    khop = [r for r in ten if nam and str(r.get("namSinh") or "").endswith(nam)] or [r for r in ten if not nam or not r.get("namSinh")]
     # cùng số giấy tờ, họ tên, năm sinh, giới tính là một người: MPLIS nhập trùng hoặc lưu thêm bản ghi khi đổi địa chỉ
     # (đợt 26, 24/12/2026). Lấy bản trùng địa chỉ Excel, không có thì bản đầu như người dùng chọn trên giao diện
     if not khop or len({tuple(_chuan(r.get(k)) for k in ("hoTen", "namSinh", "gioiTinh")) for r in khop}) != 1:
