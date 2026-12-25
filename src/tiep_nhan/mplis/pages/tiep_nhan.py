@@ -37,7 +37,8 @@ def chon_ca_nhan(dong: list[list[str]], n: Nguoi) -> int | None:
     thì bản đầu như người dùng; khác nhau thì None."""
     ten, nam = [i for i, c in enumerate(dong) if _chuan(c[2]) == _chuan(n.ho_ten)], str(n.nam_sinh or "")
     # năm sinh chỉ mâu thuẫn khi MPLIS và Excel cùng có mà khác nhau (MPLIS hay để trống: đợt 26 dòng 10); có bản trùng năm thì lấy
-    khop = [i for i in ten if nam and dong[i][4].strip().endswith(nam)] or [i for i in ten if not nam or not dong[i][4].strip()]
+    # bảng ghi năm sinh trống là "-/-" (MPLIS 25/12/2026): ô không có chữ số là trống
+    khop = [i for i in ten if nam and dong[i][4].strip().endswith(nam)] or [i for i in ten if not nam or not re.search(r"\d", dong[i][4])]
     if not khop or len({tuple(_chuan(x) for x in dong[i][2:5]) for i in khop}) != 1:
         return None
     return next((i for i in khop if n.dia_chi and _chuan(dong[i][5]) == _chuan(n.dia_chi)), khop[0])
