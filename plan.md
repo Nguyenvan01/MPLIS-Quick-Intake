@@ -221,6 +221,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   (s) bản 0.9.6, 25/12/2026: 0.9.5 vẫn "Tạo mới cho 0 hồ sơ" vì "Đã có sẵn" trong ảnh là của lượt chạy thử (chạy thử không ghi
   trạng thái; "Đánh dấu 1 hồ sơ đã xong" còn bật chứng tỏ hồ sơ chưa kết thúc). Nay nhận cả dòng chạy thử báo Đã có sẵn (`co_san`);
   chọn tạo mới thì hồ sơ về bước Chạy thử (tra trùng bỏ qua hồ sơ đã trả → đạt), rồi Chạy thật.
+  (t) bản 0.9.7, 25/12/2026: đợt 26 dòng 10 vẫn "2 cá nhân cùng số giấy tờ". MPLIS (chỉ đọc): CCCD người nộp gắn 2 bản ghi
+  (chồng và vợ nhập nhầm cùng số), cả hai trống năm sinh; Excel ghi năm sinh nên không bản nào khớp. Nay năm sinh chỉ là mâu thuẫn
+  khi MPLIS và Excel cùng có mà khác nhau; có bản trùng năm thì lấy bản đó, không thì bản trùng tên mà trống năm (giao diện và API).
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;

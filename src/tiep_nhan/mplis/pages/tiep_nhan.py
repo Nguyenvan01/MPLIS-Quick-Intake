@@ -35,7 +35,9 @@ def chon_ca_nhan(dong: list[list[str]], n: Nguoi) -> int | None:
     """Vị trí bản ghi khớp họ tên và năm sinh (cột 3 và 5). Nhiều bản ghi khớp mà cùng họ tên, giới tính, năm sinh (bảng đã
     lọc theo số giấy tờ: một người bị nhập trùng hoặc có bản ghi theo địa chỉ cũ) thì lấy bản trùng địa chỉ Excel, không có
     thì bản đầu như người dùng; khác nhau thì None."""
-    khop = [i for i, c in enumerate(dong) if _chuan(c[2]) == _chuan(n.ho_ten) and c[4].strip().endswith(str(n.nam_sinh))]
+    ten, nam = [i for i, c in enumerate(dong) if _chuan(c[2]) == _chuan(n.ho_ten)], str(n.nam_sinh or "")
+    # năm sinh chỉ mâu thuẫn khi MPLIS và Excel cùng có mà khác nhau (MPLIS hay để trống: đợt 26 dòng 10); có bản trùng năm thì lấy
+    khop = [i for i in ten if nam and dong[i][4].strip().endswith(nam)] or [i for i in ten if not nam or not dong[i][4].strip()]
     if not khop or len({tuple(_chuan(x) for x in dong[i][2:5]) for i in khop}) != 1:
         return None
     return next((i for i in khop if n.dia_chi and _chuan(dong[i][5]) == _chuan(n.dia_chi)), khop[0])
