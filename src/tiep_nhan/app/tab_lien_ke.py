@@ -13,8 +13,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMenu, QWidget
 
 from ..core.batch import LoLuong, nap_lo_luong, xuat_ket_qua
-from ..core.runner import DA_TRA_CO_SAN, MOC_SAU_LUU, THU_LY_CHUA_RO, RunOptions, con_lam_tiep, mo_lai_doi_so
-from ..mplis.port import BuocHoSo
+from ..core.runner import MOC_SAU_LUU, THU_LY_CHUA_RO, RunOptions, con_lam_tiep, mo_lai_doi_so
 from ..core.state import TrangThai
 from ..domain.gom_ho_so import CheDoGom
 from ..domain.luong import DongLuong, so_chu
@@ -362,10 +361,9 @@ class TabLienKe(TabLuong):
         self.dai_chay_lai.show()
 
     def ho_so_da_tra(self, keys: list[str]) -> list[str]:
-        """Hồ sơ Đã có sẵn vì MPLIS có hồ sơ cũ đã trả. Ghi chú bản 0.9.3 trở về trước gộp "đã trả hoặc ở bước khác": vẫn nhận,
-        vì lượt tạo mới chỉ bỏ qua hồ sơ đã trả, gặp hồ sơ chưa trả thì vẫn báo Đã có sẵn."""
-        ghi = (DA_TRA_CO_SAN, f"Đã có trên MPLIS, {BuocHoSo.KHAC}")
-        return [k for k in keys if k and (b := self.p.store.get(k)).trang_thai is TrangThai.DA_CO_SAN and b.ghi_chu in ghi]
+        """Hồ sơ Đã có sẵn, mọi ghi chú: ghi chú lưu từ lượt trước có thể có trước khi hồ sơ cũ bị trả (đợt 26: "đã chuyển quyền").
+        An toàn vì lượt tạo mới tra lại MPLIS và chỉ bỏ qua hồ sơ đã trả; gặp hồ sơ chưa trả thì vẫn báo Đã có sẵn, không tạo."""
+        return [k for k in keys if k and self.p.store.get(k).trang_thai is TrangThai.DA_CO_SAN]
 
     def tao_moi_da_tra(self, keys: list[str]) -> None:
         """Hồ sơ cũ đã trả lại để làm lại: người dùng xác nhận thì lượt chạy tới tạo hồ sơ mới trên MPLIS."""
@@ -374,7 +372,8 @@ class TabLienKe(TabLuong):
         if p.dang_chay or not da_tra:
             return
         if not hop_xac_nhan(self, "Tạo mới cho hồ sơ đã trả", f"Tool sẽ tạo {len(da_tra)} hồ sơ MỚI trên MPLIS ở lượt chạy thật tới, "
-                            "dù MPLIS đã có hồ sơ cũ (đã trả) của cùng thửa và người nộp. Chỉ đồng ý khi hồ sơ cũ đã được trả lại để làm lại.",
+                            "dù MPLIS đã có hồ sơ cũ của cùng thửa và người nộp. Tool tra lại trước: hồ sơ cũ nào chưa trả thì vẫn không tạo. "
+                            "Chỉ đồng ý khi hồ sơ cũ đã được trả lại để làm lại.",
                             [], f"Tạo mới {len(da_tra)} hồ sơ", "canh_bao"):
             return
         for k in da_tra:

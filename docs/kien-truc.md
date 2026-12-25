@@ -43,7 +43,8 @@ stateDiagram-v2
 - Hồ sơ tra thấy trên MPLIS mà tool không có mốc: `buoc_hien_tai` đọc `StateName`, `TacVuDaXuLy` rồi làm tiếp, không tạo mới.
   Tiếp nhận chưa gắn GCN → `DA_LUU`; đã gắn → `DA_CHON_GCN`; đã Hoàn tất chuyển quyền hoặc đã trả → `DA_CO_SAN`
   (đã trả ghi "Đã có trên MPLIS, đã trả hồ sơ"; người dùng chọn "Tạo mới cho hồ sơ đã trả" thì lượt tới tra trùng bỏ qua hồ sơ
-  `daTra` và tạo hồ sơ mới, gặp hồ sơ chưa trả vẫn không tạo);
+  `daTra` và tạo hồ sơ mới, gặp hồ sơ chưa trả vẫn không tạo; mục này nhận mọi dòng Đã có sẵn vì ghi chú lưu từ lượt trước
+  có thể có trước khi hồ sơ bị trả);
   Thụ lý chưa Hoàn tất → `CAN_KIEM_TRA` vì không biết wizard đã nhập dở chưa.
 - `DA_CHUYEN_NGUOI_KHAC` mà người nhận chính là "Tài khoản của tôi" hiện tại (khai sau): vào wizard làm tiếp.
 - Nhà ở liền kề: hồ sơ `CAN_KIEM_TRA` vì trùng số phát hành, chưa có mã hồ sơ, mà cột Mã phát hành nay ghi số khác thì nạp file
