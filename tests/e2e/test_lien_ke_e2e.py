@@ -174,7 +174,7 @@ def _kiem_wizard(m: MayChu) -> None:
     assert len(w["nha"]) == 1 and len(w["gcn"]) == 1 and w["gcn"][0]["soPhatHanh"] == "AA 00000001"
     n = w["nha"][0]
     assert (n["soNha"], n["dienTichXayDung"], n["dienTichSuDung"], n["soTang"]) == (d.so_nha, f"{d.nha.dt_xay_dung:g}", f"{d.nha.dt_san:g}", "5")
-    assert n["dienTichSan"] == f"{d.nha.dt_xay_dung:g}" and n["sanHangMuc"] == ""  # ô Diện tích sàn lấy cột Diện tích xây dựng
+    assert n["dienTichSan"] == f"{d.nha.dt_san:g}" and n["sanHangMuc"] == ""  # ô Diện tích sàn = ô Diện tích sử dụng
     assert (n["loaiNha"], n["capNha"], n["ketCau"]) == tuple(m.dm.anh_xa(b, v) for b, v in (
         ("loai_nha", d.nha.loai_nha), ("cap_nha", d.nha.cap_nha), ("ket_cau", d.nha.ket_cau)))
 

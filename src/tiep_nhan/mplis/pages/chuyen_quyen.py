@@ -256,8 +256,8 @@ class ChuyenQuyenPage(TiepNhanPage):
         self._chon_dung("sel_ket_cau", m, self._da_map("ket_cau", d.nha.ket_cau))
         self._o("o_so_nha", m).fill(d.so_nha)
         self._o("o_dt_xay_dung", m).fill(f"{d.nha.dt_xay_dung:g}")
-        # người dùng chốt 16/12/2026: ô Diện tích sàn ghi cột Diện tích xây dựng, cột Diện tích sàn của Excel vào ô Diện tích sử dụng
-        for ten, so in (("o_dt_san", d.nha.dt_xay_dung), ("o_dt_su_dung", d.nha.dt_san)):
+        # người dùng chốt 28/12/2026 (thay bản 16/12): ô Diện tích sàn và ô Diện tích sử dụng cùng ghi cột Diện tích sàn của Excel
+        for ten, so in (("o_dt_san", d.nha.dt_san), ("o_dt_su_dung", d.nha.dt_san)):
             o = self._o(ten, m)
             o.click()
             o.press_sequentially(f"{so:g}", delay=120)  # fill() làm ô Diện tích sử dụng trống
