@@ -226,6 +226,8 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   khi MPLIS và Excel cùng có mà khác nhau; có bản trùng năm thì lấy bản đó, không thì bản trùng tên mà trống năm (giao diện và API).
   (u) bản 0.9.8, 25/12/2026: 0.9.7 vẫn lỗi ở đường giao diện vì bảng "Tìm cá nhân" ghi năm sinh trống là "-/-" (mở hộp trên
   MPLIS, chỉ đọc); nay ô năm sinh không có chữ số là trống. Đối chiếu đúng hai dòng thật của bảng: chọn đúng người nộp.
+  (v) bản 0.9.9, 28/12/2026: Đất NN dừng ở Chuyển quyền Bước 1 vì MPLIS có 2 tổ chức cùng tên và số giấy tờ, khác cột khác. Người
+  dùng chốt: cùng tên, cùng số đăng ký kinh doanh là được; nay lấy dòng đầu (`chon_to_chuc`). Tên hoặc số lệch vẫn dừng.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
