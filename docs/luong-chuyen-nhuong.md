@@ -93,7 +93,7 @@ File mẫu `ds test dat nong nghiep.xlsx`, Sheet1, tiêu đề 2 dòng, dữ li�
 | — | ô trên tab, mặc định ndanh.tnmt | Chuyển phân công → 3. Thụ lý hồ sơ | Quy trình xử lý |
 | — | — | Cập nhật thành phần hồ sơ → Cập nhật | Quy trình xử lý |
 | R | Bên chuyển nhượng (thực tế là bên mua) | Tra cứu tổ chức (ô tìm chung) | Chuyển quyền trọn giấy, Bước 1 → **Tìm** → Tổ chức (Thêm → Tổ chức là tạo tổ chức mới) |
-| T | Giấy tờ | chọn dòng có Số giấy tờ khớp (66 dòng giống hệt thì lấy dòng đầu) | Tra cứu tổ chức |
+| T | Giấy tờ | chọn dòng có Số giấy tờ khớp (nhiều dòng cùng tên, cùng số thì lấy dòng đầu, kể cả khác địa chỉ) | Tra cứu tổ chức |
 | — | (hằng số) | Kiểu chuyển quyền* = "Chuyển nhượng quyền sử dụng đất" | Bước 1 |
 | — | (hằng số) | tích "In xác nhận", bỏ "In xác nhận thu hồi giấy chứng nhận" | Bước 2 |
 | — | — | Bước 3 không sửa → Bước 4 → Hoàn tất | |

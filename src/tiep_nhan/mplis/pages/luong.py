@@ -86,14 +86,12 @@ def doc_so(chu: str) -> float | None:
 
 
 def chon_to_chuc(dong: list[list[str]], ten: str, so_giay_to: str, cot_ten: int, cot_so: int) -> int:
-    """Dòng kết quả "Tra cứu tổ chức" khớp tên và số giấy tờ. Video ra 66 dòng giống hệt nhau và chọn dòng đầu;
-    các dòng khớp mà khác nhau ở cột khác thì dừng để người chọn."""
+    """Dòng kết quả "Tra cứu tổ chức" khớp tên và số giấy tờ. Nhiều dòng khớp thì lấy dòng đầu, kể cả khi
+    khác nhau ở cột khác như địa chỉ, mã số thuế (người dùng chốt 28/12/2026)."""
     so = re.sub(r"\D", "", so_giay_to)
     khop = [i for i, r in enumerate(dong) if len(r) > max(cot_ten, cot_so) and khop_chu(r[cot_ten], ten) and re.sub(r"\D", "", r[cot_so]) == so]
     if not khop:
         raise RuntimeError(f"Tra cứu tổ chức không có '{ten}' với số giấy tờ {so_giay_to} ở trang kết quả đầu")
-    if len({tuple(chuan_ten(x) for x in dong[i][1:]) for i in khop}) > 1:
-        raise RuntimeError(f"{len(khop)} tổ chức cùng tên và số giấy tờ nhưng khác thông tin khác, cần người chọn")
     return khop[0]
 
 

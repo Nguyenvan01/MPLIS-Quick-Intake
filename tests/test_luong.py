@@ -456,14 +456,13 @@ def test_co_tu_ma_toa():
     assert not co_tu("Toà nhà CT3C1 / thuộc Dự án", "CT3C")
 
 
-def test_chon_to_chuc_nhieu_dong_giong_het():
+def test_chon_to_chuc_nhieu_dong_khop_lay_dong_dau():
     dong = [["", "Công ty cổ phần Thử", "", "0900000001", "", "Xã A"]] * 3
     assert chon_to_chuc(dong, "CÔNG TY CỔ PHẦN THỬ", "0900000001", 1, 3) == 0
     with pytest.raises(RuntimeError, match="Tra cứu tổ chức không có"):
         chon_to_chuc(dong, "CÔNG TY CỔ PHẦN THỬ", "0900000002", 1, 3)
     khac = dong[:1] + [["", "Công ty cổ phần Thử", "", "0900000001", "", "Xã B"]]
-    with pytest.raises(RuntimeError, match="cần người chọn"):
-        chon_to_chuc(khac, "Công ty cổ phần Thử", "0900000001", 1, 3)
+    assert chon_to_chuc(khac, "Công ty cổ phần Thử", "0900000001", 1, 3) == 0  # khác địa chỉ vẫn lấy dòng đầu
 
 
 def test_buoc_chi_goi_ham_cua_luong():
