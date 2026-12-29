@@ -35,6 +35,9 @@ class MayChu:
         self.hong: str | None = None   # lệnh trả lỗi một lần
         self.mat_phan_hoi: str | None = None  # lệnh làm xong trên máy chủ nhưng phản hồi không về (một lần)
         self.sai: list[str] = []
+        self.gcn_trung: dict[int, list[int]] | None = None  # giayChungNhanId → thuaDatId: thửa có nhiều GCN hiện hành
+        self.so_trung = ("BB 00000009", "BB00000009")
+        self.guid_gan: list[str] = []
         self.dang_nhap = ""            # GetClientSettings: tài khoản đang đăng nhập ("" = trang không trả)
 
     def dat(self, state: str, tac_vu: list[str], gcn: int) -> None:
@@ -65,6 +68,12 @@ class MayChu:
             return {"success": True, "value": {"aplicationName": "VBDLIS", "currentUserInfo": {"UserName": self.dang_nhap} if self.dang_nhap else None}}
         if ten == "AdvancedSearchThuaDat":
             return ds([{"thuaDatId": 1, "soThuTuThua": t.so_thua, "soHieuToBanDo": t.so_to, "dienTich": t.dien_tich, "diaChi": "xã A"}])
+        if ten == "AdvancedSearchGiayChungNhan" and self.gcn_trung:
+            return ds([{"Id": f"gcn-{i}", "giayChungNhanId": i, "isLastest": True, "daCongNhanPhapLy": True, "soPhatHanh": so}
+                       for i, so in zip(self.gcn_trung, self.so_trung)])
+        if ten == "GetGiayChungNhanById":
+            return {"success": True, "Value": {"ListDangKyQuyen": [
+                {"typeItem": 6, "ThuaDat": {"thuaDatId": x, "isLastest": True}} for x in (self.gcn_trung or {})[int(than["giayChungNhanId"])]]}}
         if ten == "AdvancedSearchGiayChungNhan":
             return ds([{"Id": "gcn-cu", "giayChungNhanId": 7, "isLastest": True, "daCongNhanPhapLy": True, "soPhatHanh": "BB 00000009"}])
         if ten == "AdvancedSearchCaNhan":
@@ -90,7 +99,8 @@ class MayChu:
             kq = self._nhan(ten, self.state is None)
             if kq["success"]:
                 self.state = "TiepNhan"
-                kq.update(value=self._ho_so(), listGiayChungNhan=[{"Id": "gcn-cu", "giayChungNhanId": 7}])
+                kq.update(value=self._ho_so(), listGiayChungNhan=[{"Id": f"gcn-{i}", "giayChungNhanId": i} for i in self.gcn_trung]
+                          if self.gcn_trung else [{"Id": "gcn-cu", "giayChungNhanId": 7}])
             return kq
         if than.get("hoSoTiepNhanId") != ID:
             self.sai.append(f"{ten}: sai hồ sơ")
@@ -98,6 +108,7 @@ class MayChu:
         if ten == "AddGiayChungNhanVaoThanhPhanHoSo":
             kq = self._nhan(ten, self.state == "TiepNhan" and self.gcn == 0)
             self.gcn += kq["success"]
+            self.guid_gan += than["guids"]
             return kq
         if ten == "UpdateTacVuDaXuLy":
             ma = than["actionCode"]
@@ -188,6 +199,26 @@ def test_tao_moi_chay_tron_luong(chay, store, so_thua, muc_dich):
     _kiem_wizard(m)
     luot()
     assert m.ghi == TRON  # chạy lại không ghi thêm gì
+
+
+@pytest.mark.parametrize("da_luu", [False, True])
+def test_gcn_nhap_trung_thi_gan_ban_dung_cua_thua(chay, store, da_luu):
+    m, hs, luot = chay(3547, "ODT (Đất ở tại đô thị)")
+    m.gcn_trung = {7: [99], 8: [1]}  # thửa đang dùng có thuaDatId 1
+    if da_luu:
+        m.dat("TiepNhan", [], 0)
+    ev = luot()
+    assert store.get(hs.key).trang_thai is TrangThai.THANH_CONG, ev[-1]
+    assert m.guid_gan == ["gcn-8"]
+
+
+@pytest.mark.parametrize(("gcn", "so"), [({7: [1], 8: [1]}, ("BB 00000009", "BB00000009")), ({7: [99], 8: [1]}, ("BB 00000009", "CC 00000001"))])
+def test_nhieu_gcn_khong_phan_biet_duoc_thi_dung_truoc_khi_luu(chay, store, gcn, so):
+    """Hai bản cùng gắn thửa, hoặc hai số phát hành khác nhau (có thể thửa đã cấp cho người khác): người chọn."""
+    m, hs, luot = chay(3547, "ODT (Đất ở tại đô thị)")
+    m.gcn_trung, m.so_trung = gcn, so
+    assert "cần người chọn" in luot()[-1][2]
+    assert m.ghi == [] and store.get(hs.key).trang_thai is TrangThai.LOI
 
 
 @pytest.mark.parametrize(("tac_vu", "gcn", "bo_qua"), [([], 0, 1), ([], 1, 2), (["XuLyHoSo"], 1, 2)])

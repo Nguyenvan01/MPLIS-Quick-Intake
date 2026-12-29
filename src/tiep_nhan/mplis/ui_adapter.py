@@ -191,7 +191,19 @@ class PlaywrightMplis:
     def _gcn_cua_thua(self, hs: HoSo) -> dict:
         t = hs.dau.thua
         xa = self._xa_id(hs)
-        return G.chon_gcn_hien_hanh(doc_het_trang(lambda s, n: self._goi_form(G.API_TIM_GCN, tham_so_tim_gcn(xa, str(t.so_thua), str(t.so_to), s, n))))
+        hien = [g for g in doc_het_trang(lambda s, n: self._goi_form(G.API_TIM_GCN, tham_so_tim_gcn(xa, str(t.so_thua), str(t.so_to), s, n)))
+                if g.get("isLastest")]
+        so = {chuan_ma_phat_hanh(g.get("soPhatHanh")) for g in hien}
+        if len(hien) > 1 and len(so) == 1 and None not in so:  # khác số thì có thể đã cấp cho người khác
+            thua = [r["thuaDatId"] for r in doc_het_trang(lambda s, n: self._goi_form(API_TIM_THUA, tham_so_tim_thua(xa, str(t.so_thua), str(t.so_to), s, n)))
+                    if (str(r.get("soThuTuThua")), str(r.get("soHieuToBanDo"))) == (str(t.so_thua), str(t.so_to))]
+            if len(thua) != 1:
+                raise RuntimeError(f"MPLIS có {len(thua)} thửa {t.so_to}/{t.so_thua}")
+            ct = {i: self._doc_cho(lambda i=i: self._goi_json(API_GCN_THEO_ID, {"giayChungNhanId": i, "getDangKyQuyen": True}))
+                  for i in (g["giayChungNhanId"] for g in hien)}
+            hien = G.loc_gcn_trung(hien, ct, thua[0])
+            logger.info(f"{hs.key}: GCN nhập trùng trên MPLIS, chọn bản {hien[0]['giayChungNhanId']} trong {list(ct)}")
+        return G.chon_gcn_hien_hanh(hien)
 
     def _chuan_bi_luu(self, hs: HoSo) -> dict:
         """Mọi tra cứu và kiểm tra giao diện làm trước khi Lưu, bằng API chỉ đọc. Lỗi ở đây thì chưa ghi gì lên MPLIS."""
@@ -385,9 +397,13 @@ class PlaywrightMplis:
         r = self._cua_ho_so(hs, ma_ho_so)
         if not r:
             return self.form.chon_gcn()
-        if len(r.gcn) != 1:
+        ds = r.gcn
+        if len(ds) > 1:  # lệnh Lưu trả mọi GCN của thửa: chỉ gắn bản đã chọn
+            chon = self._gcn_cua_thua(hs)["giayChungNhanId"]
+            ds = [x for x in ds if x["giayChungNhanId"] == chon]
+        if len(ds) != 1:
             raise RuntimeError(f"Thửa có {len(r.gcn)} GCN, cần người chọn")
-        g = r.gcn[0]
+        g = ds[0]
         G.kiem_ngan_chan(self._goi_json(G.API_NGAN_CHAN_GCN, {"giayChungNhanIds": [g["giayChungNhanId"]], "hoSoTiepNhanId": r.id}), "chọn GCN")
         kq = self._goi_json(G.API_THEM_GCN, {"hoSoTiepNhanId": r.id, "guids": [g["Id"]]})
         if not (kq.get("success") and kq.get("value") is True):

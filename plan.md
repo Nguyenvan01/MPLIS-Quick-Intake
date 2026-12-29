@@ -230,6 +230,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   dùng chốt: cùng tên, cùng số đăng ký kinh doanh là được; nay lấy dòng đầu (`chon_to_chuc`). Tên hoặc số lệch vẫn dừng.
   (w) bản 0.9.10, 28/12/2026: Liền kề, hộp Nhà riêng lẻ: ô Diện tích sàn = ô Diện tích sử dụng = cột Diện tích sàn của Excel
   (người dùng chốt, thay bản 16/12/2026 ghi cột Diện tích xây dựng).
+  (x) bản 0.9.11, 29/12/2026: Liền kề dừng vì thửa 7/1736 Mỹ Hào có 2 GCN hiện hành cùng số (MPLIS nhập trùng, trace). Nay cùng số
+  thì lấy bản duy nhất gắn với thửa đang dùng (`loc_gcn_trung`, BR-13); khác số hoặc không phân biệt được vẫn dừng trước khi Lưu.
+  Chưa đối chiếu trên MPLIS thật.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;
