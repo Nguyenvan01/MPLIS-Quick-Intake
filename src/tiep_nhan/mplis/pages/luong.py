@@ -26,8 +26,11 @@ def _gon(s: str) -> str:
 
 
 def ngay_vn(v: Any) -> str:
-    """Ngày Excel thành chữ ô ngày MPLIS (jQuery UI 'dd/mm/yy' = 02/10/2026). Ô Excel đã là chữ thì giữ nguyên."""
-    return v.strftime("%d/%m/%Y") if isinstance(v, (date, datetime)) else str(v).strip()
+    """Ngày Excel thành chữ ô ngày MPLIS (jQuery UI 'dd/mm/yy' = 02/10/2026). Ô Excel là chữ '1/6/2023' thì thêm số 0."""
+    if isinstance(v, (date, datetime)):
+        return v.strftime("%d/%m/%Y")
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", str(v).strip())
+    return f"{m[1]:0>2}/{m[2]:0>2}/{m[3]}" if m else str(v).strip()
 
 
 def khop_chu(chu_mplis: str, gia_tri: str) -> bool:

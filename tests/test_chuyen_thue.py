@@ -65,6 +65,10 @@ def test_chuyen_thue_dung_giua_chung_thi_khong_tu_lam_lai(store):
     store.mark("k", TrangThai.THANH_CONG, "Xong đến bước Hoàn tất nhập đăng ký", "BN-1", duong_dan="u")
     store.mark(THUE + "k", TrangThai.CAN_KIEM_TRA, "lỗi", "BN-1")
     assert not can_chuyen_thue(cfg, store, "k")
+    store.mark(THUE + "k", TrangThai.CAN_KIEM_TRA, "Dòng 4, bước 'Cập nhật phiếu chuyển': MPLIS chậm", "BN-1")
+    assert not can_chuyen_thue(cfg, store, "k")
+    store.mark(THUE + "k", TrangThai.CAN_KIEM_TRA, "Dòng 4, bước 'Phiếu chuyển: thông tin chung': MPLIS chậm", "BN-1")
+    assert can_chuyen_thue(cfg, store, "k")  # chưa lưu phiếu nào trên MPLIS
     store.mark(THUE + "k", TrangThai.LOI, "lỗi trước khi lập phiếu", "BN-1")
     assert can_chuyen_thue(cfg, store, "k")
 

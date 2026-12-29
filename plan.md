@@ -233,6 +233,9 @@ Tài liệu: `docs/luong-chuyen-nhuong.md` (bảng cột Excel → trường MPL
   (x) bản 0.9.11, 29/12/2026: Liền kề dừng vì thửa 7/1736 Mỹ Hào có 2 GCN hiện hành cùng số (MPLIS nhập trùng, trace). Nay cùng số
   thì lấy bản duy nhất gắn với thửa đang dùng (`loc_gcn_trung`, BR-13); khác số hoặc không phân biệt được vẫn dừng trước khi Lưu.
   Chưa đối chiếu trên MPLIS thật.
+  (y) bản 0.9.12, 29/12/2026: Chuyển thuế dừng trước "Cập nhật phiếu chuyển" thì chạy lại từ đầu được: nút Lập phiếu chỉ mở hộp,
+  MPLIS chưa có phiếu (nhật ký 24/12/2026); bước Lập phiếu vẫn tra phiếu đã có. Ngày cấp GCN dạng chữ '01/6/2023' đổi thành
+  '01/06/2023' (nghi là lý do dừng ở thông tin chung, chưa có trace xác nhận). Chưa chạy trên MPLIS thật.
 - [ ] 6.21 Đất nông nghiệp nhiều thửa và chuyển quyền một phần giấy (người dùng yêu cầu 23/12/2026, 2 video + file lô công ty,
   không đưa vào repo). Thiết kế `docs/superpowers/specs/2026-12-23-dat-nn-nhieu-thua-design.md`, kế hoạch
   `docs/superpowers/plans/2026-12-23-dat-nn-nhieu-thua.md`. Người dùng chốt: dòng không STT là thửa tiếp theo của hồ sơ trên;

@@ -19,6 +19,7 @@ from .rules import _loi_de_doc, _nguoi
 THU_TU = ("lien_ke", "chung_cu", "dat_nong_nghiep")  # thứ tự 3 tab
 BUOC_LUU = "luu_ho_so"  # bước tạo hồ sơ trên MPLIS: chạy thử dừng ngay trước bước này
 BUOC_THUE = "lap_phieu_chuyen"  # từ bước này trở đi là Chuyển thuế, chạy riêng trên hồ sơ đã tạo
+BUOC_CAP_NHAT_PHIEU = "cap_nhat_phieu_chuyen"  # bước duy nhất ghi phiếu chuyển thuế lên MPLIS
 BUOC_TRUOC_LUU = ("tiep_nhan",)  # các bước chỉ điền form, không ghi gì lên MPLIS: chỉ chúng được đứng trước BUOC_LUU
 
 TEN_BUOC = {
