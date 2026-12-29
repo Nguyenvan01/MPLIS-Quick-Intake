@@ -20,7 +20,7 @@ from collections.abc import Callable
 from loguru import logger
 
 from ..domain.chuan_hoa import chuan_ma_phat_hanh, to_int
-from ..domain.luong import BUOC_LUU, TEN_BUOC, CauHinhLuong, DongLuong, loai_chuyen_quyen, so_chu
+from ..domain.luong import BUOC_CAP_NHAT_PHIEU, BUOC_LUU, BUOC_THUE, TEN_BUOC, CauHinhLuong, DongLuong, loai_chuyen_quyen, so_chu
 from ..infra.logging import che_so_trong_chu
 from ..mplis.port import LuongPort, SoPhatHanhTrung
 from .loi import ly_do_loi
@@ -52,6 +52,15 @@ def buoc_lam_tiep(cfg: CauHinhLuong, bg: BanGhi) -> int | None:
     else:
         return None
     return i if i is not None and i < len(cfg.buoc) and cfg.buoc[i] in LAM_TIEP_DUOC else None
+
+
+def chua_luu_phieu(cfg: CauHinhLuong, bg: BanGhi) -> bool:
+    """Chuyển thuế dừng trước "Cập nhật phiếu chuyển": nút Lập phiếu chỉ mở hộp, MPLIS chưa có phiếu nào (nhật ký MPLIS thật
+    24/12/2026: mở hộp rồi đóng, danh sách phiếu vẫn trống), nên làm lại từ đầu được. Bước Lập phiếu vẫn tra lại trước khi làm."""
+    m = re.search(r"bước '([^']+)'", bg.ghi_chu)
+    if bg.trang_thai is not TrangThai.CAN_KIEM_TRA or not m or BUOC_CAP_NHAT_PHIEU not in cfg.buoc:
+        return False
+    return m[1] in [ten_buoc(b) for b in cfg.buoc[cfg.buoc.index(BUOC_THUE):cfg.buoc.index(BUOC_CAP_NHAT_PHIEU)]]
 
 
 class LuongRunner:
@@ -154,8 +163,8 @@ class LuongRunner:
 
     def chay_ho_so_co_san(self, viec: list[tuple[DongLuong, str, str]]) -> None:
         """Lần chạy thứ hai trên hồ sơ đã tạo ở lần trước (Liền kề → Chuyển thuế): mỗi việc là (dòng, địa chỉ hồ sơ, số biên nhận).
-        Mở đúng hồ sơ rồi làm mọi bước của cfg. Bước đầu đã ghi lên MPLIS nên không có chạy thử. Lỗi trước khi xong bước đầu là
-        Lỗi, chạy lại được (bước Lập phiếu tự dừng nếu hồ sơ đã có phiếu); lỗi sau đó là Cần kiểm tra, tool không làm lại."""
+        Mở đúng hồ sơ rồi làm mọi bước của cfg, không có chạy thử. Lỗi trước "Cập nhật phiếu chuyển" thì chạy lại được
+        (`chua_luu_phieu`; bước Lập phiếu tự dừng nếu hồ sơ đã có phiếu); lỗi từ bước đó trở đi là Cần kiểm tra, tool không làm lại."""
         if self.dry_run or BUOC_LUU in self.cfg.buoc:
             raise ValueError("Chạy trên hồ sơ có sẵn không có chạy thử và không có bước Lưu hồ sơ")
         for d, duong_dan, ma in viec:
@@ -165,11 +174,13 @@ class LuongRunner:
             bg = self.store.get(d.key)
             if bg.trang_thai.ket_thuc:
                 self.emit(d.key, "Bỏ qua", "Đã xong ở lần chạy trước", bg.ma_ho_so)
-            elif bg.trang_thai not in (TrangThai.CHO, TrangThai.LOI):
+            elif bg.trang_thai not in (TrangThai.CHO, TrangThai.LOI) and not chua_luu_phieu(self.cfg, bg):
                 note = bg.ghi_chu if bg.trang_thai is TrangThai.CAN_KIEM_TRA else f"Dòng {d.excel_row}: lần trước dừng giữa chừng ({bg.ghi_chu})"
                 self.store.mark(d.key, TrangThai.CAN_KIEM_TRA, note, bg.ma_ho_so)
                 self.emit(d.key, "Cần kiểm tra", f"{note}. Không chạy tiếp được: làm tiếp tay trên MPLIS", bg.ma_ho_so)
             else:
+                if bg.trang_thai is TrangThai.CAN_KIEM_TRA:  # làm lại từ đầu: lỗi ở bước Lập phiếu phải ra Lỗi như lần đầu
+                    self.store.mark(d.key, TrangThai.LOI, bg.ghi_chu)
                 self.port.mo_ho_so(duong_dan)
                 self._chay_buoc(d, 0, ma)
 

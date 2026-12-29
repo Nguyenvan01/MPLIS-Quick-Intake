@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ..domain.luong import BUOC_THUE, CauHinhLuong
-from .luong_runner import buoc_lam_tiep, ten_buoc
+from .luong_runner import buoc_lam_tiep, chua_luu_phieu, ten_buoc
 from .state import StateStore, TrangThai
 
 THUE = "thue|"
@@ -16,11 +16,13 @@ def da_chuyen_thue(cfg: CauHinhLuong, store: StateStore, key: str) -> bool:
 
 
 def can_chuyen_thue(cfg: CauHinhLuong, store: StateStore, key: str) -> bool:
-    """Hồ sơ "Đã tạo", tool biết địa chỉ trên MPLIS và chưa chuyển thuế. Phiếu đã lập dở thì không: người dùng làm tay."""
+    """Hồ sơ "Đã tạo", tool biết địa chỉ trên MPLIS và chưa chuyển thuế, kể cả lần trước dừng khi chưa lưu phiếu.
+    Đã bấm Cập nhật phiếu chuyển mà lỗi thì không: người dùng xem trên MPLIS."""
     bg = store.get(key)
     if not (bg.ma_ho_so and bg.duong_dan) or da_chuyen_thue(cfg, store, key):
         return False
-    if store.get(THUE + key).trang_thai not in (TrangThai.CHO, TrangThai.LOI):
+    bt = store.get(THUE + key)
+    if bt.trang_thai not in (TrangThai.CHO, TrangThai.LOI) and not chua_luu_phieu(cfg, bt):
         return False
     if bg.trang_thai is TrangThai.THANH_CONG:
         return True

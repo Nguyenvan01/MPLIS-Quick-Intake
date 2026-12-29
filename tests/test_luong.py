@@ -673,9 +673,28 @@ def test_chuyen_thue_loi_khi_lap_phieu_thi_loi_va_chay_lai_duoc(tmp_path, store)
     assert chay_thue(cfg, d, port, store)[-1][1] == "Thành công"
 
 
-def test_chuyen_thue_loi_sau_khi_lap_phieu_thi_can_kiem_tra_va_khong_lam_lai(tmp_path, store):
+def test_chuyen_thue_dung_truoc_khi_luu_phieu_thi_chay_lai_tu_dau(tmp_path, store):
+    """Lập phiếu chỉ mở hộp, chưa có phiếu trên MPLIS (người dùng báo 29/12/2026: 9 hồ sơ dừng ở thông tin chung)."""
     cfg, d = _lo_thue(tmp_path)
-    port = FakeLuong(loi={(d.excel_row, "nha"): RuntimeError("x")})
+    port = FakeLuong(loi={(d.excel_row, "phieu_chuyen_chung"): RuntimeError("x")})
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Cần kiểm tra"
+    port.loi = {(d.excel_row, "lap_phieu_chuyen"): RuntimeError("đã có phiếu")}
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Lỗi"  # MPLIS báo đã có phiếu: dừng, không làm bước nào sau đó
+    port.loi.clear()
+    port.goi.clear()
+    assert chay_thue(cfg, d, port, store)[-1][1] == "Thành công" and [b for _, b in port.goi] == list(cfg.buoc)
+
+
+@pytest.mark.parametrize("v, chu", [("01/6/2023", "01/06/2023"), (" 1/6/2023 ", "01/06/2023"), ("29/08/2025", "29/08/2025"),
+                                    (datetime(2023, 6, 1), "01/06/2023"), ("2023", "2023")])
+def test_ngay_vn_them_so_0(v, chu):
+    from tiep_nhan.mplis.pages.luong import ngay_vn
+    assert ngay_vn(v) == chu
+
+
+def test_chuyen_thue_loi_khi_luu_phieu_thi_can_kiem_tra_va_khong_lam_lai(tmp_path, store):
+    cfg, d = _lo_thue(tmp_path)
+    port = FakeLuong(loi={(d.excel_row, "cap_nhat_phieu_chuyen"): RuntimeError("x")})
     assert chay_thue(cfg, d, port, store)[-1][1] == "Cần kiểm tra"
     port.loi.clear()
     port.goi.clear()

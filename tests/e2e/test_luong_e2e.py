@@ -319,7 +319,10 @@ def test_lien_ke_chuyen_thue_tren_ho_so_lan_1(mplis, gia, store, tmp_path, monke
     d = replace(dong[0], key="thue|lien_ke|99|999")
     url = f"https://hye.mplis.gov.vn/dc/TiepNhanHoSo/CapNhatHoSo?id={hs['Id']}"
     ev: list[tuple] = []
-    LuongRunner(cfg, [], mplis, store, dry_run=False, on_event=lambda *e: ev.append(e)).chay_ho_so_co_san([(d, url, hs["soBienNhan"])])
+    r = LuongRunner(cfg, [], mplis, store, dry_run=False, on_event=lambda *e: ev.append(e))
+    r.chay_ho_so_co_san([(replace(d, gia_tri=d.gia_tri | {"hinh_thuc": "Sử dụng riêng/sở hữu riêng"}), url, hs["soBienNhan"])])
+    assert ev[-1][1] == "Cần kiểm tra" and "phieu_chuyen" not in hs["ghi"], ev  # Excel sai chữ: sửa rồi chạy lại được
+    r.chay_ho_so_co_san([(d, url, hs["soBienNhan"])])
     assert ev[-1][1] == "Thành công", ev
     assert len(gia.da_goi("TiepNhanHoSo")) == 0  # không tạo hồ sơ mới
     pc = gia.ghi(hs, "phieu_chuyen")
