@@ -152,6 +152,23 @@ def chon_gcn_hien_hanh(ds: list[dict]) -> dict:
     return hien[0]
 
 
+def loc_gcn_trung(hien: list[dict], chi_tiet: dict[int, dict], thua_id: int) -> list[dict]:
+    """Một GCN bị nhập trùng (cùng số phát hành, đều hiện hành): lấy đúng một bản có đăng ký quyền trên thửa đang dùng."""
+    khop = []
+    for g in hien:
+        i = g["giayChungNhanId"]
+        kq = chi_tiet[i]
+        if not (kq.get("success") and kq.get("Value")):
+            raise RuntimeError(f"MPLIS không trả chi tiết GCN {i}, chưa chọn được trong {len(hien)} GCN trùng số của thửa")
+        thua = [x.get("ThuaDat") or {} for x in kq["Value"].get("ListDangKyQuyen") or []]
+        if any(t.get("thuaDatId") == thua_id and t.get("isLastest") for t in thua):
+            khop.append(g)
+    if len(khop) != 1:
+        ds = ", ".join(str(g["giayChungNhanId"]) for g in hien)
+        raise RuntimeError(f"MPLIS có {len(hien)} GCN hiện hành trùng số của thửa (ID {ds}), cần người chọn")
+    return khop
+
+
 def kiem_phap_ly(gcn: dict) -> None:
     """Wizard chuyển quyền bị MPLIS chặn ở Bước 1 nếu GCN cũ chưa có pháp lý: dừng trước khi Lưu."""
     if not gcn.get("daCongNhanPhapLy"):
