@@ -92,6 +92,11 @@ def test_so_phat_hanh_va_so_tien():
     gcn_a3 = "Giấy chứng nhận quyền sử dụng đất mang số phát hành: DĐ 456467 được Chi nhánh văn phòng đăng ký đất đai cấp"
     assert so_phat_hanh_trong(gcn_a3) == "DĐ 456467"  # GCN cũ mẫu A3: chữ Đ, 6 chữ số
     assert so_phat_hanh_trong("số phát hành: dđ456467") == "DĐ 456467"
+    for o in ("S 000123", "S000123", "s   000123"):  # GCN cũ: một chữ cái, có khi thừa dấu cách
+        assert so_phat_hanh_trong(f"Giấy chứng nhận mang số phát hành: {o} được UBND huyện cấp") == "S 000123"
+    assert so_phat_hanh_trong("số phát hành: Đ 000123") == "Đ 000123"
+    assert so_phat_hanh_trong("số phát hành: BH   000123") == "BH 000123"
+    assert so_phat_hanh_trong("số phát hành: QSD 000123") is None
     assert chu_so("125.000 đồng") == "125000" and chu_so(25000000) == "25000000"
     assert so_chu(25000000.0) == "25000000" and so_chu(46.41) == "46.41" and so_chu(None) == ""
 
